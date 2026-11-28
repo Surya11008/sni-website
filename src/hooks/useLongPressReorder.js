@@ -1,13 +1,18 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 
 /**
- * useLongPressReorder
+ * useLongPressReorder — ZERO click interference reordering hook.
  *
- * Professional reordering hook supporting:
- * 1. Native HTML5 Drag and Drop for desktop (draggable={enabled})
- * 2. Dedicated Touch Drag Handle for mobile/touch screens
- * 3. ABSOLUTELY ZERO INTERFERENCE with standard <Link> or <button> clicks.
- *    Normal clicks navigate with 0ms delay.
+ * HOW IT WORKS:
+ *   - Container divs are NEVER draggable. They are only drop targets.
+ *     This ensures <Link> clicks inside containers ALWAYS fire instantly.
+ *
+ *   - The GRIP HANDLE button (admin-only) is the ONLY draggable element.
+ *     Drag events are attached exclusively to it.
+ *
+ * Result:
+ *   - Non-admins: plain <Link> tabs, zero extra event listeners, 100% native click.
+ *   - Admins: clicking the tab navigates instantly; dragging the ⠿ grip reorders.
  */
 export function useLongPressReorder({
   items = [],
@@ -17,66 +22,61 @@ export function useLongPressReorder({
   const [list, setList] = useState(items);
   const [draggingIdx, setDraggingIdx] = useState(null);
   const containerRef = useRef(null);
+  const dragFromIdxRef = useRef(null);
 
-  const dragStartIdxRef = useRef(null);
-  const dragOverIdxRef = useRef(null);
-  const touchStartPosRef = useRef({ x: 0, y: 0 });
-  const isTouchDraggingRef = useRef(false);
-  const touchTimerRef = useRef(null);
-
-  // Keep in sync with incoming items
+  // Keep list in sync with incoming items
   useEffect(() => {
     setList(items);
   }, [items]);
 
+  // ─── Helper: find element list under containerRef ───────────────────────────
   const getItemElements = useCallback(() => {
     if (!containerRef.current) return [];
     return Array.from(containerRef.current.querySelectorAll('[data-drag-item]'));
   }, []);
 
-  const findIndexUnderCoord = useCallback(
+  const findIndexUnderX = useCallback(
     (clientX) => {
       const els = getItemElements();
       for (let i = 0; i < els.length; i++) {
         const rect = els[i].getBoundingClientRect();
-        if (clientX < rect.left + rect.width / 2) {
-          return i;
-        }
+        if (clientX < rect.left + rect.width / 2) return i;
       }
       return els.length - 1;
     },
     [getItemElements]
   );
 
-  // ─── Desktop HTML5 Drag & Drop (Native, Zero Click Blocking) ──────────────
-  const handleDragStart = useCallback(
+  // ─── DESKTOP: Drag events on the GRIP HANDLE only ───────────────────────────
+  const onHandleDragStart = useCallback(
     (e, index) => {
       if (!enabled) return;
-      dragStartIdxRef.current = index;
+      dragFromIdxRef.current = index;
       setDraggingIdx(index);
       try {
-        if (e.dataTransfer) {
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', String(index));
-        }
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(index));
       } catch (_) {}
     },
     [enabled]
   );
 
-  const handleDragOver = useCallback((e, index) => {
-    e.preventDefault();
-    try {
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-    } catch (_) {}
-    dragOverIdxRef.current = index;
+  const onHandleDragEnd = useCallback(() => {
+    dragFromIdxRef.current = null;
+    setDraggingIdx(null);
   }, []);
 
-  const handleDrop = useCallback(
+  // ─── DESKTOP: Drop events on the CONTAINER div (not draggable) ──────────────
+  const onContainerDragOver = useCallback((e) => {
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = 'move'; } catch (_) {}
+  }, []);
+
+  const onContainerDrop = useCallback(
     (e, targetIdx) => {
       e.preventDefault();
-      const fromIdx = dragStartIdxRef.current;
-      if (fromIdx !== null && fromIdx !== undefined && fromIdx !== targetIdx) {
+      const fromIdx = dragFromIdxRef.current;
+      if (fromIdx !== null && fromIdx !== targetIdx) {
         setList((prev) => {
           const next = [...prev];
           const [moved] = next.splice(fromIdx, 1);
@@ -85,106 +85,106 @@ export function useLongPressReorder({
           return next;
         });
       }
-      dragStartIdxRef.current = null;
-      dragOverIdxRef.current = null;
+      dragFromIdxRef.current = null;
       setDraggingIdx(null);
     },
     [onReorder]
   );
 
-  const handleDragEnd = useCallback(() => {
-    dragStartIdxRef.current = null;
-    dragOverIdxRef.current = null;
-    setDraggingIdx(null);
-  }, []);
+  // ─── TOUCH: Long-press on GRIP HANDLE only → reorder ────────────────────────
+  const touchTimerRef = useRef(null);
+  const touchDraggingRef = useRef(false);
+  const touchStartXRef = useRef(0);
+  const touchStartYRef = useRef(0);
 
-  // ─── Touch Handle Dragging (Specifically on Drag Handle Button Only) ───────
-  const handleTouchStart = useCallback(
+  const onHandleTouchStart = useCallback(
     (e, index) => {
       if (!enabled) return;
-      const touch = e.touches[0];
-      touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
-      dragStartIdxRef.current = index;
-      isTouchDraggingRef.current = false;
+      const t = e.touches[0];
+      touchStartXRef.current = t.clientX;
+      touchStartYRef.current = t.clientY;
+      dragFromIdxRef.current = index;
+      touchDraggingRef.current = false;
 
       if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
       touchTimerRef.current = setTimeout(() => {
-        isTouchDraggingRef.current = true;
+        touchDraggingRef.current = true;
         setDraggingIdx(index);
-        try {
-          if (navigator.vibrate) navigator.vibrate(40);
-        } catch (_) {}
-      }, 200);
+        try { navigator.vibrate && navigator.vibrate(40); } catch (_) {}
+      }, 300);
     },
     [enabled]
   );
 
-  const handleTouchMove = useCallback(
+  const onHandleTouchMove = useCallback(
     (e) => {
-      if (!isTouchDraggingRef.current) {
-        const touch = e.touches[0];
-        const dx = Math.abs(touch.clientX - touchStartPosRef.current.x);
-        const dy = Math.abs(touch.clientY - touchStartPosRef.current.y);
-        if (dx > 10 || dy > 10) {
+      const t = e.touches[0];
+      if (!touchDraggingRef.current) {
+        const dx = Math.abs(t.clientX - touchStartXRef.current);
+        const dy = Math.abs(t.clientY - touchStartYRef.current);
+        if (dx > 8 || dy > 8) {
           if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
         }
         return;
       }
-
       if (e.cancelable) e.preventDefault();
-      const touch = e.touches[0];
-      const newIdx = findIndexUnderCoord(touch.clientX);
-      if (newIdx !== -1 && newIdx !== dragStartIdxRef.current) {
+      const newIdx = findIndexUnderX(t.clientX);
+      if (newIdx !== -1 && newIdx !== dragFromIdxRef.current) {
         setList((prev) => {
           const next = [...prev];
-          const [moved] = next.splice(dragStartIdxRef.current, 1);
+          const [moved] = next.splice(dragFromIdxRef.current, 1);
           next.splice(newIdx, 0, moved);
           return next;
         });
-        dragStartIdxRef.current = newIdx;
+        dragFromIdxRef.current = newIdx;
         setDraggingIdx(newIdx);
       }
     },
-    [findIndexUnderCoord]
+    [findIndexUnderX]
   );
 
-  const handleTouchEnd = useCallback(() => {
+  const onHandleTouchEnd = useCallback(() => {
     if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
-    if (isTouchDraggingRef.current) {
-      isTouchDraggingRef.current = false;
-      setDraggingIdx(null);
-      if (onReorder) {
-        setList((currentList) => {
-          onReorder(currentList);
-          return currentList;
-        });
-      }
+    if (touchDraggingRef.current && onReorder) {
+      setList((currentList) => { onReorder(currentList); return currentList; });
     }
+    touchDraggingRef.current = false;
+    setDraggingIdx(null);
   }, [onReorder]);
 
-  // Props for the container element wrapping each item
+  // ─── EXPORTED PROP GETTERS ───────────────────────────────────────────────────
+
+  /**
+   * Apply to the CONTAINER div wrapping each item.
+   * NOT draggable — only acts as a drop target.
+   * Adding data-drag-item so position lookup works.
+   */
   const getItemProps = useCallback(
     (index) => ({
       'data-drag-item': true,
-      draggable: enabled,
-      onDragStart: (e) => handleDragStart(e, index),
-      onDragOver: (e) => handleDragOver(e, index),
-      onDrop: (e) => handleDrop(e, index),
-      onDragEnd: handleDragEnd,
+      // Container is a drop target only — never draggable
+      onDragOver: onContainerDragOver,
+      onDrop: (e) => onContainerDrop(e, index),
     }),
-    [enabled, handleDragStart, handleDragOver, handleDrop, handleDragEnd]
+    [onContainerDragOver, onContainerDrop]
   );
 
-  // Props strictly for the drag handle button (for touch drag)
+  /**
+   * Apply to the GRIP HANDLE <button> (admin-only, rendered beside the Link).
+   * This is the ONLY draggable element. Touch & mouse drag events live here.
+   */
   const getHandleProps = useCallback(
     (index) => ({
       'data-drag-handle': true,
-      onTouchStart: (e) => handleTouchStart(e, index),
-      onTouchMove: handleTouchMove,
-      onTouchEnd: handleTouchEnd,
-      onTouchCancel: handleTouchEnd,
+      draggable: true,                               // ← only the handle is draggable
+      onDragStart: (e) => onHandleDragStart(e, index),
+      onDragEnd: onHandleDragEnd,
+      onTouchStart: (e) => onHandleTouchStart(e, index),
+      onTouchMove: onHandleTouchMove,
+      onTouchEnd: onHandleTouchEnd,
+      onTouchCancel: onHandleTouchEnd,
     }),
-    [handleTouchStart, handleTouchMove, handleTouchEnd]
+    [onHandleDragStart, onHandleDragEnd, onHandleTouchStart, onHandleTouchMove, onHandleTouchEnd]
   );
 
   return {
