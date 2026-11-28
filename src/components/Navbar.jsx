@@ -46,11 +46,11 @@ function HierarchicalDropdownItem({
   );
   const hasChildren = childPages.length > 0;
 
-  // Navigate first, then close dropdown asynchronously so Link unmount never cancels navigation
+  // Use direct href navigation to guarantee page content updates on click.
   const handleNavClick = (e, url) => {
     e.preventDefault();
-    navigate(url);
-    setTimeout(() => { if (onNavigate) onNavigate(); }, 0);
+    if (onNavigate) onNavigate();
+    window.location.href = url;
   };
 
   return (
