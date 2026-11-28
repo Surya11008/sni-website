@@ -1,11 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { collection, onSnapshot, doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
-import { DEFAULT_PORTAL_STRUCTURE } from '../config/portalStructure';
+import { useLongPressReorder } from '../hooks/useLongPressReorder';
 import PortalIcon from './PortalIcon';
 import {
   LogIn,
@@ -14,6 +12,7 @@ import {
   X,
   Shield,
   ChevronDown,
+  ChevronRight,
   User,
   ArrowRight,
   ExternalLink,
@@ -24,20 +23,113 @@ import {
   GripVertical,
 } from 'lucide-react';
 
+/**
+ * Recursive Multi-Level Dropdown Item for Pages & Subpages
+ * - Level 1: Parent Pages
+ * - Level 2: Subpages (expandable list: "kindaki list laga ravali")
+ * - Level 3: Child pages (expandable list: "akkada list mida click chesthe inka oka list ravali")
+ */
+function HierarchicalDropdownItem({
+  page,
+  allPages,
+  categorySlug,
+  isTelugu,
+  onNavigate,
+}) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const pageTitle = isTelugu ? page.titleTe || page.titleEn : page.titleEn || page.titleTe;
+
+  // Direct children of this page
+  const childPages = allPages.filter(
+    (p) => (p.parentPageSlug || '').toLowerCase() === (page.pageSlug || '').toLowerCase()
+  );
+  const hasChildren = childPages.length > 0;
+
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-center justify-between rounded-lg hover:bg-amber-50/80 group text-xs font-medium transition-colors">
+        {page.externalUrl ? (
+          <a
+            href={page.externalUrl}
+            target="_blank"
+            rel="noreferrer"
+            onClick={onNavigate}
+            className="flex items-center gap-2 px-2 py-1.5 flex-1 min-w-0 text-slate-800 hover:text-[#0F294A]"
+          >
+            <div className="w-5 h-5 rounded-md bg-amber-50 text-[#C59B27] flex items-center justify-center shrink-0">
+              <PortalIcon name={page.iconName} className="w-3 h-3" />
+            </div>
+            <span className={`truncate flex-1 ${isTelugu ? 'font-telugu' : ''}`}>{pageTitle}</span>
+            <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-[#C59B27] shrink-0" />
+          </a>
+        ) : (
+          <Link
+            to={`/page/${categorySlug}/${page.pageSlug}`}
+            onClick={onNavigate}
+            className="flex items-center gap-2 px-2 py-1.5 flex-1 min-w-0 text-slate-700 hover:text-[#0F294A]"
+          >
+            <div className="w-5 h-5 rounded-md bg-slate-100 text-[#0F294A] group-hover:bg-[#0F294A] group-hover:text-[#F4B942] flex items-center justify-center shrink-0 transition-colors">
+              <PortalIcon name={page.iconName} className="w-3 h-3" />
+            </div>
+            <span className={`truncate flex-1 ${isTelugu ? 'font-telugu' : ''}`}>{pageTitle}</span>
+          </Link>
+        )}
+
+        {hasChildren && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setIsExpanded((prev) => !prev);
+            }}
+            className="p-1 text-slate-400 hover:text-[#C59B27] hover:bg-amber-100/60 rounded-md transition-colors mr-1 cursor-pointer flex items-center gap-0.5 text-[10px] font-bold"
+            title={`${isExpanded ? 'Collapse' : 'Expand'} subpages (${childPages.length})`}
+          >
+            <span className="text-[9px] text-amber-600 bg-amber-50 px-1 rounded-sm">
+              {childPages.length}
+            </span>
+            <ChevronDown
+              className={`w-3 h-3 transition-transform duration-200 ${
+                isExpanded ? 'rotate-180 text-[#C59B27]' : ''
+              }`}
+            />
+          </button>
+        )}
+      </div>
+
+      {/* Expanded Subpages (Level 2 / Level 3) */}
+      {hasChildren && isExpanded && (
+        <div className="pl-3.5 pr-1 py-1 my-0.5 border-l-2 border-amber-300/80 bg-slate-50/70 rounded-r-lg space-y-0.5 animate-in fade-in duration-150">
+          {childPages.map((child) => (
+            <HierarchicalDropdownItem
+              key={child.pageSlug}
+              page={child}
+              allPages={allPages}
+              categorySlug={categorySlug}
+              isTelugu={isTelugu}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Navbar() {
   const {
     currentUser,
     userProfile,
     updateUserPassword,
     logout,
-    rolePermissions,
     isCategoryPermitted,
     isPagePermitted,
   } = useAuth();
   const { t, isTelugu } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
-  const { portalStructure } = usePortal();
+  const { portalStructure, saveCategoryOrder } = usePortal();
   const [mobileExpandedCat, setMobileExpandedCat] = useState(null);
 
   // User Dropdown & Change Password Modal states
@@ -121,76 +213,19 @@ export default function Navbar() {
 
   const visibleCategories = portalStructure.filter(isCategoryPermitted);
 
-  // ── Drag-to-reorder main categories (admin only) ──────────────────────────
-  const [localCats, setLocalCats] = useState([]);
-  const [draggingCatIdx, setDraggingCatIdx] = useState(null);
-  const catContainerRef = useRef(null);
-  const longPressTimer = useRef(null);
-  const isDraggingCat = useRef(false);
-
-  useEffect(() => {
-    setLocalCats(visibleCategories);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [portalStructure, userProfile]);
-
-  const getCatEls = () => {
-    if (!catContainerRef.current) return [];
-    return Array.from(catContainerRef.current.querySelectorAll('[data-cat-item]'));
-  };
-
-  const findCatIdxUnderX = (clientX) => {
-    const els = getCatEls();
-    for (let i = 0; i < els.length; i++) {
-      const rect = els[i].getBoundingClientRect();
-      if (clientX < rect.left + rect.width / 2) return i;
-    }
-    return els.length - 1;
-  };
-
-  const startCatLongPress = (e, idx) => {
-    if (!isAdmin) return;
-    const x = e.touches ? e.touches[0].clientX : e.clientX;
-    longPressTimer.current = setTimeout(() => {
-      isDraggingCat.current = true;
-      setDraggingCatIdx(idx);
-      if (navigator.vibrate) navigator.vibrate(40);
-    }, 600);
-  };
-
-  const cancelCatLongPress = () => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-  };
-
-  const handleCatPointerMove = (e) => {
-    if (!isDraggingCat.current || draggingCatIdx === null) return;
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const newIdx = findCatIdxUnderX(clientX);
-    if (newIdx !== draggingCatIdx) {
-      setLocalCats(prev => {
-        const next = [...prev];
-        const [moved] = next.splice(draggingCatIdx, 1);
-        next.splice(newIdx, 0, moved);
-        return next;
-      });
-      setDraggingCatIdx(newIdx);
-    }
-  };
-
-  const handleCatPointerUp = () => {
-    cancelCatLongPress();
-    if (isDraggingCat.current) {
-      isDraggingCat.current = false;
-      const finalIdx = draggingCatIdx;
-      setDraggingCatIdx(null);
-      // Save new order via context
-      if (saveCategoryOrder) saveCategoryOrder(localCats);
-    }
-  };
-
-  const { saveCategoryOrder } = usePortal();
+  // ── Drag-to-reorder main categories (admin only) using useLongPressReorder ─
+  const {
+    containerRef: catNavContainerRef,
+    list: localCategories,
+    draggingIdx: draggingCatIdx,
+    getItemProps: getCatItemProps,
+  } = useLongPressReorder({
+    items: visibleCategories,
+    enabled: isAdmin,
+    onReorder: (newList) => {
+      if (saveCategoryOrder) saveCategoryOrder(newList);
+    },
+  });
 
   return (
     <header className="sticky top-0 z-50 bg-[#071B3B] border-b border-[#132A4A] shadow-[0_4px_25px_rgba(0,0,0,0.3)] font-sans">
@@ -226,39 +261,49 @@ export default function Navbar() {
 
           {/* Main Categories Menu sitting closer together on the right side */}
           <nav
-            ref={(el) => { dropdownRef.current = el; catContainerRef.current = el; }}
+            ref={(el) => {
+              dropdownRef.current = el;
+              catNavContainerRef.current = el;
+            }}
             className="hidden xl:flex items-center gap-0.5 2xl:gap-1 relative shrink-0"
-            onMouseLeave={() => { setActiveDropdown(null); cancelCatLongPress(); }}
+            onMouseLeave={() => setActiveDropdown(null)}
           >
-            {(isAdmin ? localCats : visibleCategories).map((cat, idx) => {
+            {localCategories.map((cat, idx) => {
               const catTitle = isTelugu ? cat.titleTe : cat.titleEn;
               const isOpen = activeDropdown === cat.categorySlug;
               const isCategoryActive =
                 location.pathname.startsWith(`/category/${cat.categorySlug}`) ||
                 location.pathname.startsWith(`/page/${cat.categorySlug}`) ||
                 location.pathname.toLowerCase().startsWith(`/home/${cat.categorySlug.toLowerCase()}`) ||
-                (cat.categorySlug === 'home' && (location.pathname === '/' || location.pathname.toLowerCase() === '/home'));
+                (cat.categorySlug === 'home' &&
+                  (location.pathname === '/' || location.pathname.toLowerCase() === '/home'));
               const isDraggingThis = draggingCatIdx === idx;
+
+              // Filter allowed pages under this category
+              const catAllowedPages = (cat.pages || []).filter((page) =>
+                typeof isPagePermitted === 'function' ? isPagePermitted(cat.categorySlug, page) : true
+              );
+
+              // Extract Root/Parent Pages (pages without parentPageSlug)
+              const rootPages = catAllowedPages.filter((p) => !p.parentPageSlug);
 
               return (
                 <div
                   key={cat.categorySlug}
-                  data-cat-item
-                  className={`relative select-none transition-all duration-100 ${isDraggingThis ? 'opacity-50 scale-95 ring-2 ring-[#F4B942]/60 rounded-lg' : ''}`}
-                  onMouseEnter={() => !isDraggingCat.current && setActiveDropdown(cat.categorySlug)}
-                  onMouseLeave={() => { setActiveDropdown(null); cancelCatLongPress(); }}
-                  onMouseDown={(e) => startCatLongPress(e, idx)}
-                  onTouchStart={(e) => startCatLongPress(e, idx)}
-                  onMouseMove={handleCatPointerMove}
-                  onTouchMove={handleCatPointerMove}
-                  onMouseUp={handleCatPointerUp}
-                  onTouchEnd={handleCatPointerUp}
+                  {...getCatItemProps(idx)}
+                  className={`relative select-none transition-all duration-100 ${
+                    isDraggingThis
+                      ? 'opacity-60 scale-95 ring-2 ring-[#F4B942]/80 bg-white/10 rounded-lg cursor-grabbing'
+                      : 'cursor-pointer'
+                  }`}
+                  onMouseEnter={() => {
+                    if (draggingCatIdx === null) setActiveDropdown(cat.categorySlug);
+                  }}
                 >
                   <Link
                     to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
                     onClick={() => setActiveDropdown(null)}
-                    onMouseEnter={() => setActiveDropdown(cat.categorySlug)}
-                    className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider whitespace-nowrap transition-colors ${
                       isOpen || isCategoryActive
                         ? 'text-[#F4B942] bg-white/15 border-b-2 border-[#F4B942]'
                         : 'text-slate-200 hover:text-[#F4B942] hover:bg-white/5'
@@ -272,9 +317,9 @@ export default function Navbar() {
                     />
                   </Link>
 
-                  {/* Dropdown Menu Panel for this category - Compact without extra explanations */}
+                  {/* Dropdown Menu Panel for this category */}
                   {isOpen && (
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-0.5 pt-1.5 w-[280px] z-50 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-0.5 pt-1.5 w-[300px] z-50 animate-in fade-in zoom-in-95 duration-150">
                       {/* Invisible hover bridge ensuring the cursor never disconnects across frames */}
                       <div className="absolute -top-3 inset-x-0 h-4 bg-transparent" />
 
@@ -282,66 +327,43 @@ export default function Navbar() {
                       <div className="w-3 h-3 bg-white rotate-45 border-t border-l border-slate-200/90 mx-auto -mb-1.5 relative z-20 shadow-xs" />
 
                       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-2 relative z-10">
-                      {/* Compact Dropdown Header linking to main Category page */}
-                      <Link
-                        to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
-                        onClick={() => setActiveDropdown(null)}
-                        className="flex items-center justify-between px-2.5 py-1.5 mb-1.5 border-b border-slate-100 hover:bg-amber-50/70 rounded-lg group"
-                      >
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-lg bg-[#0F294A] text-[#C59B27] flex items-center justify-center">
-                            <PortalIcon name={cat.iconName} className="w-3.5 h-3.5" />
-                          </div>
-                          <div className={`text-xs font-bold text-[#0F294A] truncate group-hover:text-[#C59B27] ${isTelugu ? 'font-telugu' : ''}`}>
-                            {catTitle}
-                          </div>
-                        </div>
-                        <span className="text-[10px] font-bold text-[#C59B27] flex items-center gap-0.5">
-                          <span>Main</span>
-                          <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                        </span>
-                      </Link>
-
-                      {/* Compact Sub-Pages List - Close together without bulky descriptions */}
-                      <div className="flex flex-col gap-0.5 max-h-[340px] overflow-y-auto">
-                        {cat.pages.filter((page) => isPagePermitted(cat.categorySlug, page)).map((page) => {
-                          const pageTitle = isTelugu ? page.titleTe : page.titleEn;
-
-                          if (page.externalUrl) {
-                            return (
-                              <a
-                                key={page.pageSlug}
-                                href={page.externalUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={() => setActiveDropdown(null)}
-                                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 transition group text-xs font-medium"
-                              >
-                                <div className="w-5 h-5 rounded-md bg-amber-50 text-[#C59B27] flex items-center justify-center shrink-0">
-                                  <PortalIcon name={page.iconName} className="w-3 h-3" />
-                                </div>
-                                <span className={`truncate flex-1 ${isTelugu ? 'font-telugu' : ''}`}>{pageTitle}</span>
-                                <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-[#C59B27] shrink-0" />
-                              </a>
-                            );
-                          }
-
-                          return (
-                            <Link
-                              key={page.pageSlug}
-                              to={`/page/${cat.categorySlug}/${page.pageSlug}`}
-                              onClick={() => setActiveDropdown(null)}
-                              className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-amber-50/70 hover:text-[#0F294A] text-slate-700 transition group text-xs font-medium"
+                        {/* Compact Dropdown Header linking to main Category page */}
+                        <Link
+                          to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
+                          onClick={() => setActiveDropdown(null)}
+                          className="flex items-center justify-between px-2.5 py-1.5 mb-1.5 border-b border-slate-100 hover:bg-amber-50/70 rounded-lg group"
+                        >
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-lg bg-[#0F294A] text-[#C59B27] flex items-center justify-center">
+                              <PortalIcon name={cat.iconName} className="w-3.5 h-3.5" />
+                            </div>
+                            <div
+                              className={`text-xs font-bold text-[#0F294A] truncate group-hover:text-[#C59B27] ${
+                                isTelugu ? 'font-telugu' : ''
+                              }`}
                             >
-                              <div className="w-5 h-5 rounded-md bg-slate-100 text-[#0F294A] group-hover:bg-[#0F294A] group-hover:text-[#F4B942] flex items-center justify-center shrink-0 transition-colors">
-                                <PortalIcon name={page.iconName} className="w-3 h-3" />
-                              </div>
-                              <span className={`truncate flex-1 ${isTelugu ? 'font-telugu' : ''}`}>{pageTitle}</span>
-                              <ArrowRight className="w-3 h-3 text-slate-300 group-hover:text-[#C59B27] group-hover:translate-x-0.5 transition-transform shrink-0" />
-                            </Link>
-                          );
-                        })}
-                      </div>
+                              {catTitle}
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-bold text-[#C59B27] flex items-center gap-0.5">
+                            <span>Main</span>
+                            <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                          </span>
+                        </Link>
+
+                        {/* Hierarchical Parent Pages & Expandable Subpages */}
+                        <div className="flex flex-col gap-0.5 max-h-[380px] overflow-y-auto pr-0.5">
+                          {rootPages.map((page) => (
+                            <HierarchicalDropdownItem
+                              key={page.pageSlug}
+                              page={page}
+                              allPages={catAllowedPages}
+                              categorySlug={cat.categorySlug}
+                              isTelugu={isTelugu}
+                              onNavigate={() => setActiveDropdown(null)}
+                            />
+                          ))}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -365,7 +387,7 @@ export default function Navbar() {
                   </Link>
                 )}
 
-                {/* User Profile Menu Button (No direct dashboard redirect) */}
+                {/* User Profile Menu Button */}
                 <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setUserMenuOpen(!userMenuOpen)}
@@ -373,15 +395,23 @@ export default function Navbar() {
                     title="User account settings"
                   >
                     <div className="w-6 h-6 rounded-full bg-[#F4B942] text-[#071B3B] flex items-center justify-center font-bold text-xs uppercase shadow-xs">
-                      {userProfile?.displayName ? userProfile.displayName.charAt(0) : <User className="w-3 h-3" />}
+                      {userProfile?.displayName ? (
+                        userProfile.displayName.charAt(0)
+                      ) : (
+                        <User className="w-3 h-3" />
+                      )}
                     </div>
                     <span className="text-xs font-bold text-slate-200 max-w-[110px] truncate">
                       {userProfile?.displayName || currentUser.email?.split('@')[0]}
                     </span>
-                    <ChevronDown className={`w-3.5 h-3.5 text-slate-300 transition-transform ${userMenuOpen ? 'rotate-180 text-[#F4B942]' : ''}`} />
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-slate-300 transition-transform ${
+                        userMenuOpen ? 'rotate-180 text-[#F4B942]' : ''
+                      }`}
+                    />
                   </button>
 
-                  {/* User Dropdown Menu: Only Change Password & Logout */}
+                  {/* User Dropdown Menu */}
                   {userMenuOpen && (
                     <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
                       <div className="px-3 py-2 border-b border-slate-100">
@@ -446,7 +476,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer Menu with Accordion */}
+      {/* Mobile Drawer Menu with Multi-Tier Accordion */}
       {mobileMenuOpen && (
         <div className="xl:hidden border-t border-[#132A4A] bg-[#071B3B] px-4 pt-3 pb-6 space-y-2 shadow-xl max-h-[85vh] overflow-y-auto">
           {/* User Status / Login */}
@@ -519,12 +549,20 @@ export default function Navbar() {
 
           {/* Accordion Categories - Role Filtered */}
           <div className="space-y-1">
-            {visibleCategories.map((cat) => {
+            {localCategories.map((cat) => {
               const catTitle = isTelugu ? cat.titleTe : cat.titleEn;
               const isExpanded = mobileExpandedCat === cat.categorySlug;
 
+              const catAllowedPages = (cat.pages || []).filter((page) =>
+                typeof isPagePermitted === 'function' ? isPagePermitted(cat.categorySlug, page) : true
+              );
+              const rootPages = catAllowedPages.filter((p) => !p.parentPageSlug);
+
               return (
-                <div key={cat.categorySlug} className="border border-[#132A4A] rounded-xl overflow-hidden bg-[#0B1E36]">
+                <div
+                  key={cat.categorySlug}
+                  className="border border-[#132A4A] rounded-xl overflow-hidden bg-[#0B1E36]"
+                >
                   <div className="w-full flex items-center justify-between p-2.5 hover:bg-[#0E2542] text-left font-bold text-xs text-slate-200 transition">
                     <Link
                       to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
@@ -550,43 +588,16 @@ export default function Navbar() {
 
                   {isExpanded && (
                     <div className="p-2 bg-[#040E1E] space-y-1 border-t border-[#132A4A]">
-                      {cat.pages.filter((page) => isPagePermitted(cat.categorySlug, page)).map((page) => {
-                        const pageTitle = isTelugu ? page.titleTe : page.titleEn;
-
-                        if (page.externalUrl) {
-                          return (
-                            <a
-                              key={page.pageSlug}
-                              href={page.externalUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={() => setMobileMenuOpen(false)}
-                              className="flex items-center justify-between p-2 rounded-lg text-xs text-slate-300 hover:bg-white/10"
-                            >
-                              <div className="flex items-center gap-2">
-                                <PortalIcon name={page.iconName} className="w-3.5 h-3.5 text-[#F4B942]" />
-                                <span className={isTelugu ? 'font-telugu' : ''}>{pageTitle}</span>
-                              </div>
-                              <ExternalLink className="w-3 h-3 text-slate-400" />
-                            </a>
-                          );
-                        }
-
-                        return (
-                          <Link
-                            key={page.pageSlug}
-                            to={`/page/${cat.categorySlug}/${page.pageSlug}`}
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="flex items-center justify-between p-2 rounded-lg text-xs text-slate-300 hover:bg-white/10"
-                          >
-                            <div className="flex items-center gap-2">
-                              <PortalIcon name={page.iconName} className="w-3.5 h-3.5 text-[#F4B942]" />
-                              <span className={isTelugu ? 'font-telugu' : ''}>{pageTitle}</span>
-                            </div>
-                            <ArrowRight className="w-3 h-3 text-slate-400" />
-                          </Link>
-                        );
-                      })}
+                      {rootPages.map((page) => (
+                        <HierarchicalDropdownItem
+                          key={page.pageSlug}
+                          page={page}
+                          allPages={catAllowedPages}
+                          categorySlug={cat.categorySlug}
+                          isTelugu={isTelugu}
+                          onNavigate={() => setMobileMenuOpen(false)}
+                        />
+                      ))}
                     </div>
                   )}
                 </div>

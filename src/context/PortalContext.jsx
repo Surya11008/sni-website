@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { collection, onSnapshot, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import {
@@ -12,65 +12,112 @@ import {
 
 const PortalContext = createContext(null);
 
+/**
+ * Utility to apply saved slug ordering to an array of objects
+ */
+export function applyOrdering(items = [], savedSlugs = [], slugKey = 'pageSlug') {
+  if (!items || items.length === 0) return [];
+  if (!savedSlugs || savedSlugs.length === 0) return items;
+
+  const itemMap = new Map();
+  items.forEach((it) => {
+    const slug = (it[slugKey] || '').toLowerCase();
+    if (slug) itemMap.set(slug, it);
+  });
+
+  const ordered = [];
+  const addedSlugs = new Set();
+
+  for (const s of savedSlugs) {
+    const clean = (s || '').toLowerCase();
+    if (itemMap.has(clean) && !addedSlugs.has(clean)) {
+      ordered.push(itemMap.get(clean));
+      addedSlugs.add(clean);
+    }
+  }
+
+  for (const it of items) {
+    const clean = (it[slugKey] || '').toLowerCase();
+    if (!addedSlugs.has(clean)) {
+      ordered.push(it);
+      addedSlugs.add(clean);
+    }
+  }
+
+  return ordered;
+}
+
 export function PortalProvider({ children }) {
   const [rawStructure, setRawStructure] = useState(DEFAULT_PORTAL_STRUCTURE);
   const [portalStructure, setPortalStructure] = useState(DEFAULT_PORTAL_STRUCTURE);
   const [customPages, setCustomPages] = useState([]);
   const [loading, setLoading] = useState(true);
-  // Category order saved in Firestore (portal_order/nav_order field: categoryOrder)
-  const [categoryOrder, setCategoryOrder] = useState([]);
 
-  // Load saved category order from Firestore
+  // Category and page order states
+  const [categoryOrder, setCategoryOrder] = useState([]);
+  const [pageOrders, setPageOrders] = useState({});
+  const [subpageOrders, setSubpageOrders] = useState({});
+
+  // 1. Listen to portal_order/nav_order in real-time
   useEffect(() => {
-    import('firebase/firestore').then(({ doc, getDoc }) => {
-      getDoc(doc(db, 'portal_order', 'nav_order'))
-        .then(snap => {
-          if (snap.exists() && snap.data().categoryOrder) {
-            setCategoryOrder(snap.data().categoryOrder);
+    try {
+      const unsub = onSnapshot(
+        doc(db, 'portal_order', 'nav_order'),
+        (snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            if (Array.isArray(data.categoryOrder)) {
+              setCategoryOrder(data.categoryOrder);
+            }
+            if (data.pageOrders && typeof data.pageOrders === 'object') {
+              setPageOrders(data.pageOrders);
+            }
           }
-        })
-        .catch(() => {});
-    });
+        },
+        (err) => {
+          console.warn('PortalProvider: nav_order error/offline:', err);
+        }
+      );
+      return () => unsub();
+    } catch (err) {
+      console.warn('PortalProvider: error setting up nav_order listener:', err);
+    }
   }, []);
 
-  // Apply category order to structure
+  // 2. Listen to portal_order/subnav_order in real-time
   useEffect(() => {
-    if (categoryOrder.length === 0) {
-      setPortalStructure(rawStructure);
-      return;
-    }
-    const slugSet = new Set(rawStructure.map(c => c.categorySlug));
-    const ordered = categoryOrder
-      .filter(s => slugSet.has(s))
-      .map(s => rawStructure.find(c => c.categorySlug === s))
-      .filter(Boolean);
-    // Append any new categories not yet in savedOrder
-    rawStructure.forEach(c => {
-      if (!categoryOrder.includes(c.categorySlug)) ordered.push(c);
-    });
-    setPortalStructure(ordered);
-  }, [categoryOrder, rawStructure]);
-
-  // Save category order to Firestore (called by Navbar drag handler)
-  const saveCategoryOrder = async (newOrder) => {
-    const slugs = newOrder.map(c => c.categorySlug);
-    setCategoryOrder(slugs);
     try {
-      const { doc, setDoc } = await import('firebase/firestore');
-      await setDoc(doc(db, 'portal_order', 'nav_order'), { categoryOrder: slugs }, { merge: true });
+      const unsub = onSnapshot(
+        doc(db, 'portal_order', 'subnav_order'),
+        (snapshot) => {
+          if (snapshot.exists()) {
+            const data = snapshot.data();
+            if (data.subpageOrders && typeof data.subpageOrders === 'object') {
+              setSubpageOrders(data.subpageOrders);
+            } else {
+              setSubpageOrders(data);
+            }
+          }
+        },
+        (err) => {
+          console.warn('PortalProvider: subnav_order error/offline:', err);
+        }
+      );
+      return () => unsub();
     } catch (err) {
-      console.error('PortalContext: Failed to save category order:', err);
+      console.warn('PortalProvider: error setting up subnav_order listener:', err);
     }
-  };
+  }, []);
 
+  // 3. Listen to portal_pages custom pages collection
   useEffect(() => {
     try {
       const unsub = onSnapshot(
         collection(db, 'portal_pages'),
         (snapshot) => {
           const pages = [];
-          snapshot.forEach((doc) => {
-            pages.push({ id: doc.id, ...doc.data() });
+          snapshot.forEach((d) => {
+            pages.push({ id: d.id, ...d.data() });
           });
           setCustomPages(pages);
           setRawStructure(mergePortalStructure(pages));
@@ -90,14 +137,87 @@ export function PortalProvider({ children }) {
     }
   }, []);
 
+  // 4. Compute portalStructure by applying categoryOrder and pageOrders
+  useEffect(() => {
+    let structured = [...rawStructure];
+
+    // Apply category order
+    if (categoryOrder.length > 0) {
+      structured = applyOrdering(structured, categoryOrder, 'categorySlug');
+    }
+
+    // Apply root page order per category
+    structured = structured.map((cat) => {
+      const savedPageOrder = pageOrders[cat.categorySlug];
+      if (savedPageOrder && Array.isArray(savedPageOrder) && savedPageOrder.length > 0) {
+        const rootPages = (cat.pages || []).filter((p) => !p.parentPageSlug);
+        const childPages = (cat.pages || []).filter((p) => p.parentPageSlug);
+        const orderedRoots = applyOrdering(rootPages, savedPageOrder, 'pageSlug');
+        return {
+          ...cat,
+          pages: [...orderedRoots, ...childPages],
+        };
+      }
+      return cat;
+    });
+
+    setPortalStructure(structured);
+  }, [categoryOrder, pageOrders, rawStructure]);
+
+  // Save category order
+  const saveCategoryOrder = useCallback(async (newOrder) => {
+    const slugs = newOrder.map((c) => (typeof c === 'string' ? c : c.categorySlug));
+    setCategoryOrder(slugs);
+    try {
+      await setDoc(doc(db, 'portal_order', 'nav_order'), { categoryOrder: slugs }, { merge: true });
+    } catch (err) {
+      console.error('PortalContext: Failed to save category order:', err);
+    }
+  }, []);
+
+  // Save parent page order under a category
+  const savePageOrder = useCallback(async (categorySlug, newPages) => {
+    const slugs = newPages.map((p) => (typeof p === 'string' ? p : p.pageSlug));
+    const updated = { ...pageOrders, [categorySlug]: slugs };
+    setPageOrders(updated);
+    try {
+      await setDoc(doc(db, 'portal_order', 'nav_order'), { pageOrders: updated }, { merge: true });
+    } catch (err) {
+      console.error('PortalContext: Failed to save page order:', err);
+    }
+  }, [pageOrders]);
+
+  // Save subpage order under a parent page
+  const saveSubpageOrder = useCallback(async (categorySlug, parentPageSlug, newSubs) => {
+    const slugs = newSubs.map((p) => (typeof p === 'string' ? p : p.pageSlug));
+    const key = `${categorySlug}__${parentPageSlug}`;
+    const updated = { ...subpageOrders, [key]: slugs };
+    setSubpageOrders(updated);
+    try {
+      await setDoc(
+        doc(db, 'portal_order', 'subnav_order'),
+        { subpageOrders: updated, [key]: slugs },
+        { merge: true }
+      );
+    } catch (err) {
+      console.error('PortalContext: Failed to save subpage order:', err);
+    }
+  }, [subpageOrders]);
+
   // Helper to find category and page info
   const getPageInfo = (categorySlug, pageSlug) => {
     return findPageInfo(portalStructure, categorySlug, pageSlug);
   };
 
-  // Helper to get all direct subpages under any page
+  // Helper to get all direct subpages under any page (with saved subpageOrder applied)
   const getSubpages = (categorySlug, pageSlug) => {
-    return getSubpagesFromStructure(portalStructure, categorySlug, pageSlug);
+    const subs = getSubpagesFromStructure(portalStructure, categorySlug, pageSlug);
+    const key = `${categorySlug}__${pageSlug}`;
+    const saved = subpageOrders[key] || (subpageOrders.subpageOrders && subpageOrders.subpageOrders[key]);
+    if (saved) {
+      return applyOrdering(subs, saved, 'pageSlug');
+    }
+    return subs;
   };
 
   // Helper to get full breadcrumb chain from root page to current subpage
@@ -134,12 +254,17 @@ export function PortalProvider({ children }) {
         portalStructure,
         customPages,
         loading,
+        categoryOrder,
+        pageOrders,
+        subpageOrders,
+        saveCategoryOrder,
+        savePageOrder,
+        saveSubpageOrder,
         getPageInfo,
         getPageTitle,
         getSubpages,
         getPageBreadcrumbChain,
         allAvailablePages,
-        saveCategoryOrder,
       }}
     >
       {children}
