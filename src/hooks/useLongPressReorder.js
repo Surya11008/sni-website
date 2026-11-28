@@ -1,40 +1,33 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 
 /**
- * Hook for long-press horizontal reordering (touch & mouse).
+ * useLongPressReorder
  *
- * Designed to NEVER block or delay normal clicks and taps.
- * - Normal click/tap: <Link> navigates INSTANTLY on release.
- * - Long-press (> 550ms) + Movement: initiates drag-to-reorder mode.
+ * Professional reordering hook supporting:
+ * 1. Native HTML5 Drag and Drop for desktop (draggable={enabled})
+ * 2. Dedicated Touch Drag Handle for mobile/touch screens
+ * 3. ABSOLUTELY ZERO INTERFERENCE with standard <Link> or <button> clicks.
+ *    Normal clicks navigate with 0ms delay.
  */
 export function useLongPressReorder({
   items = [],
   onReorder,
   enabled = true,
-  longPressDelay = 550,
 }) {
   const [list, setList] = useState(items);
   const [draggingIdx, setDraggingIdx] = useState(null);
   const containerRef = useRef(null);
 
-  const longPressTimer = useRef(null);
-  const isDraggingRef = useRef(false);
-  const hasMovedRef = useRef(false);
-  const dragIdxRef = useRef(null);
-  const justDraggedRef = useRef(false);
-  const startPosRef = useRef({ x: 0, y: 0 });
+  const dragStartIdxRef = useRef(null);
+  const dragOverIdxRef = useRef(null);
+  const touchStartPosRef = useRef({ x: 0, y: 0 });
+  const isTouchDraggingRef = useRef(false);
+  const touchTimerRef = useRef(null);
 
   // Keep in sync with incoming items
   useEffect(() => {
     setList(items);
   }, [items]);
-
-  const cancelLongPress = useCallback(() => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-  }, []);
 
   const getItemElements = useCallback(() => {
     if (!containerRef.current) return [];
@@ -55,117 +48,143 @@ export function useLongPressReorder({
     [getItemElements]
   );
 
-  const handlePointerDown = useCallback(
+  // ─── Desktop HTML5 Drag & Drop (Native, Zero Click Blocking) ──────────────
+  const handleDragStart = useCallback(
     (e, index) => {
       if (!enabled) return;
-      if (e.button !== undefined && e.button !== 0) return;
-
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      startPosRef.current = { x: clientX, y: clientY };
-      dragIdxRef.current = index;
-      hasMovedRef.current = false;
-      justDraggedRef.current = false;
-
-      cancelLongPress();
-      longPressTimer.current = setTimeout(() => {
-        isDraggingRef.current = true;
-        setDraggingIdx(index);
-        try {
-          if (navigator.vibrate) navigator.vibrate(50);
-        } catch (_) {}
-      }, longPressDelay);
+      dragStartIdxRef.current = index;
+      setDraggingIdx(index);
+      try {
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', String(index));
+        }
+      } catch (_) {}
     },
-    [enabled, cancelLongPress, longPressDelay]
+    [enabled]
   );
 
-  const handlePointerMove = useCallback(
+  const handleDragOver = useCallback((e, index) => {
+    e.preventDefault();
+    try {
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    } catch (_) {}
+    dragOverIdxRef.current = index;
+  }, []);
+
+  const handleDrop = useCallback(
+    (e, targetIdx) => {
+      e.preventDefault();
+      const fromIdx = dragStartIdxRef.current;
+      if (fromIdx !== null && fromIdx !== undefined && fromIdx !== targetIdx) {
+        setList((prev) => {
+          const next = [...prev];
+          const [moved] = next.splice(fromIdx, 1);
+          next.splice(targetIdx, 0, moved);
+          if (onReorder) onReorder(next);
+          return next;
+        });
+      }
+      dragStartIdxRef.current = null;
+      dragOverIdxRef.current = null;
+      setDraggingIdx(null);
+    },
+    [onReorder]
+  );
+
+  const handleDragEnd = useCallback(() => {
+    dragStartIdxRef.current = null;
+    dragOverIdxRef.current = null;
+    setDraggingIdx(null);
+  }, []);
+
+  // ─── Touch Handle Dragging (Specifically on Drag Handle Button Only) ───────
+  const handleTouchStart = useCallback(
+    (e, index) => {
+      if (!enabled) return;
+      const touch = e.touches[0];
+      touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
+      dragStartIdxRef.current = index;
+      isTouchDraggingRef.current = false;
+
+      if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+      touchTimerRef.current = setTimeout(() => {
+        isTouchDraggingRef.current = true;
+        setDraggingIdx(index);
+        try {
+          if (navigator.vibrate) navigator.vibrate(40);
+        } catch (_) {}
+      }, 200);
+    },
+    [enabled]
+  );
+
+  const handleTouchMove = useCallback(
     (e) => {
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-      const dx = Math.abs(clientX - startPosRef.current.x);
-      const dy = Math.abs(clientY - startPosRef.current.y);
-
-      // If user moved before long-press timeout, cancel long-press (they are scrolling)
-      if (!isDraggingRef.current) {
+      if (!isTouchDraggingRef.current) {
+        const touch = e.touches[0];
+        const dx = Math.abs(touch.clientX - touchStartPosRef.current.x);
+        const dy = Math.abs(touch.clientY - touchStartPosRef.current.y);
         if (dx > 10 || dy > 10) {
-          cancelLongPress();
+          if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
         }
         return;
       }
 
-      // Dragging is active
-      if (dx > 5 || dy > 5) {
-        hasMovedRef.current = true;
-        justDraggedRef.current = true;
-      }
-
-      if (e.cancelable) {
-        e.preventDefault();
-      }
-
-      const newIdx = findIndexUnderCoord(clientX);
-      if (newIdx !== -1 && newIdx !== dragIdxRef.current) {
+      if (e.cancelable) e.preventDefault();
+      const touch = e.touches[0];
+      const newIdx = findIndexUnderCoord(touch.clientX);
+      if (newIdx !== -1 && newIdx !== dragStartIdxRef.current) {
         setList((prev) => {
           const next = [...prev];
-          const [moved] = next.splice(dragIdxRef.current, 1);
+          const [moved] = next.splice(dragStartIdxRef.current, 1);
           next.splice(newIdx, 0, moved);
           return next;
         });
-        dragIdxRef.current = newIdx;
+        dragStartIdxRef.current = newIdx;
         setDraggingIdx(newIdx);
       }
     },
-    [cancelLongPress, findIndexUnderCoord]
+    [findIndexUnderCoord]
   );
 
-  const handlePointerUp = useCallback(() => {
-    cancelLongPress();
-    if (isDraggingRef.current) {
-      const actuallyMoved = hasMovedRef.current;
-      isDraggingRef.current = false;
+  const handleTouchEnd = useCallback(() => {
+    if (touchTimerRef.current) clearTimeout(touchTimerRef.current);
+    if (isTouchDraggingRef.current) {
+      isTouchDraggingRef.current = false;
       setDraggingIdx(null);
-
-      if (actuallyMoved && onReorder && dragIdxRef.current !== null) {
+      if (onReorder) {
         setList((currentList) => {
           onReorder(currentList);
           return currentList;
         });
       }
-
-      // Only suppress clicks if we actually moved the item
-      if (actuallyMoved) {
-        justDraggedRef.current = true;
-        setTimeout(() => {
-          justDraggedRef.current = false;
-          hasMovedRef.current = false;
-        }, 150);
-      } else {
-        justDraggedRef.current = false;
-        hasMovedRef.current = false;
-      }
     }
-  }, [cancelLongPress, onReorder]);
+  }, [onReorder]);
 
+  // Props for the container element wrapping each item
   const getItemProps = useCallback(
     (index) => ({
       'data-drag-item': true,
-      onMouseDown: (e) => handlePointerDown(e, index),
-      onTouchStart: (e) => handlePointerDown(e, index),
-      onMouseMove: handlePointerMove,
-      onTouchMove: handlePointerMove,
-      onMouseUp: handlePointerUp,
-      onTouchEnd: handlePointerUp,
-      onClickCapture: (e) => {
-        // ONLY suppress click if a real drag reorder just occurred
-        if (justDraggedRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      },
+      draggable: enabled,
+      onDragStart: (e) => handleDragStart(e, index),
+      onDragOver: (e) => handleDragOver(e, index),
+      onDrop: (e) => handleDrop(e, index),
+      onDragEnd: handleDragEnd,
     }),
-    [handlePointerDown, handlePointerMove, handlePointerUp]
+    [enabled, handleDragStart, handleDragOver, handleDrop, handleDragEnd]
+  );
+
+  // Props strictly for the drag handle button (for touch drag)
+  const getHandleProps = useCallback(
+    (index) => ({
+      'data-drag-handle': true,
+      onTouchStart: (e) => handleTouchStart(e, index),
+      onTouchMove: handleTouchMove,
+      onTouchEnd: handleTouchEnd,
+      onTouchCancel: handleTouchEnd,
+    }),
+    [handleTouchStart, handleTouchMove, handleTouchEnd]
   );
 
   return {
@@ -174,5 +193,6 @@ export function useLongPressReorder({
     draggingIdx,
     isDragging: draggingIdx !== null,
     getItemProps,
+    getHandleProps,
   };
 }

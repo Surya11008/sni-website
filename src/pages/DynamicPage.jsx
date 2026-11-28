@@ -459,6 +459,20 @@ export default function DynamicPage() {
   useEffect(() => {
     if (pageSlug) {
       setPrimaryPageSlug(pageSlug);
+      // Synchronously populate contents from in-memory cache for instant 0ms page switch
+      if (globalContentsCache) {
+        const items = [];
+        globalContentsCache.forEach((d) => {
+          const matchesSlug = d.pageSlug === pageSlug;
+          const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.includes(pageSlug);
+          if (matchesSlug || matchesTargetPages) {
+            items.push(d);
+          }
+        });
+        items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        setContents(items);
+        setLoading(false);
+      }
       fetchPageContents();
     }
   }, [pageSlug]);

@@ -104,6 +104,7 @@ export default function WATVSubNav({
     list: rootPagesList,
     draggingIdx: draggingRootIdx,
     getItemProps: getRootItemProps,
+    getHandleProps: getRootHandleProps,
   } = useLongPressReorder({
     items: orderedRootPages,
     enabled: isAdmin,
@@ -138,6 +139,7 @@ export default function WATVSubNav({
     list: tier2List,
     draggingIdx: draggingTier2Idx,
     getItemProps: getTier2ItemProps,
+    getHandleProps: getTier2HandleProps,
   } = useLongPressReorder({
     items: orderedTier2Subpages,
     enabled: isAdmin,
@@ -190,6 +192,7 @@ export default function WATVSubNav({
     list: tier3List,
     draggingIdx: draggingTier3Idx,
     getItemProps: getTier3ItemProps,
+    getHandleProps: getTier3HandleProps,
   } = useLongPressReorder({
     items: orderedTier3Subpages,
     enabled: isAdmin,
@@ -237,7 +240,7 @@ export default function WATVSubNav({
             {isTelugu ? 'అన్ని' : 'All'}
           </Link>
 
-          {/* Root Pages Links with Long-Press Drag-and-Drop */}
+          {/* Root Pages Links with Clean Native Click & Admin Drag Handle */}
           {rootPagesList.map((sp, idx) => {
             const isActive =
               (activePageSlug === sp.pageSlug || activeRootSlug === sp.pageSlug) && !isAllActive;
@@ -253,23 +256,30 @@ export default function WATVSubNav({
               <div
                 key={sp.pageSlug}
                 {...getRootItemProps(idx)}
-                className={`relative flex items-center transition-transform shrink-0 ${
+                className={`relative flex items-center shrink-0 rounded-md transition-all ${
                   isDraggingThis
-                    ? 'opacity-60 scale-95 ring-2 ring-amber-400 bg-amber-50 rounded-md z-20 cursor-grabbing'
-                    : 'cursor-pointer'
+                    ? 'opacity-50 scale-95 ring-2 ring-amber-400 bg-amber-50 z-20'
+                    : ''
                 }`}
               >
+                {isAdmin && (
+                  <button
+                    type="button"
+                    {...getRootHandleProps(idx)}
+                    className="p-1 -mr-1.5 text-slate-300 hover:text-amber-600 hover:bg-slate-100 rounded cursor-grab active:cursor-grabbing transition shrink-0"
+                    title="Drag to reorder"
+                  >
+                    <GripVertical className="w-3 h-3" />
+                  </button>
+                )}
                 <Link
                   to={`/page/${categorySlug}/${sp.pageSlug}`}
-                  className={`px-3 py-1.5 whitespace-nowrap transition-all font-medium rounded-md flex items-center gap-1 ${
+                  className={`px-3 py-1.5 whitespace-nowrap transition-all font-medium rounded-md flex items-center gap-1 cursor-pointer select-none ${
                     isActive
                       ? 'text-[#071B3B] font-extrabold border-b-2 border-[#071B3B] bg-slate-100/60 shadow-2xs'
                       : 'text-slate-600 hover:text-[#071B3B] hover:bg-slate-50'
                   }`}
                 >
-                  {isAdmin && (
-                    <GripVertical className="w-3 h-3 text-slate-300 -ml-1 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  )}
                   <span>{title}</span>
                   {hasSubpages && (
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400/80 -mr-0.5" title="Has subpages" />
@@ -323,7 +333,7 @@ export default function WATVSubNav({
               Overview
             </Link>
 
-            {/* Subpages with Long-Press Drag-and-Drop */}
+            {/* Subpages with Clean Native Click & Admin Drag Handle */}
             {tier2List.map((sp, idx) => {
               const isActive = activeTier2Slug === sp.pageSlug;
               const title = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
@@ -338,15 +348,25 @@ export default function WATVSubNav({
                 <div
                   key={sp.pageSlug}
                   {...getTier2ItemProps(idx)}
-                  className={`relative flex items-center transition-transform shrink-0 ${
+                  className={`relative flex items-center shrink-0 rounded-md transition-all ${
                     isDraggingThis
-                      ? 'opacity-60 scale-95 ring-2 ring-amber-400 bg-amber-50 rounded-md z-20 cursor-grabbing'
-                      : 'cursor-pointer'
+                      ? 'opacity-50 scale-95 ring-2 ring-amber-400 bg-amber-50 z-20'
+                      : ''
                   }`}
                 >
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      {...getTier2HandleProps(idx)}
+                      className="p-0.5 -mr-0.5 text-slate-300 hover:text-amber-600 hover:bg-slate-200/60 rounded cursor-grab active:cursor-grabbing transition shrink-0"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical className="w-2.5 h-2.5" />
+                    </button>
+                  )}
                   <Link
                     to={`/page/${categorySlug}/${sp.pageSlug}`}
-                    className={`px-2.5 py-1 rounded-md whitespace-nowrap font-medium transition flex items-center gap-1 ${
+                    className={`px-2.5 py-1 rounded-md whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
                       isActive
                         ? 'bg-amber-100 text-amber-950 font-bold shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
@@ -408,7 +428,7 @@ export default function WATVSubNav({
               Overview
             </Link>
 
-            {/* Tier 3 child pages with Long-Press Drag-and-Drop */}
+            {/* Tier 3 child pages with Clean Native Click & Admin Drag Handle */}
             {tier3List.map((sp, idx) => {
               const isActive = activeTier3Slug === sp.pageSlug;
               const title = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
@@ -418,15 +438,25 @@ export default function WATVSubNav({
                 <div
                   key={sp.pageSlug}
                   {...getTier3ItemProps(idx)}
-                  className={`relative flex items-center transition-transform shrink-0 ${
+                  className={`relative flex items-center shrink-0 rounded-md transition-all ${
                     isDraggingThis
-                      ? 'opacity-60 scale-95 ring-2 ring-amber-400 bg-amber-50 rounded-md z-20 cursor-grabbing'
-                      : 'cursor-pointer'
+                      ? 'opacity-50 scale-95 ring-2 ring-amber-400 bg-amber-50 z-20'
+                      : ''
                   }`}
                 >
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      {...getTier3HandleProps(idx)}
+                      className="p-0.5 -mr-0.5 text-amber-300 hover:text-amber-700 hover:bg-amber-100 rounded cursor-grab active:cursor-grabbing transition shrink-0"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical className="w-2.5 h-2.5" />
+                    </button>
+                  )}
                   <Link
                     to={`/page/${categorySlug}/${sp.pageSlug}`}
-                    className={`px-2 py-0.5 rounded-md whitespace-nowrap font-medium transition flex items-center gap-1 ${
+                    className={`px-2 py-0.5 rounded-md whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
                       isActive
                         ? 'bg-amber-200/90 text-amber-950 font-bold shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-amber-100/60'
