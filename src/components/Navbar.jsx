@@ -37,6 +37,7 @@ function HierarchicalDropdownItem({
   onNavigate,
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const navigate = useNavigate();
   const pageTitle = isTelugu ? page.titleTe || page.titleEn : page.titleEn || page.titleTe;
 
   // Direct children of this page
@@ -44,6 +45,13 @@ function HierarchicalDropdownItem({
     (p) => (p.parentPageSlug || '').toLowerCase() === (page.pageSlug || '').toLowerCase()
   );
   const hasChildren = childPages.length > 0;
+
+  // Navigate first, then close dropdown asynchronously so Link unmount never cancels navigation
+  const handleNavClick = (e, url) => {
+    e.preventDefault();
+    navigate(url);
+    setTimeout(() => { if (onNavigate) onNavigate(); }, 0);
+  };
 
   return (
     <div className="flex flex-col">
@@ -53,7 +61,7 @@ function HierarchicalDropdownItem({
             href={page.externalUrl}
             target="_blank"
             rel="noreferrer"
-            onClick={onNavigate}
+            onClick={() => { setTimeout(() => { if (onNavigate) onNavigate(); }, 0); }}
             className="flex items-center gap-2 px-2 py-1.5 flex-1 min-w-0 text-slate-800 hover:text-[#0F294A]"
           >
             <div className="w-5 h-5 rounded-md bg-amber-50 text-[#C59B27] flex items-center justify-center shrink-0">
@@ -65,7 +73,7 @@ function HierarchicalDropdownItem({
         ) : (
           <Link
             to={`/page/${categorySlug}/${page.pageSlug}`}
-            onClick={onNavigate}
+            onClick={(e) => handleNavClick(e, `/page/${categorySlug}/${page.pageSlug}`)}
             className="flex items-center gap-2 px-2 py-1.5 flex-1 min-w-0 text-slate-700 hover:text-[#0F294A]"
           >
             <div className="w-5 h-5 rounded-md bg-slate-100 text-[#0F294A] group-hover:bg-[#0F294A] group-hover:text-[#F4B942] flex items-center justify-center shrink-0 transition-colors">
@@ -302,7 +310,7 @@ export default function Navbar() {
                 >
                   <Link
                     to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
-                    onClick={() => setActiveDropdown(null)}
+                    onClick={() => setTimeout(() => setActiveDropdown(null), 0)}
                     className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider whitespace-nowrap transition-colors ${
                       isOpen || isCategoryActive
                         ? 'text-[#F4B942] bg-white/15 border-b-2 border-[#F4B942]'
@@ -330,7 +338,7 @@ export default function Navbar() {
                         {/* Compact Dropdown Header linking to main Category page */}
                         <Link
                           to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
-                          onClick={() => setActiveDropdown(null)}
+                          onClick={() => setTimeout(() => setActiveDropdown(null), 0)}
                           className="flex items-center justify-between px-2.5 py-1.5 mb-1.5 border-b border-slate-100 hover:bg-amber-50/70 rounded-lg group"
                         >
                           <div className="flex items-center gap-2">
@@ -360,7 +368,7 @@ export default function Navbar() {
                               allPages={catAllowedPages}
                               categorySlug={cat.categorySlug}
                               isTelugu={isTelugu}
-                              onNavigate={() => setActiveDropdown(null)}
+                              onNavigate={() => setTimeout(() => setActiveDropdown(null), 0)}
                             />
                           ))}
                         </div>

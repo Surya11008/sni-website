@@ -412,7 +412,8 @@ export default function DynamicPage() {
   }, [categorySlug, pageSlug, portalStructure, isAdmin]);
 
   // Load page contents from Firestore `page_contents` (checking both pageSlug & targetPages)
-  const fetchPageContents = async () => {
+  const fetchPageContents = async (slugToFetch) => {
+    const slug = slugToFetch || pageSlug;
     // If not cached, show loading indicator; if already cached, keep showing cached without flashing
     if (!globalContentsCache) {
       setLoading(true);
@@ -424,8 +425,8 @@ export default function DynamicPage() {
       snapshot.forEach((d) => {
         const itemObj = { id: d.id, ...d.data() };
         allItems.push(itemObj);
-        const matchesSlug = itemObj.pageSlug === pageSlug;
-        const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.includes(pageSlug);
+        const matchesSlug = itemObj.pageSlug === slug;
+        const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.includes(slug);
         if (matchesSlug || matchesTargetPages) {
           matchingItems.push(itemObj);
         }
