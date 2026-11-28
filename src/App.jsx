@@ -1,5 +1,10 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  RouterProvider,
+  Navigate,
+  Outlet,
+} from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { PortalProvider } from './context/PortalContext';
@@ -46,156 +51,105 @@ function RedirectToAuthJoin() {
   );
 }
 
-function AppRoutes() {
-  const location = useLocation();
-
+// Root layout: wraps every route with Navbar + Footer
+function RootLayout() {
   return (
     <div className="min-h-screen flex flex-col bg-white font-sans text-slate-900 antialiased selection:bg-[#C59B27] selection:text-[#0F294A]">
       <Navbar />
       <main className="flex-1">
-        <Routes location={location} key={location.pathname}>
-          {/* Authentication Routes */}
-          <Route path="/signin" element={<RedirectToAuthSignIn />} />
-          <Route path="/signin.html" element={<RedirectToAuthSignIn />} />
-          <Route path="/login" element={<RedirectToAuthSignIn />} />
-          <Route path="/login.html" element={<RedirectToAuthSignIn />} />
-          <Route path="/auth" element={<RedirectToAuthSignIn />} />
-          <Route path="/auth.html" element={<RedirectToAuthSignIn />} />
-          <Route path="/join" element={<RedirectToAuthJoin />} />
-          <Route path="/join.html" element={<RedirectToAuthJoin />} />
-
-          {/* Gated Behind Login - Only Authenticated & Approved Users Can Access */}
-          <Route
-            path="/"
-            element={
-              <ProtectedRoute>
-                <Home />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/home"
-            element={
-              <ProtectedRoute>
-                <Home />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/Home"
-            element={
-              <ProtectedRoute>
-                <Home />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/category/:categorySlug"
-            element={
-              <ProtectedRoute>
-                <CategoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/Home/:categorySlug"
-            element={
-              <ProtectedRoute>
-                <CategoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/home/:categorySlug"
-            element={
-              <ProtectedRoute>
-                <CategoryPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/page/:categorySlug/:pageSlug"
-            element={
-              <ProtectedRoute>
-                <DynamicPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/Home/:categorySlug/:pageSlug"
-            element={
-              <ProtectedRoute>
-                <DynamicPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/home/:categorySlug/:pageSlug"
-            element={
-              <ProtectedRoute>
-                <DynamicPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/program/stars"
-            element={<Navigate to="/page/program/stars" replace />}
-          />
-          <Route
-            path="/content/:contentId"
-            element={
-              <ProtectedRoute>
-                <ContentDetailPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/Home/:categorySlug/:pageSlug/:contentId"
-            element={
-              <ProtectedRoute>
-                <ContentDetailPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/home/:categorySlug/:pageSlug/:contentId"
-            element={
-              <ProtectedRoute>
-                <ContentDetailPage />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Protected Member Route */}
-          <Route
-            path="/dashboard"
-            element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
-            }
-          />
-
-          {/* Protected Admin Route */}
-          <Route
-            path="/admin"
-            element={
-              <ProtectedRoute requiredRole="admin">
-                <AdminPanel />
-              </ProtectedRoute>
-            }
-          />
-          <Route path="/admin.html" element={<Navigate to="/admin" replace />} />
-
-          {/* Fallback Catch-All */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Outlet />
       </main>
       <ScrollToTopButton />
       <Footer />
     </div>
   );
 }
+
+const router = createBrowserRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      // Auth redirects
+      { path: '/signin',      element: <RedirectToAuthSignIn /> },
+      { path: '/signin.html', element: <RedirectToAuthSignIn /> },
+      { path: '/login',       element: <RedirectToAuthSignIn /> },
+      { path: '/login.html',  element: <RedirectToAuthSignIn /> },
+      { path: '/auth',        element: <RedirectToAuthSignIn /> },
+      { path: '/auth.html',   element: <RedirectToAuthSignIn /> },
+      { path: '/join',        element: <RedirectToAuthJoin /> },
+      { path: '/join.html',   element: <RedirectToAuthJoin /> },
+
+      // Protected pages
+      {
+        path: '/',
+        element: <ProtectedRoute><Home /></ProtectedRoute>,
+      },
+      {
+        path: '/home',
+        element: <ProtectedRoute><Home /></ProtectedRoute>,
+      },
+      {
+        path: '/Home',
+        element: <ProtectedRoute><Home /></ProtectedRoute>,
+      },
+      {
+        path: '/category/:categorySlug',
+        element: <ProtectedRoute><CategoryPage /></ProtectedRoute>,
+      },
+      {
+        path: '/Home/:categorySlug',
+        element: <ProtectedRoute><CategoryPage /></ProtectedRoute>,
+      },
+      {
+        path: '/home/:categorySlug',
+        element: <ProtectedRoute><CategoryPage /></ProtectedRoute>,
+      },
+      {
+        path: '/page/:categorySlug/:pageSlug',
+        element: <ProtectedRoute><DynamicPage /></ProtectedRoute>,
+      },
+      {
+        path: '/Home/:categorySlug/:pageSlug',
+        element: <ProtectedRoute><DynamicPage /></ProtectedRoute>,
+      },
+      {
+        path: '/home/:categorySlug/:pageSlug',
+        element: <ProtectedRoute><DynamicPage /></ProtectedRoute>,
+      },
+      {
+        path: '/program/stars',
+        element: <Navigate to="/page/program/stars" replace />,
+      },
+      {
+        path: '/content/:contentId',
+        element: <ProtectedRoute><ContentDetailPage /></ProtectedRoute>,
+      },
+      {
+        path: '/Home/:categorySlug/:pageSlug/:contentId',
+        element: <ProtectedRoute><ContentDetailPage /></ProtectedRoute>,
+      },
+      {
+        path: '/home/:categorySlug/:pageSlug/:contentId',
+        element: <ProtectedRoute><ContentDetailPage /></ProtectedRoute>,
+      },
+      {
+        path: '/dashboard',
+        element: <ProtectedRoute><Dashboard /></ProtectedRoute>,
+      },
+      {
+        path: '/admin',
+        element: <ProtectedRoute requiredRole="admin"><AdminPanel /></ProtectedRoute>,
+      },
+      {
+        path: '/admin.html',
+        element: <Navigate to="/admin" replace />,
+      },
+
+      // Catch-all
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+]);
 
 export default function App() {
   useEffect(() => {
@@ -214,9 +168,7 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <PortalProvider>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
+          <RouterProvider router={router} />
         </PortalProvider>
       </AuthProvider>
     </LanguageProvider>
