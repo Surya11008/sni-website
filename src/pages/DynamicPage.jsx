@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   collection,
@@ -411,15 +411,24 @@ export default function DynamicPage() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [categorySlug, pageSlug, portalStructure, isAdmin]);
 
+  // Track the currently-requested slug to discard stale async fetch results
+  const currentFetchSlugRef = useRef(pageSlug);
+
   // Load page contents from Firestore `page_contents` (checking both pageSlug & targetPages)
   const fetchPageContents = async (slugToFetch) => {
     const slug = slugToFetch || pageSlug;
-    // If not cached, show loading indicator; if already cached, keep showing cached without flashing
+    // Mark this as the active request
+    currentFetchSlugRef.current = slug;
+
     if (!globalContentsCache) {
       setLoading(true);
     }
     try {
       const snapshot = await getDocs(collection(db, 'page_contents'));
+
+      // Discard result if a newer navigation has started
+      if (currentFetchSlugRef.current !== slug) return;
+
       const allItems = [];
       const matchingItems = [];
       snapshot.forEach((d) => {
@@ -453,14 +462,17 @@ export default function DynamicPage() {
       console.warn('Error fetching contents:', err);
       if (!globalContentsCache) setContents([]);
     } finally {
-      setLoading(false);
+      if (currentFetchSlugRef.current === slug) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (pageSlug) {
       setPrimaryPageSlug(pageSlug);
-      // Synchronously populate contents from in-memory cache for instant 0ms page switch
+      // Always clear first so stale content from previous page never shows
+      setContents([]);
+      setLoading(true);
+      // Then instantly repopulate from cache if available
       if (globalContentsCache) {
         const items = [];
         globalContentsCache.forEach((d) => {
