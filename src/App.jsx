@@ -16,20 +16,32 @@ import DynamicPage from './pages/DynamicPage';
 import CategoryPage from './pages/CategoryPage';
 import ContentDetailPage from './pages/ContentDetailPage';
 
-// Route Wrappers that force instantaneous fresh mounting on URL/page change
+// Keyed Route Wrappers that force instantaneous fresh mounting on URL/page change
 function DynamicPageWrapper() {
   const location = useLocation();
-  return <DynamicPage key={location.pathname} />;
+  return (
+    <ProtectedRoute key={`auth-${location.pathname}`}>
+      <DynamicPage key={`dyn-${location.pathname}`} />
+    </ProtectedRoute>
+  );
 }
 
 function CategoryPageWrapper() {
   const location = useLocation();
-  return <CategoryPage key={location.pathname} />;
+  return (
+    <ProtectedRoute key={`auth-${location.pathname}`}>
+      <CategoryPage key={`cat-${location.pathname}`} />
+    </ProtectedRoute>
+  );
 }
 
 function ContentDetailPageWrapper() {
   const location = useLocation();
-  return <ContentDetailPage key={location.pathname} />;
+  return (
+    <ProtectedRoute key={`auth-${location.pathname}`}>
+      <ContentDetailPage key={`det-${location.pathname}`} />
+    </ProtectedRoute>
+  );
 }
 
 function RedirectToAuthSignIn() {
@@ -121,51 +133,27 @@ export default function App() {
                 />
                 <Route
                   path="/category/:categorySlug"
-                  element={
-                    <ProtectedRoute>
-                      <CategoryPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<CategoryPageWrapper />}
                 />
                 <Route
                   path="/Home/:categorySlug"
-                  element={
-                    <ProtectedRoute>
-                      <CategoryPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<CategoryPageWrapper />}
                 />
                 <Route
                   path="/home/:categorySlug"
-                  element={
-                    <ProtectedRoute>
-                      <CategoryPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<CategoryPageWrapper />}
                 />
                 <Route
                   path="/page/:categorySlug/:pageSlug"
-                  element={
-                    <ProtectedRoute>
-                      <DynamicPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<DynamicPageWrapper />}
                 />
                 <Route
                   path="/Home/:categorySlug/:pageSlug"
-                  element={
-                    <ProtectedRoute>
-                      <DynamicPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<DynamicPageWrapper />}
                 />
                 <Route
                   path="/home/:categorySlug/:pageSlug"
-                  element={
-                    <ProtectedRoute>
-                      <DynamicPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<DynamicPageWrapper />}
                 />
                 <Route
                   path="/program/stars"
@@ -173,27 +161,15 @@ export default function App() {
                 />
                 <Route
                   path="/content/:contentId"
-                  element={
-                    <ProtectedRoute>
-                      <ContentDetailPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<ContentDetailPageWrapper />}
                 />
                 <Route
                   path="/Home/:categorySlug/:pageSlug/:contentId"
-                  element={
-                    <ProtectedRoute>
-                      <ContentDetailPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<ContentDetailPageWrapper />}
                 />
                 <Route
                   path="/home/:categorySlug/:pageSlug/:contentId"
-                  element={
-                    <ProtectedRoute>
-                      <ContentDetailPageWrapper />
-                    </ProtectedRoute>
-                  }
+                  element={<ContentDetailPageWrapper />}
                 />
 
                 {/* Protected Member Route */}
