@@ -53,7 +53,7 @@ function AppRoutes() {
     <div className="min-h-screen flex flex-col bg-white font-sans text-slate-900 antialiased selection:bg-[#C59B27] selection:text-[#0F294A]">
       <Navbar />
       <main className="flex-1">
-        <Routes>
+        <Routes location={location} key={location.pathname}>
           {/* Authentication Routes */}
           <Route path="/signin" element={<RedirectToAuthSignIn />} />
           <Route path="/signin.html" element={<RedirectToAuthSignIn />} />
@@ -173,7 +173,7 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <PortalProvider>
-          <BrowserRouter>
+          <BrowserRouter useTransitions={false}>
             <AppRoutes />
           </BrowserRouter>
         </PortalProvider>

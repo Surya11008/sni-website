@@ -174,6 +174,14 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const handleNavClick = (e, url) => {
+    if (e && e.preventDefault) e.preventDefault();
+    setActiveDropdown(null);
+    setMobileMenuOpen(false);
+    setUserMenuOpen(false);
+    window.location.href = url;
+  };
+
   const handleLogout = async () => {
     try {
       setUserMenuOpen(false);
@@ -241,7 +249,11 @@ export default function Navbar() {
       <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 2xl:px-12">
         <div className="flex items-center justify-between h-14 sm:h-16 gap-2 2xl:gap-4">
           {/* Brand Emblem & Title on the Far Left */}
-          <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
+          <Link
+            to="/"
+            onClick={(e) => handleNavClick(e, '/')}
+            className="flex items-center gap-2.5 sm:gap-3 group shrink-0 cursor-pointer"
+          >
             <div className="relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
               <img
                 src="/logo.png"
@@ -310,7 +322,7 @@ export default function Navbar() {
                 >
                   <Link
                     to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
-                    onClick={() => setTimeout(() => setActiveDropdown(null), 0)}
+                    onClick={(e) => handleNavClick(e, cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`)}
                     className={`inline-flex items-center gap-1 px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider whitespace-nowrap transition-colors ${
                       isOpen || isCategoryActive
                         ? 'text-[#F4B942] bg-white/15 border-b-2 border-[#F4B942]'
@@ -338,7 +350,7 @@ export default function Navbar() {
                         {/* Compact Dropdown Header linking to main Category page */}
                         <Link
                           to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
-                          onClick={() => setTimeout(() => setActiveDropdown(null), 0)}
+                          onClick={(e) => handleNavClick(e, cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`)}
                           className="flex items-center justify-between px-2.5 py-1.5 mb-1.5 border-b border-slate-100 hover:bg-amber-50/70 rounded-lg group"
                         >
                           <div className="flex items-center gap-2">
@@ -388,7 +400,8 @@ export default function Navbar() {
                 {isAdmin && (
                   <Link
                     to="/admin"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-[#F4B942] border border-[#F4B942]/40 text-xs font-bold transition shadow-xs"
+                    onClick={(e) => handleNavClick(e, '/admin')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-[#F4B942] border border-[#F4B942]/40 text-xs font-bold transition shadow-xs cursor-pointer"
                   >
                     <Shield className="w-3.5 h-3.5 text-[#F4B942]" />
                     <span>{t('navAdmin')}</span>
@@ -508,8 +521,8 @@ export default function Navbar() {
                   {isAdmin && (
                     <Link
                       to="/admin"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="p-2 text-[#F4B942] hover:bg-white/10 rounded-lg text-xs font-bold"
+                      onClick={(e) => handleNavClick(e, '/admin')}
+                      className="p-2 text-[#F4B942] hover:bg-white/10 rounded-lg text-xs font-bold cursor-pointer"
                     >
                       <Shield className="w-4 h-4 text-[#F4B942]" />
                     </Link>
@@ -549,8 +562,8 @@ export default function Navbar() {
           {/* Quick Home Nav */}
           <Link
             to="/"
-            onClick={() => setMobileMenuOpen(false)}
-            className="block text-sm font-bold text-slate-200 hover:text-[#F4B942] py-1.5 px-2 rounded-lg hover:bg-white/5"
+            onClick={(e) => handleNavClick(e, '/')}
+            className="block text-sm font-bold text-slate-200 hover:text-[#F4B942] py-1.5 px-2 rounded-lg hover:bg-white/5 cursor-pointer"
           >
             {isTelugu ? 'స్వాగతం' : 'Home'}
           </Link>
@@ -574,8 +587,8 @@ export default function Navbar() {
                   <div className="w-full flex items-center justify-between p-2.5 hover:bg-[#0E2542] text-left font-bold text-xs text-slate-200 transition">
                     <Link
                       to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center gap-2 flex-1"
+                      onClick={(e) => handleNavClick(e, cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`)}
+                      className="flex items-center gap-2 flex-1 cursor-pointer"
                     >
                       <PortalIcon name={cat.iconName} className="w-4 h-4 text-[#F4B942]" />
                       <span className={isTelugu ? 'font-telugu' : ''}>{catTitle}</span>
