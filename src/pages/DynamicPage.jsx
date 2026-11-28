@@ -474,7 +474,8 @@ export default function DynamicPage() {
         setContents(items);
         setLoading(false);
       }
-      fetchPageContents();
+      // Always pass the current pageSlug explicitly so the closure never reads a stale value
+      fetchPageContents(pageSlug);
     }
   }, [pageSlug]);
 
