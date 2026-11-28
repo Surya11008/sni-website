@@ -38,10 +38,12 @@ export default function WATVSubNav({
   const navigate = useNavigate();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  // Force clean programmatic navigation so React Router SPA handles it with zero event delay
+  // Use direct href navigation to guarantee page content updates on every click.
+  // React Router SPA navigation was silently failing to trigger re-renders;
+  // window.location.href forces a full page load which always works correctly.
   const handleItemClick = (e, url) => {
     e.preventDefault();
-    navigate(url);
+    window.location.href = url;
   };
   const [modalParentSlug, setModalParentSlug] = useState('');
   const [modalParentTitle, setModalParentTitle] = useState('');
@@ -511,7 +513,7 @@ export default function WATVSubNav({
         parentPageTitle={modalParentTitle}
         onSuccess={(created) => {
           setIsAddModalOpen(false);
-          navigate(`/page/${categorySlug}/${created.pageSlug}`);
+          window.location.href = `/page/${categorySlug}/${created.pageSlug}`;
         }}
       />
     </div>
