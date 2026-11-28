@@ -179,9 +179,7 @@ export default function DynamicPage() {
   const navigate = useNavigate();
 
   // Initialize pageInfo synchronously on frame 1
-  const [pageInfo, setPageInfo] = useState(() => {
-    return getPageInfo ? getPageInfo(categorySlug, pageSlug) : { category: null, page: null };
-  });
+  const pageInfo = (getPageInfo ? getPageInfo(categorySlug, pageSlug) : null) || { category: null, page: null };
   const [contents, setContents] = useState(() => {
     if (globalContentsCache && pageSlug) {
       const items = [];
@@ -390,8 +388,6 @@ export default function DynamicPage() {
 
   // Load category and page definitions from real-time portalStructure
   useEffect(() => {
-    const info = getPageInfo(categorySlug, pageSlug);
-    setPageInfo(info);
     setActiveArticle(null);
     setSelectedCalendarDate(null);
     setCalendarDateRange('all');

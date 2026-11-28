@@ -16,34 +16,6 @@ import DynamicPage from './pages/DynamicPage';
 import CategoryPage from './pages/CategoryPage';
 import ContentDetailPage from './pages/ContentDetailPage';
 
-// Keyed Route Wrappers that force instantaneous fresh mounting on URL/page change
-function DynamicPageWrapper() {
-  const location = useLocation();
-  return (
-    <ProtectedRoute key={`auth-${location.pathname}`}>
-      <DynamicPage key={`dyn-${location.pathname}`} />
-    </ProtectedRoute>
-  );
-}
-
-function CategoryPageWrapper() {
-  const location = useLocation();
-  return (
-    <ProtectedRoute key={`auth-${location.pathname}`}>
-      <CategoryPage key={`cat-${location.pathname}`} />
-    </ProtectedRoute>
-  );
-}
-
-function ContentDetailPageWrapper() {
-  const location = useLocation();
-  return (
-    <ProtectedRoute key={`auth-${location.pathname}`}>
-      <ContentDetailPage key={`det-${location.pathname}`} />
-    </ProtectedRoute>
-  );
-}
-
 function RedirectToAuthSignIn() {
   useEffect(() => {
     window.location.replace('/signin');
@@ -74,6 +46,157 @@ function RedirectToAuthJoin() {
   );
 }
 
+function AppRoutes() {
+  const location = useLocation();
+
+  return (
+    <div className="min-h-screen flex flex-col bg-white font-sans text-slate-900 antialiased selection:bg-[#C59B27] selection:text-[#0F294A]">
+      <Navbar />
+      <main className="flex-1">
+        <Routes location={location} key={location.pathname}>
+          {/* Authentication Routes */}
+          <Route path="/signin" element={<RedirectToAuthSignIn />} />
+          <Route path="/signin.html" element={<RedirectToAuthSignIn />} />
+          <Route path="/login" element={<RedirectToAuthSignIn />} />
+          <Route path="/login.html" element={<RedirectToAuthSignIn />} />
+          <Route path="/auth" element={<RedirectToAuthSignIn />} />
+          <Route path="/auth.html" element={<RedirectToAuthSignIn />} />
+          <Route path="/join" element={<RedirectToAuthJoin />} />
+          <Route path="/join.html" element={<RedirectToAuthJoin />} />
+
+          {/* Gated Behind Login - Only Authenticated & Approved Users Can Access */}
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <Home />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/home"
+            element={
+              <ProtectedRoute>
+                <Home />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/Home"
+            element={
+              <ProtectedRoute>
+                <Home />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/category/:categorySlug"
+            element={
+              <ProtectedRoute>
+                <CategoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/Home/:categorySlug"
+            element={
+              <ProtectedRoute>
+                <CategoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/home/:categorySlug"
+            element={
+              <ProtectedRoute>
+                <CategoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/page/:categorySlug/:pageSlug"
+            element={
+              <ProtectedRoute>
+                <DynamicPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/Home/:categorySlug/:pageSlug"
+            element={
+              <ProtectedRoute>
+                <DynamicPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/home/:categorySlug/:pageSlug"
+            element={
+              <ProtectedRoute>
+                <DynamicPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/program/stars"
+            element={<Navigate to="/page/program/stars" replace />}
+          />
+          <Route
+            path="/content/:contentId"
+            element={
+              <ProtectedRoute>
+                <ContentDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/Home/:categorySlug/:pageSlug/:contentId"
+            element={
+              <ProtectedRoute>
+                <ContentDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/home/:categorySlug/:pageSlug/:contentId"
+            element={
+              <ProtectedRoute>
+                <ContentDetailPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Protected Member Route */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Protected Admin Route */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute requiredRole="admin">
+                <AdminPanel />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/admin.html" element={<Navigate to="/admin" replace />} />
+
+          {/* Fallback Catch-All */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </main>
+      <ScrollToTopButton />
+      <Footer />
+    </div>
+  );
+}
+
 export default function App() {
   useEffect(() => {
     // Clear any previous Google Translate cookies so translation is deactivated
@@ -92,115 +215,8 @@ export default function App() {
       <AuthProvider>
         <PortalProvider>
           <BrowserRouter>
-          <div className="min-h-screen flex flex-col bg-white font-sans text-slate-900 antialiased selection:bg-[#C59B27] selection:text-[#0F294A]">
-            <Navbar />
-            <main className="flex-1">
-              <Routes>
-                {/* Authentication Routes */}
-                <Route path="/signin" element={<RedirectToAuthSignIn />} />
-                <Route path="/signin.html" element={<RedirectToAuthSignIn />} />
-                <Route path="/login" element={<RedirectToAuthSignIn />} />
-                <Route path="/login.html" element={<RedirectToAuthSignIn />} />
-                <Route path="/auth" element={<RedirectToAuthSignIn />} />
-                <Route path="/auth.html" element={<RedirectToAuthSignIn />} />
-                <Route path="/join" element={<RedirectToAuthJoin />} />
-                <Route path="/join.html" element={<RedirectToAuthJoin />} />
-
-                {/* Gated Behind Login - Only Authenticated & Approved Users Can Access */}
-                <Route
-                  path="/"
-                  element={
-                    <ProtectedRoute>
-                      <Home />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/home"
-                  element={
-                    <ProtectedRoute>
-                      <Home />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/Home"
-                  element={
-                    <ProtectedRoute>
-                      <Home />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/category/:categorySlug"
-                  element={<CategoryPageWrapper />}
-                />
-                <Route
-                  path="/Home/:categorySlug"
-                  element={<CategoryPageWrapper />}
-                />
-                <Route
-                  path="/home/:categorySlug"
-                  element={<CategoryPageWrapper />}
-                />
-                <Route
-                  path="/page/:categorySlug/:pageSlug"
-                  element={<DynamicPageWrapper />}
-                />
-                <Route
-                  path="/Home/:categorySlug/:pageSlug"
-                  element={<DynamicPageWrapper />}
-                />
-                <Route
-                  path="/home/:categorySlug/:pageSlug"
-                  element={<DynamicPageWrapper />}
-                />
-                <Route
-                  path="/program/stars"
-                  element={<Navigate to="/page/program/stars" replace />}
-                />
-                <Route
-                  path="/content/:contentId"
-                  element={<ContentDetailPageWrapper />}
-                />
-                <Route
-                  path="/Home/:categorySlug/:pageSlug/:contentId"
-                  element={<ContentDetailPageWrapper />}
-                />
-                <Route
-                  path="/home/:categorySlug/:pageSlug/:contentId"
-                  element={<ContentDetailPageWrapper />}
-                />
-
-                {/* Protected Member Route */}
-                <Route
-                  path="/dashboard"
-                  element={
-                    <ProtectedRoute>
-                      <Dashboard />
-                    </ProtectedRoute>
-                  }
-                />
-
-                {/* Protected Admin Route */}
-                <Route
-                  path="/admin"
-                  element={
-                    <ProtectedRoute requiredRole="admin">
-                      <AdminPanel />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="/admin.html" element={<Navigate to="/admin" replace />} />
-
-                {/* Fallback Catch-All */}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </main>
-            <ScrollToTopButton />
-            <Footer />
-          </div>
-        </BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
         </PortalProvider>
       </AuthProvider>
     </LanguageProvider>
