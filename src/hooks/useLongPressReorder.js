@@ -3,16 +3,15 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 /**
  * Hook for long-press horizontal reordering (touch & mouse).
  *
- * @param {Array} items - The current list of items to display.
- * @param {Function} onReorder - Callback called with reordered items when drag finishes.
- * @param {Boolean} enabled - Whether reordering is enabled (e.g. isAdmin).
- * @param {Number} longPressDelay - Milliseconds to trigger drag (default: 400).
+ * Designed to NEVER block or delay normal clicks and taps.
+ * - Normal click/tap: <Link> navigates INSTANTLY on release.
+ * - Long-press (> 550ms) + Movement: initiates drag-to-reorder mode.
  */
 export function useLongPressReorder({
   items = [],
   onReorder,
   enabled = true,
-  longPressDelay = 400,
+  longPressDelay = 550,
 }) {
   const [list, setList] = useState(items);
   const [draggingIdx, setDraggingIdx] = useState(null);
@@ -20,6 +19,7 @@ export function useLongPressReorder({
 
   const longPressTimer = useRef(null);
   const isDraggingRef = useRef(false);
+  const hasMovedRef = useRef(false);
   const dragIdxRef = useRef(null);
   const justDraggedRef = useRef(false);
   const startPosRef = useRef({ x: 0, y: 0 });
@@ -58,19 +58,19 @@ export function useLongPressReorder({
   const handlePointerDown = useCallback(
     (e, index) => {
       if (!enabled) return;
-      // Only primary mouse button (0) or touch
       if (e.button !== undefined && e.button !== 0) return;
 
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
       startPosRef.current = { x: clientX, y: clientY };
       dragIdxRef.current = index;
+      hasMovedRef.current = false;
+      justDraggedRef.current = false;
 
       cancelLongPress();
       longPressTimer.current = setTimeout(() => {
         isDraggingRef.current = true;
         setDraggingIdx(index);
-        justDraggedRef.current = true;
         try {
           if (navigator.vibrate) navigator.vibrate(50);
         } catch (_) {}
@@ -84,17 +84,23 @@ export function useLongPressReorder({
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
 
-      // If user moved significantly before long-press delay, cancel it (they are scrolling)
+      const dx = Math.abs(clientX - startPosRef.current.x);
+      const dy = Math.abs(clientY - startPosRef.current.y);
+
+      // If user moved before long-press timeout, cancel long-press (they are scrolling)
       if (!isDraggingRef.current) {
-        const dx = Math.abs(clientX - startPosRef.current.x);
-        const dy = Math.abs(clientY - startPosRef.current.y);
-        if (dx > 8 || dy > 8) {
+        if (dx > 10 || dy > 10) {
           cancelLongPress();
         }
         return;
       }
 
       // Dragging is active
+      if (dx > 5 || dy > 5) {
+        hasMovedRef.current = true;
+        justDraggedRef.current = true;
+      }
+
       if (e.cancelable) {
         e.preventDefault();
       }
@@ -117,17 +123,28 @@ export function useLongPressReorder({
   const handlePointerUp = useCallback(() => {
     cancelLongPress();
     if (isDraggingRef.current) {
+      const actuallyMoved = hasMovedRef.current;
       isDraggingRef.current = false;
       setDraggingIdx(null);
-      if (onReorder && dragIdxRef.current !== null) {
+
+      if (actuallyMoved && onReorder && dragIdxRef.current !== null) {
         setList((currentList) => {
           onReorder(currentList);
           return currentList;
         });
       }
-      setTimeout(() => {
+
+      // Only suppress clicks if we actually moved the item
+      if (actuallyMoved) {
+        justDraggedRef.current = true;
+        setTimeout(() => {
+          justDraggedRef.current = false;
+          hasMovedRef.current = false;
+        }, 150);
+      } else {
         justDraggedRef.current = false;
-      }, 200);
+        hasMovedRef.current = false;
+      }
     }
   }, [cancelLongPress, onReorder]);
 
@@ -141,7 +158,7 @@ export function useLongPressReorder({
       onMouseUp: handlePointerUp,
       onTouchEnd: handlePointerUp,
       onClickCapture: (e) => {
-        // Suppress click immediately after finishing a drag
+        // ONLY suppress click if a real drag reorder just occurred
         if (justDraggedRef.current) {
           e.preventDefault();
           e.stopPropagation();

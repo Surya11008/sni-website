@@ -156,6 +156,15 @@ const NOTION_EMOJIS = [
   '🌈', '⚓', '🔔', '✨', '🔥', '🌾', '☀️'
 ];
 
+// Global in-memory cache for page_contents across navigations
+let globalContentsCache = null;
+let globalContentsTimestamp = 0;
+
+export function invalidatePageContentsCache() {
+  globalContentsCache = null;
+  globalContentsTimestamp = 0;
+}
+
 export default function DynamicPage() {
   const { categorySlug, pageSlug } = useParams();
   const { currentUser, userProfile, isPagePermitted } = useAuth();
@@ -169,9 +178,28 @@ export default function DynamicPage() {
   } = usePortal();
   const navigate = useNavigate();
 
-  const [pageInfo, setPageInfo] = useState({ category: null, page: null });
-  const [contents, setContents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Initialize pageInfo synchronously on frame 1
+  const [pageInfo, setPageInfo] = useState(() => {
+    return getPageInfo ? getPageInfo(categorySlug, pageSlug) : { category: null, page: null };
+  });
+  const [contents, setContents] = useState(() => {
+    if (globalContentsCache && pageSlug) {
+      const items = [];
+      globalContentsCache.forEach((d) => {
+        const matchesSlug = d.pageSlug === pageSlug;
+        const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.includes(pageSlug);
+        if (matchesSlug || matchesTargetPages) {
+          items.push(d);
+        }
+      });
+      items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+      return items;
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState(() => {
+    return !globalContentsCache;
+  });
   const [isAddSubpageModalOpen, setIsAddSubpageModalOpen] = useState(false);
 
   // View Mode: 'grid' | 'list' | 'compact'
@@ -380,41 +408,49 @@ export default function DynamicPage() {
     } else {
       setIsFormOpen(false);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [categorySlug, pageSlug, portalStructure, location.search, location.state, isAdmin]);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [categorySlug, pageSlug, portalStructure, isAdmin]);
 
   // Load page contents from Firestore `page_contents` (checking both pageSlug & targetPages)
   const fetchPageContents = async () => {
-    setLoading(true);
+    // If not cached, show loading indicator; if already cached, keep showing cached without flashing
+    if (!globalContentsCache) {
+      setLoading(true);
+    }
     try {
-      // Query all page_contents and filter for matching pageSlug or targetPages
       const snapshot = await getDocs(collection(db, 'page_contents'));
-      const items = [];
+      const allItems = [];
+      const matchingItems = [];
       snapshot.forEach((d) => {
-        const data = d.data();
-        const matchesSlug = data.pageSlug === pageSlug;
-        const matchesTargetPages = Array.isArray(data.targetPages) && data.targetPages.includes(pageSlug);
+        const itemObj = { id: d.id, ...d.data() };
+        allItems.push(itemObj);
+        const matchesSlug = itemObj.pageSlug === pageSlug;
+        const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.includes(pageSlug);
         if (matchesSlug || matchesTargetPages) {
-          items.push({ id: d.id, ...data });
+          matchingItems.push(itemObj);
         }
       });
 
-      // Sort client-side by createdAt descending
-      items.sort((a, b) => {
+      // Update in-memory global cache
+      globalContentsCache = allItems;
+      globalContentsTimestamp = Date.now();
+
+      matchingItems.sort((a, b) => {
         const tA = a.createdAt?.seconds || 0;
         const tB = b.createdAt?.seconds || 0;
         return tB - tA;
       });
 
-      setContents(items);
-      // Preload Google Fonts for all items
-      items.forEach((item) => {
+      setContents(matchingItems);
+
+      // Preload Google Fonts
+      matchingItems.forEach((item) => {
         if (item.fontFamily) loadGoogleFont(item.fontFamily);
         if (item.contentFontFamily) loadGoogleFont(item.contentFontFamily);
       });
     } catch (err) {
       console.warn('Error fetching contents:', err);
-      setContents([]);
+      if (!globalContentsCache) setContents([]);
     } finally {
       setLoading(false);
     }
@@ -618,6 +654,7 @@ export default function DynamicPage() {
       // Reset and close in-page editor
       setIsFormOpen(false);
       setEditingItem(null);
+      invalidatePageContentsCache();
       await fetchPageContents();
 
       if (wasShifted) {
@@ -660,6 +697,7 @@ export default function DynamicPage() {
     if (!window.confirm('Are you sure you want to delete this content item? This action cannot be undone.')) return;
     try {
       await deleteDoc(doc(db, 'page_contents', contentId));
+      invalidatePageContentsCache();
       setContents((prev) => prev.filter((item) => item.id !== contentId));
       if (activeArticle?.id === contentId) {
         setActiveArticle(null);

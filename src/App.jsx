@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { PortalProvider } from './context/PortalContext';
@@ -15,6 +15,22 @@ import AdminPanel from './pages/AdminPanel';
 import DynamicPage from './pages/DynamicPage';
 import CategoryPage from './pages/CategoryPage';
 import ContentDetailPage from './pages/ContentDetailPage';
+
+// Route Wrappers that force instantaneous fresh mounting on URL/page change
+function DynamicPageWrapper() {
+  const location = useLocation();
+  return <DynamicPage key={location.pathname} />;
+}
+
+function CategoryPageWrapper() {
+  const location = useLocation();
+  return <CategoryPage key={location.pathname} />;
+}
+
+function ContentDetailPageWrapper() {
+  const location = useLocation();
+  return <ContentDetailPage key={location.pathname} />;
+}
 
 function RedirectToAuthSignIn() {
   useEffect(() => {
@@ -107,7 +123,7 @@ export default function App() {
                   path="/category/:categorySlug"
                   element={
                     <ProtectedRoute>
-                      <CategoryPage />
+                      <CategoryPageWrapper />
                     </ProtectedRoute>
                   }
                 />
@@ -115,7 +131,7 @@ export default function App() {
                   path="/Home/:categorySlug"
                   element={
                     <ProtectedRoute>
-                      <CategoryPage />
+                      <CategoryPageWrapper />
                     </ProtectedRoute>
                   }
                 />
@@ -123,7 +139,7 @@ export default function App() {
                   path="/home/:categorySlug"
                   element={
                     <ProtectedRoute>
-                      <CategoryPage />
+                      <CategoryPageWrapper />
                     </ProtectedRoute>
                   }
                 />
@@ -131,7 +147,7 @@ export default function App() {
                   path="/page/:categorySlug/:pageSlug"
                   element={
                     <ProtectedRoute>
-                      <DynamicPage />
+                      <DynamicPageWrapper />
                     </ProtectedRoute>
                   }
                 />
@@ -139,7 +155,7 @@ export default function App() {
                   path="/Home/:categorySlug/:pageSlug"
                   element={
                     <ProtectedRoute>
-                      <DynamicPage />
+                      <DynamicPageWrapper />
                     </ProtectedRoute>
                   }
                 />
@@ -147,7 +163,7 @@ export default function App() {
                   path="/home/:categorySlug/:pageSlug"
                   element={
                     <ProtectedRoute>
-                      <DynamicPage />
+                      <DynamicPageWrapper />
                     </ProtectedRoute>
                   }
                 />
@@ -159,7 +175,7 @@ export default function App() {
                   path="/content/:contentId"
                   element={
                     <ProtectedRoute>
-                      <ContentDetailPage />
+                      <ContentDetailPageWrapper />
                     </ProtectedRoute>
                   }
                 />
@@ -167,7 +183,7 @@ export default function App() {
                   path="/Home/:categorySlug/:pageSlug/:contentId"
                   element={
                     <ProtectedRoute>
-                      <ContentDetailPage />
+                      <ContentDetailPageWrapper />
                     </ProtectedRoute>
                   }
                 />
@@ -175,7 +191,7 @@ export default function App() {
                   path="/home/:categorySlug/:pageSlug/:contentId"
                   element={
                     <ProtectedRoute>
-                      <ContentDetailPage />
+                      <ContentDetailPageWrapper />
                     </ProtectedRoute>
                   }
                 />
