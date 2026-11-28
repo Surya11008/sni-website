@@ -38,6 +38,11 @@ export default function WATVSubNav({
   const navigate = useNavigate();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  // Force clean programmatic navigation so React Router SPA handles it with zero event delay
+  const handleItemClick = (e, url) => {
+    e.preventDefault();
+    navigate(url);
+  };
   const [modalParentSlug, setModalParentSlug] = useState('');
   const [modalParentTitle, setModalParentTitle] = useState('');
 
@@ -231,6 +236,7 @@ export default function WATVSubNav({
           {/* "All" Link */}
           <Link
             to={`/category/${categorySlug}`}
+            onClick={(e) => handleItemClick(e, `/category/${categorySlug}`)}
             className={`px-3 py-1.5 whitespace-nowrap transition-all font-semibold rounded-md shrink-0 ${
               isAllActive
                 ? 'text-[#071B3B] font-extrabold border-b-2 border-[#071B3B] bg-slate-100/60'
@@ -274,6 +280,7 @@ export default function WATVSubNav({
                 )}
                 <Link
                   to={`/page/${categorySlug}/${sp.pageSlug}`}
+                  onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
                   className={`px-3 py-1.5 whitespace-nowrap transition-all font-medium rounded-md flex items-center gap-1 cursor-pointer select-none ${
                     isActive
                       ? 'text-[#071B3B] font-extrabold border-b-2 border-[#071B3B] bg-slate-100/60 shadow-2xs'
@@ -324,6 +331,7 @@ export default function WATVSubNav({
             {/* Overview tab (links directly to the parent root page) */}
             <Link
               to={`/page/${categorySlug}/${tier2ParentSlug}`}
+              onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${tier2ParentSlug}`)}
               className={`px-2.5 py-1 rounded-md font-semibold whitespace-nowrap transition shrink-0 ${
                 activePageSlug === tier2ParentSlug
                   ? 'bg-amber-100 text-amber-950 font-extrabold shadow-2xs'
@@ -366,6 +374,7 @@ export default function WATVSubNav({
                   )}
                   <Link
                     to={`/page/${categorySlug}/${sp.pageSlug}`}
+                    onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
                     className={`px-2.5 py-1 rounded-md whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
                       isActive
                         ? 'bg-amber-100 text-amber-950 font-bold shadow-2xs'
@@ -419,6 +428,7 @@ export default function WATVSubNav({
             {/* Overview link back to Tier 2 subpage */}
             <Link
               to={`/page/${categorySlug}/${tier3ParentSlug}`}
+              onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${tier3ParentSlug}`)}
               className={`px-2 py-0.5 rounded-md font-semibold whitespace-nowrap transition shrink-0 ${
                 activePageSlug === tier3ParentSlug
                   ? 'bg-amber-200/90 text-amber-950 font-extrabold shadow-2xs'
@@ -456,6 +466,7 @@ export default function WATVSubNav({
                   )}
                   <Link
                     to={`/page/${categorySlug}/${sp.pageSlug}`}
+                    onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
                     className={`px-2 py-0.5 rounded-md whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
                       isActive
                         ? 'bg-amber-200/90 text-amber-950 font-bold shadow-2xs'
