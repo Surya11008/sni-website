@@ -1961,7 +1961,7 @@ export default function DynamicPage() {
                               isTelugu ? 'font-telugu' : ''
                             }`}
                           >
-                            {itemDesc}
+                            {itemDesc.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim()}
                           </p>
                         </div>
                       </div>

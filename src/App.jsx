@@ -15,6 +15,7 @@ import AdminPanel from './pages/AdminPanel';
 import DynamicPage from './pages/DynamicPage';
 import CategoryPage from './pages/CategoryPage';
 import ContentDetailPage from './pages/ContentDetailPage';
+import SubNavBar from './components/SubNavBar';
 
 function RedirectToAuthSignIn() {
   useEffect(() => {
@@ -66,6 +67,7 @@ export default function App() {
           <BrowserRouter>
           <div className="min-h-screen flex flex-col bg-white font-sans text-slate-900 antialiased selection:bg-[#C59B27] selection:text-[#0F294A]">
             <Navbar />
+            <SubNavBar />
             <main className="flex-1">
               <Routes>
                 {/* Authentication Routes */}

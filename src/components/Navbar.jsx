@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { collection, onSnapshot, doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -21,6 +21,7 @@ import {
   KeyRound,
   CheckCircle2,
   AlertCircle,
+  GripVertical,
 } from 'lucide-react';
 
 export default function Navbar() {
@@ -120,6 +121,77 @@ export default function Navbar() {
 
   const visibleCategories = portalStructure.filter(isCategoryPermitted);
 
+  // ── Drag-to-reorder main categories (admin only) ──────────────────────────
+  const [localCats, setLocalCats] = useState([]);
+  const [draggingCatIdx, setDraggingCatIdx] = useState(null);
+  const catContainerRef = useRef(null);
+  const longPressTimer = useRef(null);
+  const isDraggingCat = useRef(false);
+
+  useEffect(() => {
+    setLocalCats(visibleCategories);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [portalStructure, userProfile]);
+
+  const getCatEls = () => {
+    if (!catContainerRef.current) return [];
+    return Array.from(catContainerRef.current.querySelectorAll('[data-cat-item]'));
+  };
+
+  const findCatIdxUnderX = (clientX) => {
+    const els = getCatEls();
+    for (let i = 0; i < els.length; i++) {
+      const rect = els[i].getBoundingClientRect();
+      if (clientX < rect.left + rect.width / 2) return i;
+    }
+    return els.length - 1;
+  };
+
+  const startCatLongPress = (e, idx) => {
+    if (!isAdmin) return;
+    const x = e.touches ? e.touches[0].clientX : e.clientX;
+    longPressTimer.current = setTimeout(() => {
+      isDraggingCat.current = true;
+      setDraggingCatIdx(idx);
+      if (navigator.vibrate) navigator.vibrate(40);
+    }, 600);
+  };
+
+  const cancelCatLongPress = () => {
+    if (longPressTimer.current) {
+      clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const handleCatPointerMove = (e) => {
+    if (!isDraggingCat.current || draggingCatIdx === null) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const newIdx = findCatIdxUnderX(clientX);
+    if (newIdx !== draggingCatIdx) {
+      setLocalCats(prev => {
+        const next = [...prev];
+        const [moved] = next.splice(draggingCatIdx, 1);
+        next.splice(newIdx, 0, moved);
+        return next;
+      });
+      setDraggingCatIdx(newIdx);
+    }
+  };
+
+  const handleCatPointerUp = () => {
+    cancelCatLongPress();
+    if (isDraggingCat.current) {
+      isDraggingCat.current = false;
+      const finalIdx = draggingCatIdx;
+      setDraggingCatIdx(null);
+      // Save new order via context
+      if (saveCategoryOrder) saveCategoryOrder(localCats);
+    }
+  };
+
+  const { saveCategoryOrder } = usePortal();
+
   return (
     <header className="sticky top-0 z-50 bg-[#071B3B] border-b border-[#132A4A] shadow-[0_4px_25px_rgba(0,0,0,0.3)] font-sans">
       {/* Main Sleek & Compact Navbar Bar */}
@@ -154,11 +226,11 @@ export default function Navbar() {
 
           {/* Main Categories Menu sitting closer together on the right side */}
           <nav
-            ref={dropdownRef}
+            ref={(el) => { dropdownRef.current = el; catContainerRef.current = el; }}
             className="hidden xl:flex items-center gap-0.5 2xl:gap-1 relative shrink-0"
-            onMouseLeave={() => setActiveDropdown(null)}
+            onMouseLeave={() => { setActiveDropdown(null); cancelCatLongPress(); }}
           >
-            {visibleCategories.map((cat) => {
+            {(isAdmin ? localCats : visibleCategories).map((cat, idx) => {
               const catTitle = isTelugu ? cat.titleTe : cat.titleEn;
               const isOpen = activeDropdown === cat.categorySlug;
               const isCategoryActive =
@@ -166,13 +238,21 @@ export default function Navbar() {
                 location.pathname.startsWith(`/page/${cat.categorySlug}`) ||
                 location.pathname.toLowerCase().startsWith(`/home/${cat.categorySlug.toLowerCase()}`) ||
                 (cat.categorySlug === 'home' && (location.pathname === '/' || location.pathname.toLowerCase() === '/home'));
+              const isDraggingThis = draggingCatIdx === idx;
 
               return (
                 <div
                   key={cat.categorySlug}
-                  className="relative"
-                  onMouseEnter={() => setActiveDropdown(cat.categorySlug)}
-                  onMouseLeave={() => setActiveDropdown(null)}
+                  data-cat-item
+                  className={`relative select-none transition-all duration-100 ${isDraggingThis ? 'opacity-50 scale-95 ring-2 ring-[#F4B942]/60 rounded-lg' : ''}`}
+                  onMouseEnter={() => !isDraggingCat.current && setActiveDropdown(cat.categorySlug)}
+                  onMouseLeave={() => { setActiveDropdown(null); cancelCatLongPress(); }}
+                  onMouseDown={(e) => startCatLongPress(e, idx)}
+                  onTouchStart={(e) => startCatLongPress(e, idx)}
+                  onMouseMove={handleCatPointerMove}
+                  onTouchMove={handleCatPointerMove}
+                  onMouseUp={handleCatPointerUp}
+                  onTouchEnd={handleCatPointerUp}
                 >
                   <Link
                     to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}

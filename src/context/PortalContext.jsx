@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import {
   DEFAULT_PORTAL_STRUCTURE,
@@ -13,9 +13,55 @@ import {
 const PortalContext = createContext(null);
 
 export function PortalProvider({ children }) {
+  const [rawStructure, setRawStructure] = useState(DEFAULT_PORTAL_STRUCTURE);
   const [portalStructure, setPortalStructure] = useState(DEFAULT_PORTAL_STRUCTURE);
   const [customPages, setCustomPages] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Category order saved in Firestore (portal_order/nav_order field: categoryOrder)
+  const [categoryOrder, setCategoryOrder] = useState([]);
+
+  // Load saved category order from Firestore
+  useEffect(() => {
+    import('firebase/firestore').then(({ doc, getDoc }) => {
+      getDoc(doc(db, 'portal_order', 'nav_order'))
+        .then(snap => {
+          if (snap.exists() && snap.data().categoryOrder) {
+            setCategoryOrder(snap.data().categoryOrder);
+          }
+        })
+        .catch(() => {});
+    });
+  }, []);
+
+  // Apply category order to structure
+  useEffect(() => {
+    if (categoryOrder.length === 0) {
+      setPortalStructure(rawStructure);
+      return;
+    }
+    const slugSet = new Set(rawStructure.map(c => c.categorySlug));
+    const ordered = categoryOrder
+      .filter(s => slugSet.has(s))
+      .map(s => rawStructure.find(c => c.categorySlug === s))
+      .filter(Boolean);
+    // Append any new categories not yet in savedOrder
+    rawStructure.forEach(c => {
+      if (!categoryOrder.includes(c.categorySlug)) ordered.push(c);
+    });
+    setPortalStructure(ordered);
+  }, [categoryOrder, rawStructure]);
+
+  // Save category order to Firestore (called by Navbar drag handler)
+  const saveCategoryOrder = async (newOrder) => {
+    const slugs = newOrder.map(c => c.categorySlug);
+    setCategoryOrder(slugs);
+    try {
+      const { doc, setDoc } = await import('firebase/firestore');
+      await setDoc(doc(db, 'portal_order', 'nav_order'), { categoryOrder: slugs }, { merge: true });
+    } catch (err) {
+      console.error('PortalContext: Failed to save category order:', err);
+    }
+  };
 
   useEffect(() => {
     try {
@@ -27,19 +73,19 @@ export function PortalProvider({ children }) {
             pages.push({ id: doc.id, ...doc.data() });
           });
           setCustomPages(pages);
-          setPortalStructure(mergePortalStructure(pages));
+          setRawStructure(mergePortalStructure(pages));
           setLoading(false);
         },
         (error) => {
           console.warn('PortalProvider: Firestore offline or error, using default structure:', error);
-          setPortalStructure(DEFAULT_PORTAL_STRUCTURE);
+          setRawStructure(DEFAULT_PORTAL_STRUCTURE);
           setLoading(false);
         }
       );
       return () => unsub();
     } catch (err) {
       console.warn('PortalProvider listener setup error:', err);
-      setPortalStructure(DEFAULT_PORTAL_STRUCTURE);
+      setRawStructure(DEFAULT_PORTAL_STRUCTURE);
       setLoading(false);
     }
   }, []);
@@ -93,6 +139,7 @@ export function PortalProvider({ children }) {
         getSubpages,
         getPageBreadcrumbChain,
         allAvailablePages,
+        saveCategoryOrder,
       }}
     >
       {children}

@@ -41,9 +41,18 @@ export default function RichContentRenderer({
   if (!sanitizedContent) return null;
 
   // Remove all background highlights and <mark> tags completely (no background highlighter)
+  // Step 1: Remove background-color and background from inline styles
   sanitizedContent = sanitizedContent
-    .replace(/(background-color|background)\s*:\s*[^;"]+;?/gi, '')
-    .replace(/<mark\b[^>]*>([\s\S]*?)<\/mark>/gi, '$1');
+    .replace(/background-color\s*:\s*[^;}"']+;?\s*/gi, '')
+    .replace(/background\s*:\s*[^;}"']+;?\s*/gi, '')
+    // Step 2: Remove <mark> tags (keep content)
+    .replace(/<mark\b[^>]*>([\s\S]*?)<\/mark>/gi, '$1')
+    // Step 3: Remove <span> wrappers that ONLY had a background style (now empty style)
+    .replace(/(<(?:span|div|p)[^>]*)\s+style="\s*"/gi, '$1')
+    // Step 4: Remove any remaining highlight spans from Google Docs (yellow bg pattern)
+    .replace(/style="([^"]*)background(?:-color)?:[^;"}]+;?([^"]*)"/gi, 'style="$1$2"')
+    // Step 5: Clean up empty style attributes
+    .replace(/\s*style="\s*"/gi, '');
 
   const fontStyle = activeFont ? { fontFamily: `'${activeFont}', sans-serif` } : undefined;
 
@@ -89,9 +98,17 @@ export default function RichContentRenderer({
             font-weight: 700 !important;
           }
           #${rendererId} mark,
-          #${rendererId} [style*="background"] {
+          #${rendererId} [style*="background"],
+          #${rendererId} [style*="yellow"],
+          #${rendererId} [style*="rgb(255, 255"],
+          #${rendererId} [style*="rgb(255,255"],
+          #${rendererId} [style*="#ffff"],
+          #${rendererId} [style*="#FFFF"],
+          #${rendererId} span,
+          #${rendererId} div {
             background-color: transparent !important;
             background: transparent !important;
+            -webkit-highlight: none !important;
           }
           #${rendererId} strong,
           #${rendererId} b {
