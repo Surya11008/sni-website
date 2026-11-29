@@ -288,10 +288,10 @@ export default function FilesManager({ onBack }) {
     }
 
     const ext = (file.name.split('.').pop() || '').toLowerCase();
-    const isAudio = file.type.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'wma', 'opus'].includes(ext);
-    const isVideo = file.type.startsWith('video/') || ['mp4', 'webm', 'mov', 'mkv', 'avi', '3gp', 'flv'].includes(ext);
+    const isAudio = file.type.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'wma', 'opus', 'amr', 'mid'].includes(ext);
+    const isVideo = file.type.startsWith('video/') || ['mp4', 'webm', 'mov', 'mkv', 'avi', '3gp', 'flv', 'wmv', 'm4v', 'ogv'].includes(ext);
     const isPdf = file.type === 'application/pdf' || ext === 'pdf';
-    const isImage = file.type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'bmp'].includes(ext);
+    const isImage = file.type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'bmp', 'heic', 'heif', 'ico', 'tiff'].includes(ext);
     const isDoc = ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'rtf', 'csv', 'odt', 'ods', 'odp'].includes(ext);
 
     if (isAudio) setFormCategory('audio');

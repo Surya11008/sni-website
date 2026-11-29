@@ -81,6 +81,7 @@ import {
   Bell,
   ArrowRight,
   FolderTree,
+  Upload,
 } from 'lucide-react';
 
 // Curated nature cover wallpapers (50 photos, no religious content)
@@ -516,6 +517,34 @@ export default function DynamicPage() {
     setShowIconPicker(false);
     setIsFormOpen(true);
     window.scrollTo({ top: 350, behavior: 'smooth' });
+  };
+
+  // Direct media uploader supporting all image and video formats
+  const handleDynamicMediaUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)$/i.test(file.name);
+    const isAudio = file.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name);
+    const isImg = file.type.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|svg|bmp|heic|heif)$/i.test(file.name);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const dataUrl = event.target.result;
+      if (isVideo) {
+        setVideoUrl(dataUrl);
+      } else if (isAudio) {
+        setAudioUrl(dataUrl);
+      } else if (isImg) {
+        setImageUrl(dataUrl);
+      } else {
+        setFileUrl(dataUrl);
+      }
+      if (!title.trim()) {
+        const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
+        setTitle(nameWithoutExt);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   // Open Form for Editing Existing Content
@@ -1369,6 +1398,60 @@ export default function DynamicPage() {
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
+
+                  {/* Direct File, Image & Video Device Uploader */}
+                  <div className="p-3 bg-gradient-to-r from-amber-50/80 via-white to-slate-50 border border-amber-200/90 rounded-2xl shadow-2xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-2">
+                      <span className="font-bold text-slate-800 flex items-center gap-1.5 text-xs">
+                        <Upload className="w-4 h-4 text-[#C59B27]" />
+                        <span>Upload Any Photo, Video, Audio, or Document from Device</span>
+                      </span>
+                      <span className="text-[10px] text-amber-900 bg-amber-100 font-bold px-2 py-0.5 rounded-full border border-amber-300 w-fit">
+                        All Image & Video Types Accepted
+                      </span>
+                    </div>
+
+                    <label className="border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-xl p-3 flex flex-col items-center justify-center cursor-pointer bg-white transition hover:bg-amber-50/30 text-center shadow-2xs">
+                      <span className="text-xs font-bold text-slate-800">
+                        Click to choose or drag & drop Image, Video, Audio, or File
+                      </span>
+                      <span className="text-[10px] text-slate-500 mt-0.5">
+                        Supports: JPG, PNG, WebP, GIF, SVG, HEIC, MP4, WebM, MOV, AVI, MKV, MP3, WAV, PDF, Word, Excel, etc.
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,*/*"
+                        onChange={handleDynamicMediaUpload}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {(videoUrl || audioUrl || fileUrl || imageUrl) && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {imageUrl && imageUrl.startsWith('data:') && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                            <Check className="w-3 h-3 text-emerald-600" /> Photo attached
+                          </span>
+                        )}
+                        {videoUrl && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                            <Check className="w-3 h-3 text-emerald-600" /> Video attached
+                          </span>
+                        )}
+                        {audioUrl && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                            <Check className="w-3 h-3 text-emerald-600" /> Audio attached
+                          </span>
+                        )}
+                        {fileUrl && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                            <Check className="w-3 h-3 text-emerald-600" /> Document attached
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Video URL (YouTube)</label>
@@ -1624,7 +1707,7 @@ export default function DynamicPage() {
               </div>
             )}
 
-            {/* Responsive Video Embed Player (if available) */}
+            {/* Responsive Video Embed Player / Native Video Player */}
             {activeArticle.videoUrl && (
               <div className="rounded-2xl overflow-hidden border border-slate-200 bg-black shadow-md">
                 {getYouTubeEmbedUrl(activeArticle.videoUrl) ? (
@@ -1635,6 +1718,15 @@ export default function DynamicPage() {
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                       className="w-full h-full border-0"
+                    />
+                  </div>
+                ) : activeArticle.videoUrl.startsWith('data:video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)(\?.*)?$/i.test(activeArticle.videoUrl) ? (
+                  <div className="w-full bg-black flex items-center justify-center">
+                    <video
+                      src={activeArticle.videoUrl}
+                      controls
+                      playsInline
+                      className="w-full max-h-[72vh] mx-auto"
                     />
                   </div>
                 ) : (

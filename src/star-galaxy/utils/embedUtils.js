@@ -89,7 +89,7 @@ export function isVideoUrl(url) {
     trimmed.includes('youtube.com') ||
     trimmed.includes('youtu.be') ||
     trimmed.includes('vimeo.com') ||
-    trimmed.match(/\.(mp4|webm|mov|mkv|avi|3gp|flv)($|\?)/) !== null
+    trimmed.match(/\.(mp4|webm|mov|mkv|avi|3gp|flv|wmv|m4v|ogg|ogv)($|\?)/) !== null
   );
 }
 

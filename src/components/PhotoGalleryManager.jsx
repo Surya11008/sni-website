@@ -268,6 +268,22 @@ export default function PhotoGalleryManager({
     }
   };
 
+  // Helper to detect if a file or URL is a video
+  const isVideoFile = (file) => {
+    return (
+      file?.type?.startsWith('video/') ||
+      /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)$/i.test(file?.name || '')
+    );
+  };
+
+  const isVideoUrl = (url = '') => {
+    if (!url || typeof url !== 'string') return false;
+    return (
+      url.startsWith('data:video/') ||
+      /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)(\?.*)?$/i.test(url)
+    );
+  };
+
   // High-res canvas image compressor (fast & lightweight)
   const compressImageFile = (file) => {
     return new Promise((resolve, reject) => {
@@ -302,7 +318,21 @@ export default function PhotoGalleryManager({
     });
   };
 
-  // Upload single photo from device
+  // Process any image or video file
+  const processMediaFile = (file) => {
+    return new Promise((resolve, reject) => {
+      if (isVideoFile(file)) {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      } else {
+        compressImageFile(file).then(resolve).catch(reject);
+      }
+    });
+  };
+
+  // Upload single photo or video from device
   const handleDeviceUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
@@ -310,14 +340,14 @@ export default function PhotoGalleryManager({
     if (files.length === 1) {
       setIsProcessingFile(true);
       try {
-        const compressed = await compressImageFile(files[0]);
-        setImageUrl(compressed);
+        const processed = await processMediaFile(files[0]);
+        setImageUrl(processed);
         if (!title.trim()) {
           const nameWithoutExt = files[0].name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
           setTitle(nameWithoutExt);
         }
       } catch (err) {
-        alert('Failed to process image file.');
+        alert('Failed to process file: ' + (err.message || 'Unknown error'));
       } finally {
         setIsProcessingFile(false);
       }
@@ -331,24 +361,24 @@ export default function PhotoGalleryManager({
       try {
         const newItems = [];
         for (let i = 0; i < files.length; i++) {
-          const compressed = await compressImageFile(files[i]);
+          const processed = await processMediaFile(files[i]);
           const nameWithoutExt = files[i].name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
           newItems.push({
             id: `${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`,
-            url: compressed,
+            url: processed,
             name: nameWithoutExt,
           });
         }
         setBatchPhotos(newItems);
       } catch (err) {
-        alert('Failed to process some image files.');
+        alert('Failed to process some files: ' + (err.message || 'Unknown error'));
       } finally {
         setIsProcessingFile(false);
       }
     }
   };
 
-  // Multi-photo batch selection for Album upload
+  // Multi-photo/video batch selection for Album upload
   const handleBatchFilesSelected = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
@@ -357,17 +387,17 @@ export default function PhotoGalleryManager({
     try {
       const newItems = [];
       for (let i = 0; i < files.length; i++) {
-        const compressed = await compressImageFile(files[i]);
+        const processed = await processMediaFile(files[i]);
         const nameWithoutExt = files[i].name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
         newItems.push({
           id: `${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`,
-          url: compressed,
+          url: processed,
           name: nameWithoutExt,
         });
       }
       setBatchPhotos((prev) => [...prev, ...newItems]);
     } catch (err) {
-      alert('Failed to process some files: ' + err.message);
+      alert('Failed to process some files: ' + (err.message || 'Unknown error'));
     } finally {
       setIsProcessingFile(false);
     }
@@ -942,17 +972,17 @@ export default function PhotoGalleryManager({
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="block font-bold text-slate-700">
-                      Select Photos for this Album ({batchPhotos.length} chosen) *
+                      Select Photos & Videos for this Album ({batchPhotos.length} chosen) *
                     </label>
                     <span className="text-[11px] text-slate-400">
-                      Select multiple photos, drag & drop, or paste URLs
+                      Select multiple photos or videos, drag & drop, or paste URLs
                     </span>
                   </div>
 
                   <input
                     ref={batchFileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/*,video/*,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.heic,.heif,.mp4,.webm,.ogg,.mov,.m4v,.mkv,.avi,.flv,.wmv,.3gp"
                     multiple
                     onChange={handleBatchFilesSelected}
                     className="hidden"
@@ -984,7 +1014,7 @@ export default function PhotoGalleryManager({
                     {isProcessingFile ? (
                       <div className="flex flex-col items-center justify-center gap-2 py-3 text-slate-600">
                         <Loader2 className="w-8 h-8 text-[#C59B27] animate-spin" />
-                        <p className="font-bold text-slate-800">Compressing & preparing photos...</p>
+                        <p className="font-bold text-slate-800">Processing & preparing media files...</p>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center justify-center gap-1.5 text-slate-600">
@@ -992,10 +1022,10 @@ export default function PhotoGalleryManager({
                           <Upload className="w-6 h-6" />
                         </div>
                         <p className="font-black text-slate-800 text-sm">
-                          Click to choose multiple photos from device or drag & drop here
+                          Click to choose multiple photos or videos from device or drag & drop here
                         </p>
                         <p className="text-xs text-slate-500">
-                          Supports selecting 5, 10, 20+ photos all at once (JPG, PNG, WebP)
+                          Supports all image & video formats (JPG, PNG, WebP, GIF, SVG, HEIC, MP4, WebM, MOV, AVI, etc.)
                         </p>
                       </div>
                     )}
@@ -1045,7 +1075,11 @@ export default function PhotoGalleryManager({
                           key={item.id || idx}
                           className="relative aspect-square rounded-xl overflow-hidden border border-slate-200 group bg-white shadow-2xs"
                         >
-                          <img src={item.url} alt={item.name} className="w-full h-full object-cover" />
+                          {isVideoUrl(item.url) ? (
+                            <video src={item.url} className="w-full h-full object-cover" muted playsInline />
+                          ) : (
+                            <img src={item.url} alt={item.name} className="w-full h-full object-cover" />
+                          )}
                           <button
                             type="button"
                             onClick={() => setBatchPhotos((prev) => prev.filter((_, i) => i !== idx))}
@@ -1133,7 +1167,7 @@ export default function PhotoGalleryManager({
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/*,video/*,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.heic,.heif,.mp4,.webm,.ogg,.mov,.m4v,.mkv,.avi,.flv,.wmv,.3gp"
                         multiple
                         onChange={handleDeviceUpload}
                         className="hidden"
@@ -1164,7 +1198,7 @@ export default function PhotoGalleryManager({
                         {isProcessingFile ? (
                           <div className="flex flex-col items-center justify-center gap-2 py-2 text-slate-600">
                             <Loader2 className="w-7 h-7 text-[#C59B27] animate-spin" />
-                            <p className="font-bold text-slate-700">Processing photo...</p>
+                            <p className="font-bold text-slate-700">Processing media file...</p>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center gap-1.5 py-1 text-slate-600">
@@ -1172,10 +1206,10 @@ export default function PhotoGalleryManager({
                               <Upload className="w-5 h-5" />
                             </div>
                             <p className="font-bold text-slate-800 text-xs">
-                              Click to choose photo from device or drag & drop here
+                              Click to choose photo or video from device or drag & drop here
                             </p>
                             <p className="text-[11px] text-slate-500">
-                              Supports single photo or multiple photos (JPG, PNG, WebP)
+                              Supports all photo & video formats (JPG, PNG, WebP, GIF, SVG, HEIC, MP4, WebM, MOV, etc.)
                             </p>
                           </div>
                         )}
@@ -1223,13 +1257,17 @@ export default function PhotoGalleryManager({
                   {imageUrl && (
                     <div className="mt-3 p-3 rounded-2xl border border-amber-200/80 bg-amber-50/40 flex items-center justify-between gap-4 animate-in fade-in duration-150">
                       <div className="flex items-center gap-3">
-                        <div className="relative w-20 h-16 rounded-xl overflow-hidden border border-slate-200 bg-white shadow-xs shrink-0">
-                          <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" />
+                        <div className="relative w-20 h-16 rounded-xl overflow-hidden border border-slate-200 bg-black shadow-xs shrink-0 flex items-center justify-center">
+                          {isVideoUrl(imageUrl) ? (
+                            <video src={imageUrl} controls className="w-full h-full object-cover" playsInline />
+                          ) : (
+                            <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" />
+                          )}
                         </div>
                         <div>
                           <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                             <Check className="w-3 h-3" />
-                            <span>Photo Ready to Save</span>
+                            <span>{isVideoUrl(imageUrl) ? 'Video Ready to Save' : 'Photo Ready to Save'}</span>
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5 truncate max-w-xs sm:max-w-md">
                             {imageUrl.startsWith('data:') ? 'Uploaded from device' : imageUrl}
@@ -1402,12 +1440,21 @@ export default function PhotoGalleryManager({
                   className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between shrink-0 w-[280px] sm:w-[320px] md:w-[360px]"
                 >
                   <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                    <img
-                      src={photo.imageUrl}
-                      alt={photoTitle || 'Photo'}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                      loading="lazy"
-                    />
+                    {isVideoUrl(photo.imageUrl) ? (
+                      <video
+                        src={photo.imageUrl}
+                        className="w-full h-full object-cover"
+                        muted
+                        playsInline
+                      />
+                    ) : (
+                      <img
+                        src={photo.imageUrl}
+                        alt={photoTitle || 'Photo'}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        loading="lazy"
+                      />
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
                       <span className="text-white text-xs font-semibold flex items-center gap-1.5">
                         <Maximize2 className="w-3.5 h-3.5 text-[#F4B942]" />
@@ -1485,12 +1532,21 @@ export default function PhotoGalleryManager({
                 className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
-                  <img
-                    src={photo.imageUrl}
-                    alt={photoTitle || 'Photo'}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                    loading="lazy"
-                  />
+                  {isVideoUrl(photo.imageUrl) ? (
+                    <video
+                      src={photo.imageUrl}
+                      className="w-full h-full object-cover"
+                      muted
+                      playsInline
+                    />
+                  ) : (
+                    <img
+                      src={photo.imageUrl}
+                      alt={photoTitle || 'Photo'}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                      loading="lazy"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
                     <span className="text-white text-xs font-semibold flex items-center gap-1.5">
                       <Maximize2 className="w-3.5 h-3.5 text-[#F4B942]" />
@@ -1625,12 +1681,21 @@ export default function PhotoGalleryManager({
                     }}
                     className="group relative aspect-[4/3] rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-xs hover:shadow-lg transition cursor-pointer hover:scale-[1.02]"
                   >
-                    <img
-                      src={photo.imageUrl}
-                      alt={photo.title || 'Photo'}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      loading="lazy"
-                    />
+                    {isVideoUrl(photo.imageUrl) ? (
+                      <video
+                        src={photo.imageUrl}
+                        className="w-full h-full object-cover"
+                        muted
+                        playsInline
+                      />
+                    ) : (
+                      <img
+                        src={photo.imageUrl}
+                        alt={photo.title || 'Photo'}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        loading="lazy"
+                      />
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-2.5 flex flex-col justify-end">
                       <span className="text-white text-xs font-bold truncate">
                         {photo.title || `Photo ${pIdx + 1}`}
@@ -1688,13 +1753,23 @@ export default function PhotoGalleryManager({
             className="relative max-w-5xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Enlarged Photo */}
+            {/* Enlarged Photo or Video */}
             <div className="flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[300px] max-h-[72vh]">
-              <img
-                src={currentPreviewPhoto.imageUrl}
-                alt="Enlarged"
-                className="max-h-[72vh] w-auto max-w-full object-contain"
-              />
+              {isVideoUrl(currentPreviewPhoto.imageUrl) ? (
+                <video
+                  src={currentPreviewPhoto.imageUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="max-h-[72vh] w-auto max-w-full object-contain"
+                />
+              ) : (
+                <img
+                  src={currentPreviewPhoto.imageUrl}
+                  alt="Enlarged"
+                  className="max-h-[72vh] w-auto max-w-full object-contain"
+                />
+              )}
             </div>
 
             {/* Footer Information & Actions */}

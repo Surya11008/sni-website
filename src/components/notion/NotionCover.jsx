@@ -129,16 +129,28 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
   const [pasteNotice, setPasteNotice] = useState('');
   const fileInputRef = useRef(null);
 
-  // Compress & convert device image to high-quality lightweight Data URL
+  // Process device image or video file
   const processImageFile = (file) => {
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      alert('Please select a valid image file (JPG, PNG, WebP).');
+    setIsUploading(true);
+
+    // If video file, read directly as data URL for dynamic video banner
+    if (file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi)$/i.test(file.name)) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        onChange(e.target.result);
+        setIsUploading(false);
+        setShowPicker(false);
+      };
+      reader.onerror = () => {
+        alert('Error reading video file.');
+        setIsUploading(false);
+      };
+      reader.readAsDataURL(file);
       return;
     }
 
-    setIsUploading(true);
     const reader = new FileReader();
 
     reader.onload = (event) => {
@@ -235,11 +247,22 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
     <div className="relative w-full">
       {url ? (
         <div className="relative h-52 sm:h-64 md:h-72 w-full group overflow-hidden bg-slate-100">
-          <img
-            src={url}
-            alt="Cover"
-            className="w-full h-full object-cover"
-          />
+          {url.startsWith('data:video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi)(\?.*)?$/i.test(url) ? (
+            <video
+              src={url}
+              autoPlay
+              loop
+              muted
+              playsInline
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <img
+              src={url}
+              alt="Cover"
+              className="w-full h-full object-cover"
+            />
+          )}
           {editable && (
             <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-end p-4 gap-2">
               <button
@@ -351,7 +374,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/*,video/*,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.heic,.heif,.mp4,.webm,.ogg,.mov,.m4v,.mkv,.avi"
                 onChange={handleDeviceUpload}
                 className="hidden"
               />

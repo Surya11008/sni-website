@@ -35,6 +35,15 @@ export const isOldChurchPhoto = (url) => {
   );
 };
 
+export const isHeroVideo = (url) => {
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim().toLowerCase();
+  return (
+    trimmed.startsWith('data:video/') ||
+    /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)($|\?)/i.test(trimmed)
+  );
+};
+
 // Crystal-clear Ultra HD default wallpapers (No church pews)
 const DEFAULT_HERO_PHOTOS = [
   'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2560&q=95',
@@ -253,12 +262,26 @@ export default function Home() {
     }
   };
 
-  // Compress & upload multiple files with Ultra HD / 4K Clarity
+  // Compress & upload multiple files with Ultra HD / 4K Clarity (Supports Photos & Videos)
   const handleMultipleFilesSelect = (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
     files.forEach((file) => {
+      const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)$/i.test(file.name);
+      
+      if (isVideo) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          setHeroForm((prev) => ({
+            ...prev,
+            bgImages: [...prev.bgImages.filter((u) => !isOldChurchPhoto(u)), event.target.result],
+          }));
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+
       if (!file.type.startsWith('image/')) return;
       const reader = new FileReader();
       reader.onload = (event) => {
@@ -362,18 +385,29 @@ export default function Home() {
                 : 'opacity-0 pointer-events-none'
             }`}
           >
-            <img
-              src={imgUrl}
-              alt={`Hero slide ${idx + 1}`}
-              loading={idx === 0 ? 'eager' : 'lazy'}
-              fetchPriority={idx === 0 ? 'high' : 'low'}
-              decoding="async"
-              className="w-full h-full object-cover object-center select-none"
-              style={{
-                imageRendering: '-webkit-optimize-contrast',
-                filter: 'contrast(1.02) saturate(1.04) brightness(0.99)',
-              }}
-            />
+            {isHeroVideo(imgUrl) ? (
+              <video
+                src={imgUrl}
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="w-full h-full object-cover object-center select-none"
+              />
+            ) : (
+              <img
+                src={imgUrl}
+                alt={`Hero slide ${idx + 1}`}
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                fetchPriority={idx === 0 ? 'high' : 'low'}
+                decoding="async"
+                className="w-full h-full object-cover object-center select-none"
+                style={{
+                  imageRendering: '-webkit-optimize-contrast',
+                  filter: 'contrast(1.02) saturate(1.04) brightness(0.99)',
+                }}
+              />
+            )}
           </div>
         ))}
 
@@ -505,10 +539,10 @@ export default function Home() {
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="block font-bold text-slate-800 text-xs">
-                    + Add High Clarity Photos to Hero Slideshow
+                    + Add High Clarity Photos & Videos to Hero Slideshow
                   </label>
                   <span className="text-[11px] text-amber-700 font-medium">
-                    Supports 4K/2K resolution & Copy-Paste (Ctrl+V)
+                    Supports All Images & Videos, 4K/2K resolution & Copy-Paste (Ctrl+V)
                   </span>
                 </div>
 
@@ -516,27 +550,27 @@ export default function Home() {
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] text-xs font-bold cursor-pointer transition shadow-sm">
                     <Upload className="w-4 h-4" />
-                    <span>Upload Multiple Full Clarity Photos</span>
+                    <span>Upload Multiple Photos & Videos</span>
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/*,video/*,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.heic,.heif,.mp4,.webm,.ogg,.mov,.m4v,.mkv,.avi,.flv,.wmv,.3gp"
                       multiple
                       onChange={handleMultipleFilesSelect}
                       className="hidden"
                     />
                   </label>
                   <span className="text-[11px] text-slate-500">
-                    (Select one or many photos at once)
+                    (Select one or many photos/videos at once)
                   </span>
                 </div>
 
-                {/* Option B: Add by Image URL */}
+                {/* Option B: Add by Image/Video URL */}
                 <div className="flex gap-2 pt-1">
                   <input
                     type="url"
                     value={newPhotoUrl}
                     onChange={(e) => setNewPhotoUrl(e.target.value)}
-                    placeholder="Or paste photo URL / Google link (https://...)"
+                    placeholder="Or paste photo/video URL / Google link (https://...)"
                     className="flex-1 p-2 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-amber-500/20"
                   />
                   <button
@@ -554,7 +588,7 @@ export default function Home() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="font-bold text-slate-800 text-xs">
-                    Current Slides ({heroForm.bgImages.length} photos)
+                    Current Slides ({heroForm.bgImages.length} items)
                   </label>
                   <span className="text-[11px] text-slate-500">
                     Use arrows to reorder or trash can to delete
@@ -563,7 +597,7 @@ export default function Home() {
 
                 {heroForm.bgImages.length === 0 ? (
                   <p className="text-center py-6 text-rose-500 font-semibold bg-rose-50 rounded-xl">
-                    No photos added. Please add at least 1 photo.
+                    No items added. Please add at least 1 photo or video.
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -572,12 +606,21 @@ export default function Home() {
                         key={idx}
                         className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-900 aspect-video shadow-xs"
                       >
-                        <img
-                          src={url}
-                          alt={`Slide ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                          style={{ imageRendering: '-webkit-optimize-contrast' }}
-                        />
+                        {isHeroVideo(url) ? (
+                          <video
+                            src={url}
+                            className="w-full h-full object-cover"
+                            muted
+                            playsInline
+                          />
+                        ) : (
+                          <img
+                            src={url}
+                            alt={`Slide ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                            style={{ imageRendering: '-webkit-optimize-contrast' }}
+                          />
+                        )}
 
                         {/* Slide Badge */}
                         <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-black/70 text-white font-bold text-[10px] shadow-sm">
