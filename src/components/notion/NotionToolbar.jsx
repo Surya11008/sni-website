@@ -32,13 +32,43 @@ export function NotionToolbar({
   onFontChange,
   contentFontFamily = '',
   onContentFontChange,
+  fontSize = '16px',
+  onFontSizeChange,
 }) {
   const [icon, setIcon] = useState(initialData.icon || '📖');
   const [title, setTitle] = useState(cleanObjectReplacementChars(initialData.title || initialData.titleEn || ''));
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [showFontPicker, setShowFontPicker] = useState(false);
+  const [showFontSizeDropdown, setShowFontSizeDropdown] = useState(false);
   const [fontPickerTarget, setFontPickerTarget] = useState('title'); // 'title' | 'content'
   const inputRef = useRef(null);
+  const fontSizeDropdownRef = useRef(null);
+
+  const FONT_SIZE_STEPS = ['12px', '13px', '14px', '15px', '16px', '18px', '20px', '22px', '24px', '26px', '28px', '32px', '36px', '40px', '48px'];
+
+  const handleStepFontSize = (delta) => {
+    const current = fontSize || '16px';
+    const idx = FONT_SIZE_STEPS.indexOf(current);
+    let nextIdx = idx !== -1 ? idx + delta : 4 + delta;
+    if (nextIdx < 0) nextIdx = 0;
+    if (nextIdx >= FONT_SIZE_STEPS.length) nextIdx = FONT_SIZE_STEPS.length - 1;
+    const newSize = FONT_SIZE_STEPS[nextIdx];
+    if (onFontSizeChange) onFontSizeChange(newSize);
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (fontSizeDropdownRef.current && !fontSizeDropdownRef.current.contains(e.target)) {
+        setShowFontSizeDropdown(false);
+      }
+    };
+    if (showFontSizeDropdown) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showFontSizeDropdown]);
 
   useEffect(() => {
     if (initialData.icon) setIcon(initialData.icon);
@@ -220,6 +250,68 @@ export function NotionToolbar({
             >
               {contentFontFamily || fontFamily}
             </span>
+          )}
+        </div>
+
+        {/* Text Size Stepper (- / +) */}
+        <div className="relative flex items-center gap-1.5" ref={fontSizeDropdownRef}>
+          <span className="font-semibold text-slate-500 text-[11px]">Size:</span>
+          {editable ? (
+            <div className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 p-0.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => handleStepFontSize(-1)}
+                className="w-6 h-6 rounded-full flex items-center justify-center font-black text-slate-700 hover:bg-white hover:text-amber-600 hover:shadow-xs transition active:scale-95 cursor-pointer"
+                title="Decrease Text Size (A-)"
+              >
+                <span className="text-[11px] leading-none">A-</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFontSizeDropdown(!showFontSizeDropdown)}
+                className="px-2 text-[11px] font-bold text-[#071B3B] hover:text-[#C59B27] cursor-pointer"
+                title="Click to select specific font size"
+              >
+                {fontSize || '16px'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStepFontSize(1)}
+                className="w-6 h-6 rounded-full flex items-center justify-center font-black text-slate-700 hover:bg-white hover:text-amber-600 hover:shadow-xs transition active:scale-95 cursor-pointer"
+                title="Increase Text Size (A+)"
+              >
+                <span className="text-[11px] leading-none">A+</span>
+              </button>
+            </div>
+          ) : (
+            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-bold text-[11px]">
+              {fontSize || '16px'}
+            </span>
+          )}
+
+          {/* Quick Font Size Dropdown Popover */}
+          {showFontSizeDropdown && editable && (
+            <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-32 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 max-h-48 overflow-y-auto">
+              <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                Select Size
+              </div>
+              {FONT_SIZE_STEPS.map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => {
+                    if (onFontSizeChange) onFontSizeChange(sz);
+                    setShowFontSizeDropdown(false);
+                  }}
+                  className={`w-full text-left px-3 py-1 text-xs flex items-center justify-between hover:bg-amber-50 ${
+                    fontSize === sz ? 'font-bold text-[#C59B27] bg-amber-50/60' : 'text-slate-700'
+                  }`}
+                >
+                  <span>{sz}</span>
+                  {fontSize === sz && <span className="text-amber-600 font-bold">✓</span>}
+                </button>
+              ))}
+            </div>
           )}
         </div>
 

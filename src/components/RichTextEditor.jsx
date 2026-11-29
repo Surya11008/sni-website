@@ -331,7 +331,44 @@ export default function RichTextEditor({
     }
   };
 
-  const handlePaste = () => {
+  const handlePaste = (e) => {
+    // Auto-embed URLs
+    const text = e.clipboardData?.getData('text/plain')?.trim();
+    if (text && /^https?:\/\//i.test(text) && !text.includes('\n') && !text.includes(' ')) {
+      e.preventDefault();
+      let embedHtml = '';
+      const ytMatch = text.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|watch\?.+&v=))([\w-]{11})/);
+      const vimeoMatch = !ytMatch && text.match(/vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^\/]*)\/videos\/|album\/(\d+)\/video\/|video\/|)(\d+)/);
+      const isAudio = /\.(mp3|wav|ogg|m4a|aac|flac)([\?#].*)?$/i.test(text) || /open\.spotify\.com\//.test(text);
+      const isImage = /\.(png|jpe?g|gif|webp|svg|bmp|avif)([\?#].*)?$/i.test(text);
+      const isVideo = !ytMatch && !vimeoMatch && /\.(mp4|webm|mov|m4v|mkv|avi)([\?#].*)?$/i.test(text);
+      const isPdf = /\.pdf([\?#].*)?$/i.test(text);
+
+      if (ytMatch) {
+        const ytId = ytMatch[1];
+        embedHtml = `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;margin:16px 0;box-shadow:0 2px 16px rgba(0,0,0,0.12)"><iframe src="https://www.youtube-nocookie.com/embed/${ytId}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture" allowfullscreen></iframe></div><p><br></p>`;
+      } else if (vimeoMatch) {
+        const vimeoId = vimeoMatch[3];
+        embedHtml = `<div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:14px;margin:16px 0;box-shadow:0 2px 16px rgba(0,0,0,0.12)"><iframe src="https://player.vimeo.com/video/${vimeoId}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;" allowfullscreen></iframe></div><p><br></p>`;
+      } else if (isAudio) {
+        embedHtml = `<div style="margin:16px 0"><audio controls style="width:100%;border-radius:12px"><source src="${text}">Your browser does not support audio.</audio></div><p><br></p>`;
+      } else if (isImage) {
+        embedHtml = `<div style="margin:16px 0;text-align:center"><img src="${text}" alt="Embedded image" style="max-width:100%;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.1)"/></div><p><br></p>`;
+      } else if (isVideo) {
+        embedHtml = `<div style="margin:16px 0"><video controls style="width:100%;border-radius:12px"><source src="${text}">Your browser does not support video.</video></div><p><br></p>`;
+      } else if (isPdf) {
+        embedHtml = `<div style="margin:16px 0"><iframe src="${text}" style="width:100%;height:500px;border:0;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.1)"></iframe></div><p><a href="${text}" target="_blank" rel="noreferrer" style="color:#C59B27;font-weight:700;">📄 Open PDF</a></p><p><br></p>`;
+      } else {
+        // Generic link: insert as clickable hyperlink with preview card
+        embedHtml = `<p><a href="${text}" target="_blank" rel="noreferrer" style="color:#2563eb;font-weight:600;text-decoration:underline;">${text}</a></p>`;
+      }
+
+      document.execCommand('insertHTML', false, embedHtml);
+      setTimeout(() => handleInput(), 10);
+      return;
+    }
+
+    // Strip background highlights
     setTimeout(() => {
       if (!editorRef.current) return;
       const elements = editorRef.current.querySelectorAll('[style*="background"], mark');
@@ -373,12 +410,17 @@ export default function RichTextEditor({
     execCmd('fontName', font.family);
   };
 
-  // Font size
+  // Font size dropdown
   const handleSelectFontSize = (size) => {
     setSelectedFontSize(size);
     setShowFontSizeMenu(false);
+    applyFontSize(size);
+  };
+
+  // Apply a pixel font size to the current selection
+  const applyFontSize = (size) => {
     const selection = window.getSelection();
-    if (selection && selection.rangeCount > 0) {
+    if (selection && selection.rangeCount > 0 && !selection.isCollapsed) {
       const span = document.createElement('span');
       span.style.fontSize = size;
       const range = selection.getRangeAt(0);
@@ -388,7 +430,25 @@ export default function RichTextEditor({
         execCmd('fontSize', '3');
       }
       handleInput();
+    } else {
+      // No selection — just update the state so next typed text uses that size
+      // We also apply it to the current block via execCommand
+      execCmd('fontSize', '3'); // reset first
+      handleInput();
     }
+  };
+
+  // Font size step helper (+ or -)
+  const FONT_SIZE_STEP_LIST = ['10px','11px','12px','13px','14px','15px','16px','18px','20px','22px','24px','26px','28px','32px','36px','40px','48px','56px','64px'];
+  const handleStepFontSize = (delta) => {
+    const current = selectedFontSize || '16px';
+    const idx = FONT_SIZE_STEP_LIST.indexOf(current);
+    let nextIdx = idx !== -1 ? idx + delta : 6 + delta;
+    if (nextIdx < 0) nextIdx = 0;
+    if (nextIdx >= FONT_SIZE_STEP_LIST.length) nextIdx = FONT_SIZE_STEP_LIST.length - 1;
+    const newSize = FONT_SIZE_STEP_LIST[nextIdx];
+    setSelectedFontSize(newSize);
+    applyFontSize(newSize);
   };
 
   // Notion Callout Block
@@ -842,6 +902,64 @@ export default function RichTextEditor({
                     >
                       <span className="truncate">{font.name}</span>
                       {selectedFont.name === font.name && <Check className="w-3.5 h-3.5 text-[#C59B27]" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="w-[1px] h-4 bg-slate-200 mx-0.5" />
+
+            {/* FONT SIZE: A- / Size Display / A+ */}
+            <div className="relative flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => handleStepFontSize(-1)}
+                className="px-1.5 py-1 rounded-lg hover:bg-amber-50 text-slate-700 hover:text-amber-700 transition cursor-pointer text-[11px] font-black leading-none"
+                title="Decrease Font Size (A-)"
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowFontSizeMenu(!showFontSizeMenu);
+                  setShowStyleMenu(false);
+                  setShowFontMenu(false);
+                  setShowTextColorMenu(false);
+                  setShowHighlightMenu(false);
+                }}
+                className="px-1.5 py-1 rounded-lg hover:bg-slate-100 border border-slate-200 text-slate-700 transition cursor-pointer text-[11px] font-bold min-w-[38px] text-center"
+                title="Font Size"
+              >
+                {selectedFontSize || '16px'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStepFontSize(1)}
+                className="px-1.5 py-1 rounded-lg hover:bg-amber-50 text-slate-700 hover:text-amber-700 transition cursor-pointer text-[11px] font-black leading-none"
+                title="Increase Font Size (A+)"
+              >
+                A+
+              </button>
+
+              {/* Font Size Dropdown */}
+              {showFontSizeMenu && (
+                <div className="absolute left-0 top-full mt-1 w-32 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-40 max-h-52 overflow-y-auto animate-in fade-in zoom-in-95 duration-100">
+                  <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 mb-0.5">
+                    Font Size
+                  </div>
+                  {FONT_SIZE_STEP_LIST.map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => handleSelectFontSize(sz)}
+                      className={`w-full text-left px-3 py-1 text-xs flex items-center justify-between hover:bg-amber-50 ${
+                        selectedFontSize === sz ? 'font-bold text-[#C59B27] bg-amber-50/50' : 'text-slate-700'
+                      }`}
+                    >
+                      <span>{sz}</span>
+                      {selectedFontSize === sz && <span className="text-amber-600 font-bold">✓</span>}
                     </button>
                   ))}
                 </div>

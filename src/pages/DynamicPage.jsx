@@ -277,6 +277,7 @@ export default function DynamicPage() {
   const [showMultiPageSelect, setShowMultiPageSelect] = useState(false);
   const [fontFamily, setFontFamily] = useState('Inter');
   const [contentFontFamily, setContentFontFamily] = useState('Inter');
+  const [contentFontSize, setContentFontSize] = useState('16px');
 
   // Calendar tracking & scheduling states
   const isCalendarPage = ['new-updates', 'events', 'schedule'].includes(pageSlug);
@@ -537,6 +538,7 @@ export default function DynamicPage() {
     setIcon(pageSlug === 'schedule' ? '🗓️' : pageSlug === 'events' ? '✨' : '📖');
     setFontFamily('Inter');
     setContentFontFamily('Inter');
+    setContentFontSize('16px');
     setImageUrl('');
     setVideoUrl('');
     setAudioUrl('');
@@ -597,6 +599,7 @@ export default function DynamicPage() {
     setIcon(item.icon || '📖');
     setFontFamily(item.fontFamily || 'Inter');
     setContentFontFamily(item.contentFontFamily || item.fontFamily || 'Inter');
+    setContentFontSize(item.contentFontSize || '16px');
     if (item.fontFamily) loadGoogleFont(item.fontFamily);
     if (item.contentFontFamily) loadGoogleFont(item.contentFontFamily);
     setImageUrl(item.imageUrl || '');
@@ -707,6 +710,7 @@ export default function DynamicPage() {
         icon: icon || '📖',
         fontFamily: fontFamily || 'Inter',
         contentFontFamily: contentFontFamily || fontFamily || 'Inter',
+        contentFontSize: contentFontSize || '16px',
         title: cleanTitle,
         titleEn: cleanTitle,
         titleTe: cleanTitle,
@@ -1085,6 +1089,8 @@ export default function DynamicPage() {
                 onFontChange={setFontFamily}
                 contentFontFamily={contentFontFamily}
                 onContentFontChange={setContentFontFamily}
+                fontSize={contentFontSize}
+                onFontSizeChange={setContentFontSize}
               />
 
               {/* Schedule & Calendar Details Drawer */}
@@ -1621,6 +1627,7 @@ export default function DynamicPage() {
                   editable={true}
                   fontFamily={fontFamily}
                   contentFontFamily={contentFontFamily}
+                  contentFontSize={contentFontSize}
                 />
               </div>
 
