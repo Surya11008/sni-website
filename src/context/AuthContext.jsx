@@ -116,12 +116,26 @@ export const AuthProvider = ({ children }) => {
                 const updatedRole = isAdmin
                   ? 'admin'
                   : (updatedRawRole.toLowerCase() === 'member' ? 'MEM' : updatedRawRole);
+                const updatedStatus = data.status || prev?.status || 'approved';
                 setUserProfile((prev) => ({
                   ...prev,
                   ...data,
                   role: updatedRole,
-                  status: data.status || prev?.status || 'approved',
+                  status: updatedStatus,
                 }));
+
+                // Sync to localStorage so reload/navigation never gets stuck in pending
+                try {
+                  ['sni_user_session', 'sni_current_user', 'sni_unified_session'].forEach(k => {
+                    const raw = localStorage.getItem(k);
+                    if (raw) {
+                      const parsed = JSON.parse(raw);
+                      parsed.status = updatedStatus;
+                      parsed.role = updatedRole;
+                      localStorage.setItem(k, JSON.stringify(parsed));
+                    }
+                  });
+                } catch (e) {}
               }
             },
             (err) => console.warn('User doc listener error:', err)
@@ -238,11 +252,26 @@ export const AuthProvider = ({ children }) => {
                   ? 'admin'
                   : (rawRole.toLowerCase() === 'member' ? 'MEM' : rawRole);
 
+                const userStatus = isAdmin ? 'approved' : (data.status || 'pending');
+
                 setUserProfile({
                   ...data,
                   role: userRole,
-                  status: isAdmin ? 'approved' : data.status || 'pending',
+                  status: userStatus,
                 });
+
+                // Sync to localStorage
+                try {
+                  ['sni_user_session', 'sni_current_user', 'sni_unified_session'].forEach(k => {
+                    const raw = localStorage.getItem(k);
+                    if (raw) {
+                      const parsed = JSON.parse(raw);
+                      parsed.status = userStatus;
+                      parsed.role = userRole;
+                      localStorage.setItem(k, JSON.stringify(parsed));
+                    }
+                  });
+                } catch (e) {}
               } else {
                 // Initialize default profile in Firestore if not yet created
                 const isAdmin =
@@ -365,6 +394,8 @@ export const AuthProvider = ({ children }) => {
       phone: phone || '',
       role: isAdmin ? 'admin' : role || 'member',
       status: isAdmin ? 'approved' : 'pending',
+      isVerified: true,
+      contactVerified: true,
       createdAt: new Date().toISOString(),
     };
 
@@ -373,6 +404,18 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       console.warn('Could not write initial Firestore user doc:', err);
     }
+
+    // Also sync to unified Realtime Database so both systems see the new pending registration
+    try {
+      const cleanUid = String(user.uid).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      if (cleanUid) {
+        await fetch(`https://sni-org-in-default-rtdb.firebaseio.com/users/${encodeURIComponent(cleanUid)}.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newProfile),
+        });
+      }
+    } catch (e) {}
 
     setUserProfile(newProfile);
     return cred;

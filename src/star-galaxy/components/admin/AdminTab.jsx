@@ -193,12 +193,8 @@ export default function AdminTab() {
   const pendingUsers = (data?.users || []).filter(u => {
     if (!u || u.role === 'ADMIN' || u.role === 'admin' || u.id === 'surya11008') return false;
     const s = (u.status || '').toLowerCase().trim();
-    if (s === 'approved' || s === 'unverified' || s === 'rejected' || s === 'revoked') return false;
-    const hasValidContact = (u.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u.email)) ||
-                            (u.phone && String(u.phone).trim().length >= 8) ||
-                            (u.contact && String(u.contact).trim().length >= 8);
-    const isContactVerified = u.phoneVerified === true || u.contactVerified === true || u.emailVerified === true || u.isVerified === true;
-    return hasValidContact && isContactVerified && (s === 'pending' || s === 'waiting');
+    if (s === 'approved' || s === 'rejected' || s === 'revoked') return false;
+    return s === 'pending' || s === 'waiting' || s === 'unverified' || !s;
   });
 
   const unverifiedUsers = (data?.users || []).filter(u => {

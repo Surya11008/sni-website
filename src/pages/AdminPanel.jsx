@@ -527,6 +527,8 @@ export default function AdminPanel() {
             {
               status: 'approved',
               role: targetRole,
+              isVerified: true,
+              contactVerified: true,
               approvedAt: serverTimestamp(),
               approvedBy: currentUser?.email || 'admin',
             },
@@ -535,13 +537,15 @@ export default function AdminPanel() {
         } catch (sdkErr) {
           console.warn('Firestore SDK update error, attempting REST fallback:', sdkErr);
           try {
-            await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/users/${encodeURIComponent(id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=role&updateMask.fieldPaths=approvedAt&updateMask.fieldPaths=approvedBy&key=AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI`, {
+            await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/users/${encodeURIComponent(id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=role&updateMask.fieldPaths=isVerified&updateMask.fieldPaths=contactVerified&updateMask.fieldPaths=approvedAt&updateMask.fieldPaths=approvedBy&key=AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 fields: {
                   status: { stringValue: 'approved' },
                   role: { stringValue: targetRole },
+                  isVerified: { booleanValue: true },
+                  contactVerified: { booleanValue: true },
                   approvedAt: { stringValue: new Date().toISOString() },
                   approvedBy: { stringValue: currentUser?.email || 'admin' }
                 }
@@ -564,6 +568,8 @@ export default function AdminPanel() {
               body: JSON.stringify({
                 status: 'approved',
                 role: targetRole,
+                isVerified: true,
+                contactVerified: true,
                 approvedAt: new Date().toISOString(),
                 approvedBy: currentUser?.email || 'admin',
               }),
@@ -589,6 +595,27 @@ export default function AdminPanel() {
       showFeedback('error', 'Failed to approve user: ' + err.message);
     } finally {
       setUpdatingUserId(null);
+    }
+  };
+
+  const handleApproveAllPending = async () => {
+    const pendingList = usersList.filter(isUserPending);
+    if (pendingList.length === 0) return;
+    if (!window.confirm(`Approve all ${pendingList.length} pending user account(s) now?`)) return;
+
+    setLoading(true);
+    let successCount = 0;
+    try {
+      for (const u of pendingList) {
+        await handleApproveUser(u.id, u.role || 'MEM');
+        successCount++;
+      }
+      showFeedback('success', `All ${successCount} pending user account(s) approved successfully!`);
+    } catch (err) {
+      showFeedback('error', 'Error approving users: ' + err.message);
+    } finally {
+      setLoading(false);
+      await fetchUsers();
     }
   };
 
@@ -1565,30 +1592,28 @@ export default function AdminPanel() {
   };
 
   // Filtered users
+  const isUserApproved = (u) => {
+    if (!u) return false;
+    const isUserAdmin =
+      u.role === 'admin' ||
+      u.role === 'ADMIN' ||
+      (u.email && u.email.startsWith('surya')) ||
+      (u.id && String(u.id).startsWith('surya')) ||
+      (u.userId && String(u.userId).startsWith('surya'));
+    return isUserAdmin || u.status === 'approved';
+  };
+
   const isUserPending = (u) => {
-    const isUserAdmin = u.role === 'admin' || (u.email && u.email.startsWith('surya')) || (u.id && String(u.id).startsWith('surya'));
-    if (isUserAdmin) return false;
-    if (u.status === 'approved' || u.status === 'revoked' || u.status === 'rejected' || u.status === 'unverified') return false;
-    const isContactVerified = u.isVerified === true || u.phoneVerified === true || u.contactVerified === true || u.emailVerified === true;
-    const hasValidContact = (u.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(u.email)) ||
-                            (u.phone && String(u.phone).trim().length >= 8) ||
-                            (u.contact && String(u.contact).trim().length >= 2) ||
-                            (u.userId && String(u.userId).trim().length >= 2) ||
-                            (u.id && String(u.id).trim().length >= 2);
-    return hasValidContact && isContactVerified && (u.status === 'pending' || u.status === 'waiting' || u.status === 'awaiting_approval');
+    if (!u) return false;
+    if (isUserApproved(u)) return false;
+    if (u.status === 'revoked' || u.status === 'rejected') return false;
+    return true; // Any non-approved, non-revoked user is pending approval!
   };
 
   const isUserUnverified = (u) => {
-    const isUserAdmin = u.role === 'admin' || (u.email && u.email.startsWith('surya')) || (u.id && String(u.id).startsWith('surya'));
-    if (isUserAdmin) return false;
-    if (u.status === 'approved' || u.status === 'revoked' || u.status === 'rejected') return false;
-    const isContactVerified = u.isVerified === true || u.phoneVerified === true || u.contactVerified === true || u.emailVerified === true;
-    return !isContactVerified || u.status === 'unverified' || u.status === 'awaiting_verification';
-  };
-
-  const isUserApproved = (u) => {
-    const isUserAdmin = u.role === 'admin' || (u.email && u.email.startsWith('surya')) || (u.id && String(u.id).startsWith('surya'));
-    return isUserAdmin || u.status === 'approved';
+    if (!u) return false;
+    if (isUserApproved(u) || u.status === 'revoked' || u.status === 'rejected') return false;
+    return u.status === 'unverified' || u.status === 'awaiting_verification';
   };
 
   const pendingUsersCount = usersList.filter(isUserPending).length;
@@ -1791,7 +1816,6 @@ export default function AdminPanel() {
                 {[
                   { id: 'all', label: `All Users (${usersList.length})` },
                   { id: 'pending', label: `Pending Approvals (${pendingUsersCount})` },
-                  { id: 'unverified', label: `Awaiting Verification (${unverifiedUsersCount})` },
                   { id: 'approved', label: 'Approved Members' },
                 ].map((f) => (
                   <button
@@ -1806,6 +1830,18 @@ export default function AdminPanel() {
                     {f.label}
                   </button>
                 ))}
+
+                {pendingUsersCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleApproveAllPending}
+                    disabled={loading}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Approve All ({pendingUsersCount})</span>
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center gap-3">
@@ -1939,13 +1975,8 @@ export default function AdminPanel() {
                                   <X className="w-3 h-3 text-rose-500" />
                                   <span>Rejected</span>
                                 </span>
-                              ) : (!u.contactVerified && !u.isVerified) ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-300 text-[10px] font-bold uppercase tracking-wider">
-                                  <Clock className="w-3 h-3 text-slate-400" />
-                                  <span>Awaiting Verification</span>
-                                </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase tracking-wider animate-pulse">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-300 text-[10px] font-bold uppercase tracking-wider animate-pulse">
                                   <Clock className="w-3 h-3 text-amber-600" />
                                   <span>Pending Approval</span>
                                 </span>
