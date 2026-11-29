@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { DEFAULT_PORTAL_STRUCTURE, mergePortalStructure } from '../config/portalStructure';
+import { usePortal, applyOrdering } from '../context/PortalContext';
 import PortalIcon from '../components/PortalIcon';
 import RichTextEditor from '../components/RichTextEditor';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
@@ -82,6 +83,7 @@ const RTDB_BASE = 'https://sni-org-in-default-rtdb.firebaseio.com';
 export default function AdminPanel() {
   const { currentUser, userProfile } = useAuth();
   const { t, isTelugu } = useLanguage();
+  const { portalStructure: orderedPortalStructure, pageOrders, subpageOrders } = usePortal();
 
   const [activeTab, setActiveTab] = useState(() => {
     try {
@@ -141,11 +143,14 @@ export default function AdminPanel() {
     iconName: 'FileText',
   });
 
-  // Dynamic portal structure combining default hierarchy + custom Firestore pages
-  const fullPortalStructure = useMemo(
-    () => mergePortalStructure(customPagesList),
-    [customPagesList]
-  );
+  // Dynamic portal structure — use PortalContext's ordered structure (respects saved page/subpage order)
+  // Fallback to mergePortalStructure if orderedPortalStructure is not yet loaded
+  const fullPortalStructure = useMemo(() => {
+    if (orderedPortalStructure && orderedPortalStructure.length > 0) {
+      return orderedPortalStructure;
+    }
+    return mergePortalStructure(customPagesList);
+  }, [orderedPortalStructure, customPagesList]);
 
   // Complete Portal Navigation Organization states
   const [pageSearchTerm, setPageSearchTerm] = useState('');
@@ -2336,9 +2341,9 @@ export default function AdminPanel() {
                     </button>
                   </div>
 
-                  {/* 1. VIEW MODE: GROUPED BY CATEGORY (Accordion) */}
+                  {/* 1. VIEW MODE: TREE (Grouped by Category with proper hierarchy) */}
                   {pageViewMode === 'grouped' && (
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                       {filteredPortalCategories.length === 0 ? (
                         <div className="text-center py-12 text-slate-400 text-xs">
                           No pages matched your search query.
@@ -2346,7 +2351,15 @@ export default function AdminPanel() {
                       ) : (
                         filteredPortalCategories.map((cat) => {
                           const isCollapsed = Boolean(collapsedCategories[cat.categorySlug]);
-                          const catPages = cat.pages || [];
+                          const allCatPages = cat.pages || [];
+                          // Split into root pages and subpages
+                          const rootPages = allCatPages.filter((p) => !p.parentPageSlug);
+                          const getChildren = (parentSlug) =>
+                            allCatPages.filter(
+                              (p) =>
+                                (p.parentPageSlug || '').toLowerCase() ===
+                                (parentSlug || '').toLowerCase()
+                            );
 
                           return (
                             <div
@@ -2361,21 +2374,24 @@ export default function AdminPanel() {
                                     [cat.categorySlug]: !prev[cat.categorySlug],
                                   }))
                                 }
-                                className="px-4 py-3 bg-slate-50 hover:bg-slate-100/80 transition flex items-center justify-between cursor-pointer border-b border-slate-200/80"
+                                className="px-4 py-3 bg-gradient-to-r from-[#071B3B] to-[#0F294A] text-white hover:from-[#0a2244] transition flex items-center justify-between cursor-pointer"
                               >
                                 <div className="flex items-center gap-2.5">
-                                  <div className="w-7 h-7 rounded-lg bg-[#0F294A] text-[#F4B942] flex items-center justify-center font-bold text-xs shadow-xs">
-                                    {cat.titleEn.charAt(0)}
+                                  <div className="w-7 h-7 rounded-lg bg-[#F4B942]/20 text-[#F4B942] flex items-center justify-center font-bold text-xs shadow-xs">
+                                    <PortalIcon name={cat.iconName || 'Folder'} className="w-3.5 h-3.5" />
                                   </div>
                                   <div>
                                     <div className="flex items-center gap-2">
-                                      <h4 className="text-xs font-bold text-[#0F294A]">
+                                      <h4 className="text-xs font-bold text-white">
                                         {cat.titleEn}
                                       </h4>
-                                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold font-mono">
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white/10 text-white/70 font-semibold font-mono">
                                         /{cat.categorySlug}
                                       </span>
                                     </div>
+                                    <p className="text-[10px] text-white/50 mt-0.5">
+                                      {rootPages.length} root pages · {allCatPages.length - rootPages.length} subpages
+                                    </p>
                                   </div>
                                 </div>
 
@@ -2395,27 +2411,23 @@ export default function AdminPanel() {
                                   <Link
                                     to={`/category/${cat.categorySlug}`}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="text-[11px] font-bold text-[#C59B27] hover:underline flex items-center gap-1 mr-1"
+                                    className="text-[11px] font-bold text-[#F4B942] hover:underline flex items-center gap-1 opacity-80 hover:opacity-100"
                                     title="Open Category Overview"
                                   >
-                                    <span>Category Page</span>
-                                    <ExternalLink className="w-3 h-3" />
+                                    <ExternalLink className="w-3.5 h-3.5" />
                                   </Link>
-                                  <span className="text-[11px] font-bold text-slate-500 bg-white px-2 py-0.5 rounded-full border border-slate-200">
-                                    {catPages.length} {catPages.length === 1 ? 'Page' : 'Pages'}
-                                  </span>
                                   {isCollapsed ? (
-                                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                                    <ChevronRight className="w-4 h-4 text-white/50" />
                                   ) : (
-                                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                                    <ChevronDown className="w-4 h-4 text-white/50" />
                                   )}
                                 </div>
                               </div>
 
-                              {/* Category Subpages Grid */}
+                              {/* Tree View Content */}
                               {!isCollapsed && (
-                                <div className="p-3 bg-white">
-                                  {/* Drag-and-Drop Dropzone: Move dragged page into this Category as Root Page */}
+                                <div className="bg-white">
+                                  {/* Drag-to-category drop zone */}
                                   {draggedPage && draggedPage.currentCategorySlug !== cat.categorySlug && (
                                     <div
                                       onDragOver={(e) => {
@@ -2429,216 +2441,262 @@ export default function AdminPanel() {
                                         setDragOverCategory(null);
                                         setDraggedPage(null);
                                       }}
-                                      className={`mb-3 p-3 rounded-xl border-2 border-dashed text-center text-xs font-bold transition flex items-center justify-center gap-2 ${
+                                      className={`mx-3 mt-3 p-2.5 rounded-xl border-2 border-dashed text-center text-xs font-bold transition flex items-center justify-center gap-2 ${
                                         dragOverCategory === cat.categorySlug
                                           ? 'border-amber-500 bg-amber-100 text-amber-950 scale-[1.01] shadow-md ring-2 ring-amber-300'
                                           : 'border-amber-300/80 bg-amber-50/70 text-amber-900 hover:bg-amber-100/50'
                                       }`}
                                     >
-                                      <span>↳ Drop here to move &ldquo;{draggedPage.titleEn || draggedPage.title}&rdquo; to {cat.titleEn} category (Root Page)</span>
+                                      <span>↳ Drop here to move &ldquo;{draggedPage.titleEn || draggedPage.title}&rdquo; to {cat.titleEn}</span>
                                     </div>
                                   )}
 
-                                  {/* Drag-and-Drop Dropzone: Convert Subpage into Top-Level Root Page within this Category */}
-                                  {draggedPage && draggedPage.parentPageSlug && draggedPage.currentCategorySlug === cat.categorySlug && (
-                                    <div
-                                      onDragOver={(e) => {
-                                        e.preventDefault();
-                                        setDragOverCategory(`root-${cat.categorySlug}`);
-                                      }}
-                                      onDragLeave={() => setDragOverCategory(null)}
-                                      onDrop={(e) => {
-                                        e.preventDefault();
-                                        handleMovePage(draggedPage, cat.categorySlug, null);
-                                        setDragOverCategory(null);
-                                        setDraggedPage(null);
-                                      }}
-                                      className={`mb-3 p-3 rounded-xl border-2 border-dashed text-center text-xs font-bold transition flex items-center justify-center gap-2 ${
-                                        dragOverCategory === `root-${cat.categorySlug}`
-                                          ? 'border-indigo-500 bg-indigo-100 text-indigo-950 scale-[1.01] shadow-md ring-2 ring-indigo-300'
-                                          : 'border-indigo-300/80 bg-indigo-50/70 text-indigo-900 hover:bg-indigo-100/50'
-                                      }`}
-                                    >
-                                      <span>↳ Drop here to make &ldquo;{draggedPage.titleEn || draggedPage.title}&rdquo; a Root Page (remove parent)</span>
+                                  {rootPages.length === 0 && (
+                                    <div className="px-4 py-6 text-center text-xs text-slate-400">
+                                      No pages in this category yet.
                                     </div>
                                   )}
 
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                                    {catPages.map((p) => {
-                                      // Count articles in this page
+                                  {/* Root page rows */}
+                                  <div className="divide-y divide-slate-50">
+                                    {rootPages.map((p, pIdx) => {
+                                      const childPages = getChildren(p.pageSlug);
                                       const articleCount = contentsList.filter(
                                         (c) =>
                                           c.pageSlug === p.pageSlug ||
                                           (Array.isArray(c.targetPages) && c.targetPages.includes(p.pageSlug))
                                       ).length;
-
                                       const isBeingDraggedOver = dragOverPageSlug === p.pageSlug;
+                                      const isLast = pIdx === rootPages.length - 1;
 
                                       return (
-                                        <div
-                                          key={p.pageSlug}
-                                          draggable={true}
-                                          onDragStart={(e) => {
-                                            e.dataTransfer.setData('text/plain', p.pageSlug);
-                                            setDraggedPage({ ...p, currentCategorySlug: cat.categorySlug });
-                                          }}
-                                          onDragEnd={() => {
-                                            setDraggedPage(null);
-                                            setDragOverCategory(null);
-                                            setDragOverPageSlug(null);
-                                          }}
-                                          onDragOver={(e) => {
-                                            if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
+                                        <div key={p.pageSlug}>
+                                          {/* Root Page Row */}
+                                          <div
+                                            draggable={true}
+                                            onDragStart={(e) => {
+                                              e.dataTransfer.setData('text/plain', p.pageSlug);
+                                              setDraggedPage({ ...p, currentCategorySlug: cat.categorySlug });
+                                            }}
+                                            onDragEnd={() => {
+                                              setDraggedPage(null);
+                                              setDragOverCategory(null);
+                                              setDragOverPageSlug(null);
+                                            }}
+                                            onDragOver={(e) => {
+                                              if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                setDragOverPageSlug(p.pageSlug);
+                                              }
+                                            }}
+                                            onDragLeave={() => {
+                                              if (dragOverPageSlug === p.pageSlug) setDragOverPageSlug(null);
+                                            }}
+                                            onDrop={(e) => {
                                               e.preventDefault();
                                               e.stopPropagation();
-                                              setDragOverPageSlug(p.pageSlug);
-                                            }
-                                          }}
-                                          onDragLeave={() => {
-                                            if (dragOverPageSlug === p.pageSlug) setDragOverPageSlug(null);
-                                          }}
-                                          onDrop={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
-                                              handleMovePage(draggedPage, cat.categorySlug, p.pageSlug);
-                                            }
-                                            setDragOverPageSlug(null);
-                                            setDraggedPage(null);
-                                          }}
-                                          className={`p-3 rounded-xl border transition flex items-start justify-between gap-3 group relative cursor-grab active:cursor-grabbing ${
-                                            isBeingDraggedOver
-                                              ? 'border-2 border-dashed border-amber-500 bg-amber-50/90 shadow-md ring-2 ring-amber-300'
-                                              : p.parentPageSlug
-                                              ? 'border-amber-200/80 bg-amber-50/30 hover:bg-white hover:border-[#C59B27]'
-                                              : 'border-slate-200 bg-slate-50/50 hover:bg-white hover:border-[#C59B27]/60 hover:shadow-sm'
-                                          }`}
-                                        >
-                                          {/* Drag Handle Indicator */}
-                                          <div
-                                            className="text-slate-300 group-hover:text-amber-500 cursor-grab shrink-0 mt-0.5 select-none"
-                                            title="Click & drag with mouse to move page root or nest under another page"
+                                              if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
+                                                handleMovePage(draggedPage, cat.categorySlug, p.pageSlug);
+                                              }
+                                              setDragOverPageSlug(null);
+                                              setDraggedPage(null);
+                                            }}
+                                            className={`flex items-center gap-3 px-4 py-2.5 group hover:bg-slate-50 transition cursor-grab active:cursor-grabbing ${
+                                              isBeingDraggedOver ? 'bg-amber-50 ring-inset ring-1 ring-amber-300' : ''
+                                            }`}
                                           >
-                                            <GripVertical className="w-4 h-4" />
-                                          </div>
-
-                                          <div className="min-w-0 flex-1">
-                                            {isBeingDraggedOver && (
-                                              <div className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md mb-1.5 inline-block">
-                                                ↳ Drop here to nest under &ldquo;{p.titleEn || p.title}&rdquo;
-                                              </div>
-                                            )}
-
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
-                                                Page
-                                              </span>
-                                              {p.parentPageSlug && (
-                                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-0.5">
-                                                  <span>↳ Parent:</span>
-                                                  <span className="font-mono">{p.parentPageSlug}</span>
-                                                </span>
-                                              )}
-                                              <span className="text-[10px] font-mono text-slate-400">
-                                                /page/{cat.categorySlug}/{p.pageSlug}
-                                              </span>
-                                              <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-white text-slate-600 border border-slate-200">
-                                                {articleCount} {articleCount === 1 ? 'Article' : 'Articles'}
-                                              </span>
+                                            {/* Tree line */}
+                                            <div className="shrink-0 flex items-center gap-0.5 text-slate-200">
+                                              <GripVertical className="w-3.5 h-3.5 text-slate-300 group-hover:text-amber-500 transition" />
+                                              <div className={`w-4 border-t-2 border-l-2 border-slate-200 h-3 mt-1 rounded-tl-sm ${isLast ? 'border-b-0' : ''}`} />
                                             </div>
 
-                                            <h5 className="text-xs font-bold text-slate-900 mt-1 truncate">
-                                              {p.titleEn || p.title}
-                                            </h5>
+                                            {/* Icon */}
+                                            <div className="w-7 h-7 rounded-lg bg-[#071B3B] text-[#F4B942] flex items-center justify-center shrink-0 shadow-xs">
+                                              <PortalIcon name={p.iconName || 'FileText'} className="w-3.5 h-3.5" />
+                                            </div>
 
-                                            {/* Child subpages list if any exist under this page */}
-                                            {(() => {
-                                              const childPages = catPages.filter(
-                                                (cp) => (cp.parentPageSlug || '').toLowerCase() === p.pageSlug.toLowerCase()
-                                              );
-                                              if (childPages.length === 0) return null;
-                                              return (
-                                                <div className="mt-2 pt-1.5 border-t border-slate-200/70">
-                                                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1">
-                                                    <FolderTree className="w-3 h-3 text-amber-600" />
-                                                    <span>Subpages ({childPages.length}):</span>
-                                                  </div>
-                                                  <div className="flex flex-wrap gap-1.5">
-                                                    {childPages.map((cp) => (
-                                                      <Link
-                                                        key={cp.pageSlug}
-                                                        to={`/page/${cat.categorySlug}/${cp.pageSlug}`}
-                                                        className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 flex items-center gap-1 transition"
-                                                      >
-                                                        <span>{cp.titleEn || cp.title}</span>
-                                                        <ExternalLink className="w-2.5 h-2.5 opacity-60" />
-                                                      </Link>
-                                                    ))}
-                                                  </div>
-                                                </div>
-                                              );
-                                            })()}
+                                            {/* Title & slug */}
+                                            <div className="min-w-0 flex-1">
+                                              <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="text-xs font-bold text-slate-900 truncate">{p.titleEn || p.title}</span>
+                                                {p.isCustom && (
+                                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">Custom</span>
+                                                )}
+                                                {childPages.length > 0 && (
+                                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-0.5">
+                                                    <FolderTree className="w-2.5 h-2.5" />
+                                                    {childPages.length} sub
+                                                  </span>
+                                                )}
+                                                <span className="text-[9px] text-slate-400 font-mono truncate">
+                                                  /{p.pageSlug}
+                                                </span>
+                                              </div>
+                                              {articleCount > 0 && (
+                                                <span className="text-[9px] text-slate-400">{articleCount} articles</span>
+                                              )}
+                                            </div>
 
-                                            <div className="flex items-center gap-2 mt-2 flex-wrap">
+                                            {/* Actions */}
+                                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
                                               <Link
                                                 to={`/page/${cat.categorySlug}/${p.pageSlug}`}
-                                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F294A] hover:text-[#C59B27] hover:underline"
+                                                title="Open Page"
+                                                className="p-1 rounded-lg text-slate-400 hover:text-[#0F294A] hover:bg-slate-100 transition"
                                               >
-                                                <span>Open Page</span>
-                                                <ExternalLink className="w-3 h-3 text-[#C59B27]" />
-                                              </Link>
-                                              <Link
-                                                to={`/page/${cat.categorySlug}/${p.pageSlug}?new=true`}
-                                                className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 hover:text-amber-950 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200 transition"
-                                              >
-                                                <Plus className="w-3 h-3 text-[#C59B27]" />
-                                                <span>+ Write Note</span>
+                                                <ExternalLink className="w-3.5 h-3.5" />
                                               </Link>
                                               <button
                                                 type="button"
                                                 onClick={() => handleOpenAddSubPageModal(cat.categorySlug, p.pageSlug)}
-                                                className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-md border border-indigo-200 transition cursor-pointer"
-                                                title={`Create a nested subpage under ${p.titleEn || p.title}`}
+                                                title="Add Subpage"
+                                                className="p-1 rounded-lg text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 transition cursor-pointer"
                                               >
-                                                <FolderTree className="w-3 h-3 text-indigo-600" />
-                                                <span>+ Subpage</span>
+                                                <FolderTree className="w-3.5 h-3.5" />
                                               </button>
                                               <button
                                                 type="button"
                                                 onClick={() => handleOpenEditPage(p, cat)}
-                                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+                                                title="Edit"
+                                                className="p-1 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
                                               >
-                                                <Pencil className="w-3 h-3" />
-                                                <span>Edit</span>
+                                                <Pencil className="w-3.5 h-3.5" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => handleDeletePage(p, cat)}
+                                                title="Delete"
+                                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
                                               </button>
                                             </div>
                                           </div>
 
-                                          {/* Delete Page Option for ALL pages (including system pages) */}
-                                          <button
-                                            type="button"
-                                            onClick={() => handleDeletePage(p, cat)}
-                                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer shrink-0"
-                                            title={`Delete "${p.titleEn || p.title}" from navigation`}
-                                          >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                          </button>
+                                          {/* Child Page Rows (Tier 2 subpages indented) */}
+                                          {childPages.map((cp, cpIdx) => {
+                                            const grandChildren = getChildren(cp.pageSlug);
+                                            const cpArticleCount = contentsList.filter(
+                                              (c) =>
+                                                c.pageSlug === cp.pageSlug ||
+                                                (Array.isArray(c.targetPages) && c.targetPages.includes(cp.pageSlug))
+                                            ).length;
+                                            const cpIsLast = cpIdx === childPages.length - 1;
+                                            return (
+                                              <div key={cp.pageSlug}>
+                                                <div className="flex items-center gap-3 pl-10 pr-4 py-2 group hover:bg-amber-50/40 transition border-t border-slate-50 cursor-grab">
+                                                  <div className="shrink-0 flex items-center gap-0.5 text-amber-200">
+                                                    <div className={`w-4 border-t-2 border-l-2 border-amber-200 h-3 mt-1 rounded-tl-sm`} />
+                                                  </div>
+                                                  <div className="w-6 h-6 rounded-md bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                                                    <PortalIcon name={cp.iconName || 'FileText'} className="w-3 h-3" />
+                                                  </div>
+                                                  <div className="min-w-0 flex-1">
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                      <span className="text-[11px] font-semibold text-slate-700 truncate">{cp.titleEn || cp.title}</span>
+                                                      {grandChildren.length > 0 && (
+                                                        <span className="text-[9px] font-bold px-1 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-0.5">
+                                                          <FolderTree className="w-2 h-2" />
+                                                          {grandChildren.length}
+                                                        </span>
+                                                      )}
+                                                      <span className="text-[9px] text-slate-400 font-mono truncate">/{cp.pageSlug}</span>
+                                                    </div>
+                                                    {cpArticleCount > 0 && (
+                                                      <span className="text-[9px] text-slate-400">{cpArticleCount} articles</span>
+                                                    )}
+                                                  </div>
+                                                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
+                                                    <Link
+                                                      to={`/page/${cat.categorySlug}/${cp.pageSlug}`}
+                                                      title="Open"
+                                                      className="p-1 rounded-lg text-slate-400 hover:text-[#0F294A] hover:bg-slate-100 transition"
+                                                    >
+                                                      <ExternalLink className="w-3 h-3" />
+                                                    </Link>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => handleOpenAddSubPageModal(cat.categorySlug, cp.pageSlug)}
+                                                      title="Add child"
+                                                      className="p-1 rounded-lg text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 transition cursor-pointer"
+                                                    >
+                                                      <FolderTree className="w-3 h-3" />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => handleOpenEditPage(cp, cat)}
+                                                      title="Edit"
+                                                      className="p-1 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
+                                                    >
+                                                      <Pencil className="w-3 h-3" />
+                                                    </button>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => handleDeletePage(cp, cat)}
+                                                      title="Delete"
+                                                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                                    >
+                                                      <Trash2 className="w-3 h-3" />
+                                                    </button>
+                                                  </div>
+                                                </div>
+
+                                                {/* Grandchildren (Tier 3) */}
+                                                {grandChildren.map((gc) => {
+                                                  const gcArticleCount = contentsList.filter(
+                                                    (c) =>
+                                                      c.pageSlug === gc.pageSlug ||
+                                                      (Array.isArray(c.targetPages) && c.targetPages.includes(gc.pageSlug))
+                                                  ).length;
+                                                  return (
+                                                    <div key={gc.pageSlug} className="flex items-center gap-3 pl-20 pr-4 py-1.5 group hover:bg-purple-50/40 transition border-t border-slate-50 cursor-pointer">
+                                                      <div className="shrink-0">
+                                                        <div className="w-3 border-t-2 border-l-2 border-purple-200 h-2.5 mt-0.5 rounded-tl-sm" />
+                                                      </div>
+                                                      <div className="w-5 h-5 rounded bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
+                                                        <PortalIcon name={gc.iconName || 'FileText'} className="w-2.5 h-2.5" />
+                                                      </div>
+                                                      <div className="min-w-0 flex-1">
+                                                        <div className="flex items-center gap-1.5">
+                                                          <span className="text-[10px] font-semibold text-slate-600 truncate">{gc.titleEn || gc.title}</span>
+                                                          <span className="text-[9px] text-slate-400 font-mono">/{gc.pageSlug}</span>
+                                                        </div>
+                                                      </div>
+                                                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
+                                                        <Link to={`/page/${cat.categorySlug}/${gc.pageSlug}`} className="p-0.5 text-slate-400 hover:text-[#0F294A]">
+                                                          <ExternalLink className="w-2.5 h-2.5" />
+                                                        </Link>
+                                                        <button type="button" onClick={() => handleOpenEditPage(gc, cat)} className="p-0.5 text-slate-400 hover:text-slate-800 cursor-pointer">
+                                                          <Pencil className="w-2.5 h-2.5" />
+                                                        </button>
+                                                        <button type="button" onClick={() => handleDeletePage(gc, cat)} className="p-0.5 text-slate-400 hover:text-rose-600 cursor-pointer">
+                                                          <Trash2 className="w-2.5 h-2.5" />
+                                                        </button>
+                                                      </div>
+                                                    </div>
+                                                  );
+                                                })}
+                                              </div>
+                                            );
+                                          })}
                                         </div>
                                       );
                                     })}
-
-                                    {/* Quick Card to Add New Page inside this category */}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleOpenAddSubPageModal(cat.categorySlug)}
-                                      className="p-4 rounded-xl border-2 border-dashed border-slate-200 hover:border-[#F4B942] bg-slate-50/60 hover:bg-amber-50/40 transition flex items-center justify-center gap-2 text-xs font-bold text-slate-600 hover:text-[#0F294A] cursor-pointer min-h-[85px] group"
-                                    >
-                                      <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                        <Plus className="w-4 h-4 stroke-[3]" />
-                                      </div>
-                                      <span>+ Add New Sub-Page in {cat.titleEn}</span>
-                                    </button>
                                   </div>
+
+                                  {/* Quick Add button at bottom */}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenAddSubPageModal(cat.categorySlug)}
+                                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-slate-500 hover:text-[#0F294A] hover:bg-amber-50/60 border-t border-slate-100 transition group cursor-pointer"
+                                  >
+                                    <div className="w-5 h-5 rounded-md bg-amber-100 text-amber-700 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                      <Plus className="w-3 h-3 stroke-[3]" />
+                                    </div>
+                                    <span>+ Add New Page in {cat.titleEn}</span>
+                                  </button>
                                 </div>
                               )}
                             </div>
