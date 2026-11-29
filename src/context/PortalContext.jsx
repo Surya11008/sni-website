@@ -137,7 +137,23 @@ export function PortalProvider({ children }) {
     }
   }, []);
 
-  // 4. Compute portalStructure by applying categoryOrder and pageOrders
+  // Helper to find saved subpage order case-insensitively
+  const findSavedSubOrder = useCallback((catSlug, pSlug) => {
+    const targetKey = `${(catSlug || '').toLowerCase()}__${(pSlug || '').toLowerCase()}`;
+    if (!subpageOrders || typeof subpageOrders !== 'object') return null;
+
+    for (const [k, v] of Object.entries(subpageOrders)) {
+      if (k.toLowerCase() === targetKey && Array.isArray(v) && v.length > 0) return v;
+    }
+    if (subpageOrders.subpageOrders && typeof subpageOrders.subpageOrders === 'object') {
+      for (const [k, v] of Object.entries(subpageOrders.subpageOrders)) {
+        if (k.toLowerCase() === targetKey && Array.isArray(v) && v.length > 0) return v;
+      }
+    }
+    return null;
+  }, [subpageOrders]);
+
+  // 4. Compute portalStructure by applying categoryOrder, pageOrders, AND subpageOrders
   useEffect(() => {
     let structured = [...rawStructure];
 
@@ -146,23 +162,54 @@ export function PortalProvider({ children }) {
       structured = applyOrdering(structured, categoryOrder, 'categorySlug');
     }
 
-    // Apply root page order per category
+    // Apply root page order AND subpage orders per category
     structured = structured.map((cat) => {
-      const savedPageOrder = pageOrders[cat.categorySlug];
-      if (savedPageOrder && Array.isArray(savedPageOrder) && savedPageOrder.length > 0) {
-        const rootPages = (cat.pages || []).filter((p) => !p.parentPageSlug);
-        const childPages = (cat.pages || []).filter((p) => p.parentPageSlug);
-        const orderedRoots = applyOrdering(rootPages, savedPageOrder, 'pageSlug');
-        return {
-          ...cat,
-          pages: [...orderedRoots, ...childPages],
-        };
-      }
-      return cat;
+      const catSlug = cat.categorySlug;
+      const allPages = cat.pages || [];
+      const rootPages = allPages.filter((p) => !p.parentPageSlug);
+      const childPages = allPages.filter((p) => p.parentPageSlug);
+
+      // Order root pages
+      const savedPageOrder = pageOrders[catSlug] || pageOrders[(catSlug || '').toLowerCase()];
+      const orderedRoots = (savedPageOrder && Array.isArray(savedPageOrder) && savedPageOrder.length > 0)
+        ? applyOrdering(rootPages, savedPageOrder, 'pageSlug')
+        : rootPages;
+
+      // Group and order child pages per parent
+      const orderedChildren = [];
+
+      allPages.forEach((parent) => {
+        const directChildren = childPages.filter(
+          (c) => (c.parentPageSlug || '').toLowerCase() === parent.pageSlug.toLowerCase()
+        );
+        if (directChildren.length > 0) {
+          const savedSub = findSavedSubOrder(catSlug, parent.pageSlug);
+          const orderedSub = (savedSub && Array.isArray(savedSub) && savedSub.length > 0)
+            ? applyOrdering(directChildren, savedSub, 'pageSlug')
+            : directChildren;
+          orderedSub.forEach((c) => {
+            if (!orderedChildren.some((x) => x.pageSlug === c.pageSlug)) {
+              orderedChildren.push(c);
+            }
+          });
+        }
+      });
+
+      // Any remaining child pages not captured
+      childPages.forEach((c) => {
+        if (!orderedChildren.some((x) => x.pageSlug === c.pageSlug)) {
+          orderedChildren.push(c);
+        }
+      });
+
+      return {
+        ...cat,
+        pages: [...orderedRoots, ...orderedChildren],
+      };
     });
 
     setPortalStructure(structured);
-  }, [categoryOrder, pageOrders, rawStructure]);
+  }, [categoryOrder, pageOrders, subpageOrders, rawStructure, findSavedSubOrder]);
 
   // Save category order
   const saveCategoryOrder = useCallback(async (newOrder) => {
@@ -212,9 +259,8 @@ export function PortalProvider({ children }) {
   // Helper to get all direct subpages under any page (with saved subpageOrder applied)
   const getSubpages = (categorySlug, pageSlug) => {
     const subs = getSubpagesFromStructure(portalStructure, categorySlug, pageSlug);
-    const key = `${categorySlug}__${pageSlug}`;
-    const saved = subpageOrders[key] || (subpageOrders.subpageOrders && subpageOrders.subpageOrders[key]);
-    if (saved) {
+    const saved = findSavedSubOrder(categorySlug, pageSlug);
+    if (saved && Array.isArray(saved) && saved.length > 0) {
       return applyOrdering(subs, saved, 'pageSlug');
     }
     return subs;

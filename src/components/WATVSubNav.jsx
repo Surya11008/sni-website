@@ -36,6 +36,7 @@ export default function WATVSubNav({
     savePageOrder,
     saveSubpageOrder,
     getPageBreadcrumbChain,
+    getSubpages,
   } = usePortal();
   const navigate = useNavigate();
 
@@ -269,10 +270,12 @@ export default function WATVSubNav({
             const title = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
             const isDraggingThis = draggingRootIdx === idx;
 
-            // Check if this root page has subpages
-            const subpagesOfThisRoot = allowedPages.filter(
-              (p) => (p.parentPageSlug || '').toLowerCase() === (sp.pageSlug || '').toLowerCase()
-            );
+            // Check if this root page has subpages (in exact arranged order)
+            const subpagesOfThisRoot = getSubpages
+              ? getSubpages(categorySlug, sp.pageSlug)
+              : allowedPages.filter(
+                  (p) => (p.parentPageSlug || '').toLowerCase() === (sp.pageSlug || '').toLowerCase()
+                );
             const hasSubpages = subpagesOfThisRoot.length > 0;
             const isHovered = hoveredFlyout?.pageSlug === sp.pageSlug;
 
@@ -384,10 +387,12 @@ export default function WATVSubNav({
               const title = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
               const isDraggingThis = draggingTier2Idx === idx;
 
-              // Check if this subpage has children
-              const childrenOfThisSubpage = allowedPages.filter(
-                (p) => (p.parentPageSlug || '').toLowerCase() === (sp.pageSlug || '').toLowerCase()
-              );
+              // Check if this subpage has children (in exact arranged order)
+              const childrenOfThisSubpage = getSubpages
+                ? getSubpages(categorySlug, sp.pageSlug)
+                : allowedPages.filter(
+                    (p) => (p.parentPageSlug || '').toLowerCase() === (sp.pageSlug || '').toLowerCase()
+                  );
               const hasChildren = childrenOfThisSubpage.length > 0;
               const isHoveredTier2 = hoveredFlyout?.pageSlug === sp.pageSlug;
 
@@ -616,9 +621,11 @@ export default function WATVSubNav({
             <div className="flex flex-col gap-0.5 max-h-[280px] overflow-y-auto pr-0.5">
               {hoveredFlyout.subpages.map((child) => {
                 const childTitle = child.title || (isTelugu ? child.titleTe : child.titleEn);
-                const grandChildren = allowedPages.filter(
-                  (g) => (g.parentPageSlug || '').toLowerCase() === (child.pageSlug || '').toLowerCase()
-                );
+                const grandChildren = getSubpages
+                  ? getSubpages(hoveredFlyout.categorySlug, child.pageSlug)
+                  : allowedPages.filter(
+                      (g) => (g.parentPageSlug || '').toLowerCase() === (child.pageSlug || '').toLowerCase()
+                    );
                 return (
                   <Link
                     key={child.pageSlug}

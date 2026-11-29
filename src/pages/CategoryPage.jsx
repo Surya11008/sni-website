@@ -36,7 +36,7 @@ export default function CategoryPage() {
   const { isTelugu, getText, getDesc } = useLanguage();
   const navigate = useNavigate();
 
-  const { portalStructure } = usePortal();
+  const { portalStructure, getSubpages } = usePortal();
   const [categoryContents, setCategoryContents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState('grid');
@@ -219,10 +219,12 @@ export default function CategoryPage() {
         ) : (
           visibleSubPages.map((subPage) => {
             const subTitle = isTelugu ? subPage.titleTe : subPage.titleEn;
-            // Gather all direct child subpages of this parent page
-            const childSubpages = (currentCategory.pages || []).filter(
-              (p) => (p.parentPageSlug || '').toLowerCase() === (subPage.pageSlug || '').toLowerCase()
-            );
+            // Gather all direct child subpages of this parent page (in exact arranged order)
+            const childSubpages = getSubpages
+              ? getSubpages(categorySlug, subPage.pageSlug)
+              : (currentCategory.pages || []).filter(
+                  (p) => (p.parentPageSlug || '').toLowerCase() === (subPage.pageSlug || '').toLowerCase()
+                );
             const subpageSlugs = [subPage.pageSlug, ...childSubpages.map((c) => c.pageSlug)];
             const subPageContents = categoryContents
               .filter(
