@@ -81,6 +81,8 @@ import {
   Bell,
   ArrowRight,
   FolderTree,
+  Folder,
+  FolderOpen,
   Upload,
 } from 'lucide-react';
 
@@ -181,12 +183,48 @@ export default function DynamicPage() {
 
   // Initialize pageInfo synchronously on frame 1
   const pageInfo = (getPageInfo ? getPageInfo(categorySlug, pageSlug) : null) || { category: null, page: null };
+
+  // Recursively gather all descendant subpage slugs under a page for folder hierarchy aggregation
+  const getDescendantSlugs = (parentSlug) => {
+    if (!parentSlug) return [];
+    const result = [parentSlug];
+    const queue = [parentSlug];
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      const children = (allAvailablePages || []).filter(
+        (p) => (p.parentPageSlug || '').toLowerCase() === (curr || '').toLowerCase()
+      );
+      for (const child of children) {
+        if (!result.includes(child.pageSlug)) {
+          result.push(child.pageSlug);
+          queue.push(child.pageSlug);
+        }
+      }
+    }
+    return result;
+  };
+
   const [contents, setContents] = useState(() => {
     if (globalContentsCache && pageSlug) {
+      const relevantSlugs = [pageSlug];
+      const queue = [pageSlug];
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        const children = (allAvailablePages || []).filter(
+          (p) => (p.parentPageSlug || '').toLowerCase() === (curr || '').toLowerCase()
+        );
+        for (const child of children) {
+          if (!relevantSlugs.includes(child.pageSlug)) {
+            relevantSlugs.push(child.pageSlug);
+            queue.push(child.pageSlug);
+          }
+        }
+      }
+
       const items = [];
       globalContentsCache.forEach((d) => {
-        const matchesSlug = d.pageSlug === pageSlug;
-        const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.includes(pageSlug);
+        const matchesSlug = relevantSlugs.includes(d.pageSlug);
+        const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => relevantSlugs.includes(tp));
         if (matchesSlug || matchesTargetPages) {
           items.push(d);
         }
@@ -426,13 +464,14 @@ export default function DynamicPage() {
       // Discard result if a newer navigation has started
       if (currentFetchSlugRef.current !== slug) return;
 
+      const relevantSlugs = getDescendantSlugs(slug);
       const allItems = [];
       const matchingItems = [];
       snapshot.forEach((d) => {
         const itemObj = { id: d.id, ...d.data() };
         allItems.push(itemObj);
-        const matchesSlug = itemObj.pageSlug === slug;
-        const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.includes(slug);
+        const matchesSlug = relevantSlugs.includes(itemObj.pageSlug);
+        const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.some((tp) => relevantSlugs.includes(tp));
         if (matchesSlug || matchesTargetPages) {
           matchingItems.push(itemObj);
         }
@@ -896,6 +935,73 @@ export default function DynamicPage() {
 
       {/* 2. Main Content Area */}
       <main className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 pt-3 sm:pt-4 pb-12 space-y-4">
+
+        {/* SUBPAGE FOLDERS EXPLORER (Folder Management View) */}
+        {subpages.length > 0 && !activeArticle && !isFormOpen && (
+          <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-2xl bg-amber-500/10 text-[#C59B27] flex items-center justify-center">
+                  <Folder className="w-5 h-5 text-amber-600" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-black text-[#071B3B] tracking-tight flex items-center gap-2">
+                    <span>{isTelugu ? 'ఉప-పేజీల ఫోల్డర్లు' : 'Subpage Folders'}</span>
+                    <span className="text-[11px] font-bold text-amber-900 bg-amber-100/80 px-2 py-0.5 rounded-full">
+                      {subpages.length}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    {isTelugu
+                      ? 'ఈ ఫోల్డర్‌లోని అన్ని సబ్‌పేజీల జాబితా మరియు సమగ్ర కంటెంట్'
+                      : 'All subpages and folder contents inside this section'}
+                  </p>
+                </div>
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddSubpageModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold transition shadow-2xs cursor-pointer"
+                  title="Add new subpage"
+                >
+                  <Plus className="w-3.5 h-3.5 text-amber-700 stroke-[3]" />
+                  <span>+ Add Subpage</span>
+                </button>
+              )}
+            </div>
+
+            {/* Folder Cards Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 pt-1">
+              {subpages.map((sp) => {
+                const spTitle = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
+                const spItemCount = contents.filter(
+                  (c) => c.pageSlug === sp.pageSlug || (Array.isArray(c.targetPages) && c.targetPages.includes(sp.pageSlug))
+                ).length;
+
+                return (
+                  <Link
+                    key={sp.pageSlug}
+                    to={`/page/${categorySlug}/${sp.pageSlug}`}
+                    className="flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50/90 hover:bg-amber-50/70 border border-slate-200/80 hover:border-amber-300 transition-all group shadow-2xs hover:shadow-sm"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-white group-hover:bg-amber-100 text-[#0F294A] group-hover:text-amber-800 flex items-center justify-center shrink-0 border border-slate-200/70 transition shadow-xs">
+                      <PortalIcon name={sp.iconName || 'Folder'} className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-xs font-bold text-slate-800 group-hover:text-[#0F294A] truncate">
+                        {spTitle}
+                      </h4>
+                      <span className="text-[10px] text-slate-400 font-medium">
+                        {spItemCount} {spItemCount === 1 ? 'item' : 'items'}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* NOTION-STYLE DOCUMENT EDITOR (Matches Notion Architecture) */}
         {isAdmin && isFormOpen && (
@@ -2079,10 +2185,16 @@ export default function DynamicPage() {
 
                         <div className="p-6">
                           <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-semibold text-[#C59B27] uppercase tracking-wider text-[10px]">
                                 {pageTitle}
                               </span>
+                              {item.pageSlug && item.pageSlug !== pageSlug && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-900 bg-amber-100/80 px-2 py-0.5 rounded-md">
+                                  <Folder className="w-2.5 h-2.5 text-amber-700" />
+                                  <span>{formatSlugToTitle(item.pageSlug)}</span>
+                                </span>
+                              )}
                               {item.isPinned && (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-100 text-[#071B3B] font-extrabold text-[10px]">
                                   📌 Pinned
@@ -2259,7 +2371,13 @@ export default function DynamicPage() {
                       {/* Right Text (Image 1) */}
                       <div className="flex-1 min-w-0 space-y-2 flex flex-col justify-between">
                         <div>
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex items-center gap-2 mb-1 flex-wrap">
+                            {item.pageSlug && item.pageSlug !== pageSlug && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-900 bg-amber-100/80 px-2 py-0.5 rounded-md">
+                                <Folder className="w-2.5 h-2.5 text-amber-700" />
+                                <span>{formatSlugToTitle(item.pageSlug)}</span>
+                              </span>
+                            )}
                             {item.isPinned && (
                               <span className="px-2 py-0.5 rounded-md bg-amber-100 text-[#071B3B] font-extrabold text-[10px]">
                                 📌 Pinned

@@ -108,8 +108,9 @@ export default function CategoryPage() {
 
   const categoryTitle = isTelugu ? currentCategory.titleTe : currentCategory.titleEn;
 
+  // Filter ONLY root/parent pages on Category "All" view so subpages stay neatly organized in their parent's Overview folder
   const visibleSubPages = (currentCategory.pages || []).filter((sp) =>
-    isPagePermitted(categorySlug, sp.pageSlug)
+    !sp.parentPageSlug && isPagePermitted(categorySlug, sp.pageSlug)
   );
 
   if (!loading && !isAdmin && !isCategoryPermitted(categorySlug, currentCategory.pages)) {
@@ -218,13 +219,18 @@ export default function CategoryPage() {
         ) : (
           visibleSubPages.map((subPage) => {
             const subTitle = isTelugu ? subPage.titleTe : subPage.titleEn;
+            // Gather all direct child subpages of this parent page
+            const childSubpages = (currentCategory.pages || []).filter(
+              (p) => (p.parentPageSlug || '').toLowerCase() === (subPage.pageSlug || '').toLowerCase()
+            );
+            const subpageSlugs = [subPage.pageSlug, ...childSubpages.map((c) => c.pageSlug)];
             const subPageContents = categoryContents
               .filter(
                 (item) =>
-                  item.pageSlug === subPage.pageSlug ||
-                  (Array.isArray(item.targetPages) && item.targetPages.includes(subPage.pageSlug))
+                  subpageSlugs.includes(item.pageSlug) ||
+                  (Array.isArray(item.targetPages) && item.targetPages.some((tp) => subpageSlugs.includes(tp)))
               )
-              .slice(0, 3); // Take the last 3 contents added!
+              .slice(0, 4); // Show top recent contents from this parent folder
 
             return (
               <section
@@ -245,9 +251,37 @@ export default function CategoryPage() {
                       >
                         {subTitle}
                       </h2>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                        {subPageContents.length} Recent Updates
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                          {subPageContents.length} Recent Updates
+                        </span>
+                        {childSubpages.length > 0 && (
+                          <span className="text-[10px] text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                            📁 {childSubpages.length} Subpage Folders
+                          </span>
+                        )}
+                      </div>
+                      {childSubpages.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap pt-2">
+                          {childSubpages.slice(0, 6).map((child) => (
+                            <Link
+                              key={child.pageSlug}
+                              to={`/page/${categorySlug}/${child.pageSlug}`}
+                              className="text-[10.5px] font-semibold text-slate-700 bg-slate-50 hover:bg-amber-50 hover:text-amber-950 px-2 py-0.5 rounded-lg border border-slate-200 hover:border-amber-300 transition flex items-center gap-1"
+                            >
+                              <span>📁 {child.title || (isTelugu ? child.titleTe : child.titleEn)}</span>
+                            </Link>
+                          ))}
+                          {childSubpages.length > 6 && (
+                            <Link
+                              to={`/page/${categorySlug}/${subPage.pageSlug}`}
+                              className="text-[10px] font-bold text-amber-700 hover:underline px-1"
+                            >
+                              +{childSubpages.length - 6} more
+                            </Link>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 

@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Plus, GripVertical, ChevronRight } from 'lucide-react';
+import { Plus, GripVertical, ChevronRight, ChevronDown, Folder, FolderOpen } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal, applyOrdering } from '../context/PortalContext';
 import { useLongPressReorder } from '../hooks/useLongPressReorder';
 import AddSubpageModal from './common/AddSubpageModal';
+import PortalIcon from './PortalIcon';
 
 /**
  * WATVSubNav
@@ -47,6 +48,8 @@ export default function WATVSubNav({
   };
   const [modalParentSlug, setModalParentSlug] = useState('');
   const [modalParentTitle, setModalParentTitle] = useState('');
+  const [hoveredRootSlug, setHoveredRootSlug] = useState(null);
+  const [hoveredTier2Slug, setHoveredTier2Slug] = useState(null);
 
   const isAdmin =
     userProfile?.role === 'admin' ||
@@ -256,14 +259,22 @@ export default function WATVSubNav({
             const isDraggingThis = draggingRootIdx === idx;
 
             // Check if this root page has subpages
-            const hasSubpages = allowedPages.some(
+            const subpagesOfThisRoot = allowedPages.filter(
               (p) => (p.parentPageSlug || '').toLowerCase() === (sp.pageSlug || '').toLowerCase()
             );
+            const hasSubpages = subpagesOfThisRoot.length > 0;
+            const isHovered = hoveredRootSlug === sp.pageSlug;
 
             return (
               <div
                 key={sp.pageSlug}
                 {...getRootItemProps(idx)}
+                onMouseEnter={() => {
+                  if (hasSubpages) setHoveredRootSlug(sp.pageSlug);
+                }}
+                onMouseLeave={() => {
+                  setHoveredRootSlug(null);
+                }}
                 className={`relative flex items-center shrink-0 rounded-md transition-all ${
                   isDraggingThis
                     ? 'opacity-50 scale-95 ring-2 ring-amber-400 bg-amber-50 z-20'
@@ -291,9 +302,69 @@ export default function WATVSubNav({
                 >
                   <span>{title}</span>
                   {hasSubpages && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400/80 -mr-0.5" title="Has subpages" />
+                    <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isHovered ? 'rotate-180 text-amber-600' : ''}`} />
                   )}
                 </Link>
+
+                {/* Hover Flyout Dropdown for Subpages */}
+                {hasSubpages && isHovered && (
+                  <div
+                    className="absolute top-full left-0 mt-1 min-w-[220px] max-w-[320px] z-50 animate-in fade-in zoom-in-95 duration-150"
+                    onMouseEnter={() => setHoveredRootSlug(sp.pageSlug)}
+                    onMouseLeave={() => setHoveredRootSlug(null)}
+                  >
+                    {/* Hover Bridge */}
+                    <div className="absolute -top-2 inset-x-0 h-3 bg-transparent" />
+                    <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/95 p-2 text-slate-800">
+                      {/* Header */}
+                      <div className="flex items-center justify-between px-2.5 py-1.5 mb-1 border-b border-slate-100 bg-amber-50/70 rounded-xl">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <FolderOpen className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span className="text-[11px] font-black text-slate-800 truncate">
+                            {title}
+                          </span>
+                        </div>
+                        <Link
+                          to={`/page/${categorySlug}/${sp.pageSlug}`}
+                          onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
+                          className="text-[10px] font-bold text-amber-800 hover:text-amber-950 underline shrink-0"
+                        >
+                          Overview
+                        </Link>
+                      </div>
+
+                      {/* Subpages list */}
+                      <div className="flex flex-col gap-0.5 max-h-[280px] overflow-y-auto pr-0.5">
+                        {subpagesOfThisRoot.map((child) => {
+                          const childTitle = child.title || (isTelugu ? child.titleTe : child.titleEn);
+                          const grandChildren = allowedPages.filter(
+                            (g) => (g.parentPageSlug || '').toLowerCase() === (child.pageSlug || '').toLowerCase()
+                          );
+                          return (
+                            <Link
+                              key={child.pageSlug}
+                              to={`/page/${categorySlug}/${child.pageSlug}`}
+                              onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${child.pageSlug}`)}
+                              className="flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-xs font-semibold text-slate-700 hover:text-[#0F294A] transition-colors group"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className="w-5 h-5 rounded-lg bg-slate-100 group-hover:bg-amber-100 text-slate-600 group-hover:text-amber-800 flex items-center justify-center shrink-0 transition-colors">
+                                  <PortalIcon name={child.iconName || 'FileText'} className="w-3 h-3" />
+                                </div>
+                                <span className="truncate">{childTitle}</span>
+                              </div>
+                              {grandChildren.length > 0 && (
+                                <span className="text-[9.5px] font-bold text-amber-700 bg-amber-100/70 px-1.5 py-0.5 rounded-md shrink-0">
+                                  {grandChildren.length}
+                                </span>
+                              )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -350,14 +421,22 @@ export default function WATVSubNav({
               const isDraggingThis = draggingTier2Idx === idx;
 
               // Check if this subpage has children
-              const hasChildren = allowedPages.some(
+              const childrenOfThisSubpage = allowedPages.filter(
                 (p) => (p.parentPageSlug || '').toLowerCase() === (sp.pageSlug || '').toLowerCase()
               );
+              const hasChildren = childrenOfThisSubpage.length > 0;
+              const isHoveredTier2 = hoveredTier2Slug === sp.pageSlug;
 
               return (
                 <div
                   key={sp.pageSlug}
                   {...getTier2ItemProps(idx)}
+                  onMouseEnter={() => {
+                    if (hasChildren) setHoveredTier2Slug(sp.pageSlug);
+                  }}
+                  onMouseLeave={() => {
+                    setHoveredTier2Slug(null);
+                  }}
                   className={`relative flex items-center shrink-0 rounded-md transition-all ${
                     isDraggingThis
                       ? 'opacity-50 scale-95 ring-2 ring-amber-400 bg-amber-50 z-20'
@@ -385,9 +464,49 @@ export default function WATVSubNav({
                   >
                     <span>{title}</span>
                     {hasChildren && (
-                      <ChevronRight className="w-2.5 h-2.5 text-slate-400 -mr-0.5" />
+                      <ChevronDown className={`w-2.5 h-2.5 text-slate-400 transition-transform ${isHoveredTier2 ? 'rotate-180 text-amber-600' : ''}`} />
                     )}
                   </Link>
+
+                  {/* Hover Dropdown for Child Pages */}
+                  {hasChildren && isHoveredTier2 && (
+                    <div
+                      className="absolute top-full left-0 mt-1 min-w-[200px] max-w-[280px] z-50 animate-in fade-in zoom-in-95 duration-150"
+                      onMouseEnter={() => setHoveredTier2Slug(sp.pageSlug)}
+                      onMouseLeave={() => setHoveredTier2Slug(null)}
+                    >
+                      {/* Hover Bridge */}
+                      <div className="absolute -top-2 inset-x-0 h-3 bg-transparent" />
+                      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/95 p-2 text-slate-800">
+                        <div className="flex items-center justify-between px-2.5 py-1 mb-1 border-b border-slate-100 bg-amber-50/70 rounded-xl">
+                          <span className="text-[10.5px] font-black text-slate-800 truncate">
+                            {title}
+                          </span>
+                          <span className="text-[9.5px] font-bold text-amber-700 bg-amber-100/80 px-1.5 py-0.2 rounded-md">
+                            {childrenOfThisSubpage.length}
+                          </span>
+                        </div>
+                        <div className="flex flex-col gap-0.5 max-h-[240px] overflow-y-auto pr-0.5">
+                          {childrenOfThisSubpage.map((child) => {
+                            const childTitle = child.title || (isTelugu ? child.titleTe : child.titleEn);
+                            return (
+                              <Link
+                                key={child.pageSlug}
+                                to={`/page/${categorySlug}/${child.pageSlug}`}
+                                onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${child.pageSlug}`)}
+                                className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-slate-100 text-xs font-semibold text-slate-700 hover:text-[#0F294A] transition-colors"
+                              >
+                                <div className="w-4 h-4 rounded-md bg-amber-50 text-amber-800 flex items-center justify-center shrink-0">
+                                  <PortalIcon name={child.iconName || 'FileText'} className="w-2.5 h-2.5" />
+                                </div>
+                                <span className="truncate">{childTitle}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}

@@ -54,7 +54,15 @@ function HierarchicalDropdownItem({
   };
 
   return (
-    <div className="flex flex-col">
+    <div
+      className="flex flex-col"
+      onMouseEnter={() => {
+        if (hasChildren) setIsExpanded(true);
+      }}
+      onMouseLeave={() => {
+        setIsExpanded(false);
+      }}
+    >
       <div className="flex items-center justify-between rounded-lg hover:bg-amber-50/80 group text-xs font-medium transition-colors">
         {page.externalUrl ? (
           <a
