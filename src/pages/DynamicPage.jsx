@@ -240,7 +240,8 @@ export default function DynamicPage() {
   const [isAddSubpageModalOpen, setIsAddSubpageModalOpen] = useState(false);
 
   // View Mode: 'grid' | 'list' | 'compact'
-  const [viewMode, setViewMode] = useState('list'); // 'grid' | 'list' | 'table' | 'compact'
+  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list' | 'table' | 'compact'
+  const [subpageViewMode, setSubpageViewMode] = useState({});
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all'); // 'all' | 'pinned' | 'video' | 'audio' | 'file' | 'link'
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'oldest' | 'title'
@@ -936,70 +937,66 @@ export default function DynamicPage() {
       {/* 2. Main Content Area */}
       <main className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 pt-3 sm:pt-4 pb-12 space-y-4">
 
-        {/* SUBPAGE FOLDERS EXPLORER (Folder Management View) */}
+        {/* Clean, Lightweight Top Header for Overview (Matching Category View in Photo) */}
         {subpages.length > 0 && !activeArticle && !isFormOpen && (
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3.5">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-amber-500/10 text-[#C59B27] flex items-center justify-center">
-                  <Folder className="w-5 h-5 text-amber-600" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-slate-200">
+            <div>
+              {/* Breadcrumb */}
+              <nav className="flex items-center gap-2 text-xs text-slate-500 mb-1 flex-wrap">
+                <Link to="/" className="hover:text-[#0F294A] transition font-bold text-slate-600">
+                  <span>Home</span>
+                </Link>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                <Link to={`/category/${categorySlug}`} className="text-[#C59B27] font-bold uppercase hover:underline">
+                  {categoryTitle}
+                </Link>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-[#071B3B] font-bold uppercase">{pageTitle}</span>
+              </nav>
+
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-[#C59B27] flex items-center justify-center shrink-0">
+                  <PortalIcon name={pageInfo?.page?.iconName || 'BookOpen'} className="w-5 h-5" />
                 </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-black text-[#071B3B] tracking-tight flex items-center gap-2">
-                    <span>{isTelugu ? 'ఉప-పేజీల ఫోల్డర్లు' : 'Subpage Folders'}</span>
-                    <span className="text-[11px] font-bold text-amber-900 bg-amber-100/80 px-2 py-0.5 rounded-full">
-                      {subpages.length}
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
-                    {isTelugu
-                      ? 'ఈ ఫోల్డర్‌లోని అన్ని సబ్‌పేజీల జాబితా మరియు సమగ్ర కంటెంట్'
-                      : 'All subpages and folder contents inside this section'}
+                <div className="space-y-1">
+                  <h1
+                    className={`text-3xl sm:text-5xl font-black text-[#071B3B] tracking-tight ${
+                      isTelugu ? 'font-krishna text-3xl sm:text-4xl' : 'font-serif'
+                    }`}
+                  >
+                    {pageTitle}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-500 italic max-w-xl">
+                    "{isTelugu ? (pageInfo?.page?.descriptionTe || 'ఈ విభాగంలోని అన్ని సబ్‌పేజీల జాబితా మరియు సమగ్ర కంటెంట్.') : (pageInfo?.page?.descriptionEn || 'Explore resources and updates across all subpages in this section.')}"
                   </p>
                 </div>
               </div>
-              {isAdmin && (
+            </div>
+
+            {isAdmin && (
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsAddSubpageModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold transition shadow-2xs cursor-pointer"
-                  title="Add new subpage"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#F4B942] text-xs font-bold uppercase tracking-wider transition shadow-sm cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5 text-amber-700 stroke-[3]" />
-                  <span>+ Add Subpage</span>
+                  <Plus className="w-4 h-4 stroke-[3]" />
+                  <span>+ Add Sub-Page</span>
                 </button>
-              )}
-            </div>
-
-            {/* Folder Cards Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5 pt-1">
-              {subpages.map((sp) => {
-                const spTitle = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
-                const spItemCount = contents.filter(
-                  (c) => c.pageSlug === sp.pageSlug || (Array.isArray(c.targetPages) && c.targetPages.includes(sp.pageSlug))
-                ).length;
-
-                return (
-                  <Link
-                    key={sp.pageSlug}
-                    to={`/page/${categorySlug}/${sp.pageSlug}`}
-                    className="flex items-center gap-2.5 p-3 rounded-2xl bg-slate-50/90 hover:bg-amber-50/70 border border-slate-200/80 hover:border-amber-300 transition-all group shadow-2xs hover:shadow-sm"
-                  >
-                    <div className="w-8 h-8 rounded-xl bg-white group-hover:bg-amber-100 text-[#0F294A] group-hover:text-amber-800 flex items-center justify-center shrink-0 border border-slate-200/70 transition shadow-xs">
-                      <PortalIcon name={sp.iconName || 'Folder'} className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-xs font-bold text-slate-800 group-hover:text-[#0F294A] truncate">
-                        {spTitle}
-                      </h4>
-                      <span className="text-[10px] text-slate-400 font-medium">
-                        {spItemCount} {spItemCount === 1 ? 'item' : 'items'}
-                      </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrimaryPageSlug(pageSlug);
+                    setEditingItem(null);
+                    setIsFormOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#F4B942] hover:bg-amber-400 text-[#071B3B] text-xs font-bold uppercase tracking-wider transition shadow-sm cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 stroke-[3]" />
+                  <span>+ Write Note in this Page</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -1995,6 +1992,335 @@ export default function DynamicPage() {
                 <div className="h-16 bg-slate-100 rounded"></div>
               </div>
             ))}
+          </div>
+        ) : subpages.length > 0 ? (
+          /* Multi-Subpage Section Cards (Matching CategoryPage & Photo media_1795954518593_b6fe0063.jpg) */
+          <div className="space-y-6">
+            {/* If Parent Page itself has direct articles */}
+            {(() => {
+              const directParentContents = contents.filter(
+                (item) => item.pageSlug === pageSlug && (!Array.isArray(item.targetPages) || !item.targetPages.some((tp) => subpages.some((sp) => sp.pageSlug === tp)))
+              );
+              if (directParentContents.length === 0) return null;
+              const currentMode = subpageViewMode[pageSlug] || 'grid';
+              return (
+                <section className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-6">
+                  <div className="flex items-center justify-between pb-4 border-b border-slate-100 flex-wrap gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#0F294A] text-[#C59B27] flex items-center justify-center shadow-xs">
+                        <PortalIcon name={pageInfo?.page?.iconName || 'BookOpen'} className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h2 className={`text-xl sm:text-2xl font-bold text-[#0F294A] tracking-tight ${isTelugu ? 'font-telugu' : 'font-serif'}`}>
+                          {pageTitle} (Overview)
+                        </h2>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                          {directParentContents.length} Recent Updates
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 gap-6">
+                    {directParentContents.slice(0, 4).map((item) => (
+                      <article
+                        key={item.id}
+                        onClick={() => navigate(`/Home/${categorySlug}/${pageSlug}/${item.id}`)}
+                        className="group bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer hover:-translate-y-1 hover:border-[#C59B27]/60 p-5 space-y-3"
+                      >
+                        <h3 className="text-base font-bold text-[#0F294A] group-hover:text-[#C59B27] transition-colors line-clamp-2">
+                          {getText(item, 'title')}
+                        </h3>
+                        <p className="text-slate-600 text-xs line-clamp-3">
+                          {getDesc(item).replace(/<[^>]*>/g, '').trim()}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              );
+            })()}
+
+            {/* Subpage Section Cards */}
+            {subpages.map((subPage) => {
+              const subTitle = isTelugu ? subPage.titleTe : subPage.titleEn;
+              const currentMode = subpageViewMode[subPage.pageSlug] || 'grid';
+              const subPageContents = contents.filter(
+                (item) =>
+                  item.pageSlug === subPage.pageSlug ||
+                  (Array.isArray(item.targetPages) && item.targetPages.includes(subPage.pageSlug))
+              );
+
+              return (
+                <section
+                  key={subPage.pageSlug}
+                  className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-6"
+                >
+                  {/* Section Header with View Switcher and "All ->" */}
+                  <div className="flex items-center justify-between pb-4 border-b border-slate-100 flex-wrap gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#0F294A] text-[#C59B27] flex items-center justify-center shadow-xs">
+                        <PortalIcon name={subPage.iconName || 'FileText'} className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h2
+                          className={`text-xl sm:text-2xl font-bold text-[#0F294A] tracking-tight ${
+                            isTelugu ? 'font-telugu' : 'font-serif'
+                          }`}
+                        >
+                          {subTitle}
+                        </h2>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                          {subPageContents.length} Recent Updates
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {/* View Switcher: ONLY options/icons */}
+                      <div className="flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setSubpageViewMode((prev) => ({ ...prev, [subPage.pageSlug]: 'grid' }))}
+                          className={`p-1.5 rounded-lg transition cursor-pointer ${
+                            currentMode === 'grid'
+                              ? 'bg-white text-[#071B3B] shadow-xs font-bold'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                          title="Grid View"
+                        >
+                          <LayoutGrid className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSubpageViewMode((prev) => ({ ...prev, [subPage.pageSlug]: 'list' }))}
+                          className={`p-1.5 rounded-lg transition cursor-pointer ${
+                            currentMode === 'list'
+                              ? 'bg-white text-[#071B3B] shadow-xs font-bold'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                          title="List View"
+                        >
+                          <List className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSubpageViewMode((prev) => ({ ...prev, [subPage.pageSlug]: 'compact' }))}
+                          className={`p-1.5 rounded-lg transition cursor-pointer ${
+                            currentMode === 'compact'
+                              ? 'bg-white text-[#071B3B] shadow-xs font-bold'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                          title="Compact View"
+                        >
+                          <AlignJustify className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      {/* Top Right "All ->" Button */}
+                      <Link
+                        to={`/page/${categorySlug}/${subPage.pageSlug}`}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 hover:bg-[#0F294A] hover:text-[#F4B942] text-[#0F294A] border border-[#C59B27]/40 text-xs font-bold transition shadow-xs group"
+                      >
+                        <span>All</span>
+                        <ArrowRight className="w-4 h-4 text-[#C59B27] group-hover:translate-x-1 transition-transform" />
+                      </Link>
+                    </div>
+                  </div>
+
+                  {/* Content Cards */}
+                  {subPageContents.length === 0 ? (
+                    <div className="py-8 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center flex flex-col items-center justify-center gap-2">
+                      <p className="text-xs text-slate-400 font-medium">
+                        No articles published in {subTitle} yet.
+                      </p>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPrimaryPageSlug(subPage.pageSlug);
+                            setEditingItem(null);
+                            setIsFormOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C59B27] hover:underline cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ Write Note in this Sub-Page</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : currentMode === 'grid' ? (
+                    /* GRID VIEW */
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 gap-6">
+                      {subPageContents.slice(0, 4).map((item) => {
+                        const itemTitle = getText(item, 'title');
+                        const itemDesc = getDesc(item).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+                        return (
+                          <article
+                            key={item.id}
+                            onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
+                            className="group bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer hover:-translate-y-1 hover:border-[#C59B27]/60"
+                          >
+                            <div>
+                              {item.imageUrl && (
+                                <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={itemTitle}
+                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                                    loading="lazy"
+                                  />
+                                  {item.videoUrl && (
+                                    <div className="absolute top-2.5 right-2.5 p-1 rounded-md bg-black/70 text-[#F4B942]">
+                                      <Play className="w-3.5 h-3.5 fill-current" />
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              <div className="p-5">
+                                <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+                                  <span className="font-bold text-[#C59B27] uppercase text-[10px] tracking-wider">
+                                    {subTitle}
+                                  </span>
+                                  {item.createdAt && (
+                                    <span className="flex items-center gap-1">
+                                      <Calendar className="w-3 h-3 text-[#C59B27]" />
+                                      <span>
+                                        {item.createdAt?.toDate
+                                          ? item.createdAt.toDate().toLocaleDateString()
+                                          : 'Recent'}
+                                      </span>
+                                    </span>
+                                  )}
+                                </div>
+
+                                <h3
+                                  className={`text-base font-bold text-[#0F294A] group-hover:text-[#C59B27] transition-colors line-clamp-2 leading-snug mb-2 ${
+                                    isTelugu ? 'font-telugu' : 'font-serif'
+                                  }`}
+                                >
+                                  {itemTitle}
+                                </h3>
+
+                                <p
+                                  className={`text-slate-600 text-xs line-clamp-3 leading-relaxed ${
+                                    isTelugu ? 'font-telugu' : ''
+                                  }`}
+                                >
+                                  {itemDesc}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Card Footer */}
+                            <div className="px-5 pb-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                {((item.likesCount > 0) || (item.likedBy && item.likedBy.length > 0)) && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500">
+                                    <Heart className="w-3 h-3 fill-rose-500 text-rose-500" />
+                                    <span>{item.likesCount || item.likedBy?.length}</span>
+                                  </span>
+                                )}
+                                {item.videoUrl && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[10px]">
+                                    <Play className="w-2.5 h-2.5" />
+                                  </span>
+                                )}
+                                {item.audioUrl && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px]">
+                                    <Music className="w-2.5 h-2.5" />
+                                  </span>
+                                )}
+                                {item.fileUrl && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-semibold text-[10px]">
+                                    <FileText className="w-2.5 h-2.5" />
+                                    <span>PDF</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              <span className="text-[11px] font-bold text-[#C59B27] group-hover:underline flex items-center gap-1">
+                                <span>Read Page</span>
+                                <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
+                              </span>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  ) : currentMode === 'list' ? (
+                    /* LIST VIEW */
+                    <div className="space-y-4">
+                      {subPageContents.slice(0, 4).map((item) => {
+                        const itemTitle = getText(item, 'title');
+                        const itemDesc = getDesc(item).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+                        return (
+                          <article
+                            key={item.id}
+                            onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
+                            className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 group cursor-pointer hover:border-amber-400"
+                          >
+                            {item.imageUrl && (
+                              <div className="w-full sm:w-44 sm:h-28 aspect-video sm:aspect-auto rounded-xl overflow-hidden shrink-0 bg-slate-100">
+                                <img
+                                  src={item.imageUrl}
+                                  alt={itemTitle}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                />
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0 space-y-1.5">
+                              <div className="flex items-center gap-3 text-xs text-slate-400">
+                                <span className="font-bold text-[#C59B27] uppercase text-[10px]">
+                                  {subTitle}
+                                </span>
+                                {item.createdAt && (
+                                  <span className="flex items-center gap-1 text-[11px]">
+                                    <Calendar className="w-3 h-3 text-[#C59B27]" />
+                                    <span>{item.createdAt?.toDate ? item.createdAt.toDate().toLocaleDateString() : 'Recent'}</span>
+                                  </span>
+                                )}
+                              </div>
+                              <h3 className="text-base font-bold text-[#0F294A] group-hover:text-[#C59B27] transition-colors truncate">
+                                {itemTitle}
+                              </h3>
+                              <p className="text-slate-600 text-xs line-clamp-2">
+                                {itemDesc}
+                              </p>
+                            </div>
+                            <span className="text-xs font-bold text-[#C59B27] group-hover:underline flex items-center gap-1">
+                              <span>Read</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </span>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    /* COMPACT VIEW */
+                    <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                      {subPageContents.slice(0, 6).map((item) => (
+                        <div
+                          key={item.id}
+                          onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
+                          className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-slate-50 transition cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="text-sm">📄</span>
+                            <span className="text-xs font-bold text-[#0F294A] group-hover:text-amber-600 truncate">
+                              {getText(item, 'title')}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-400 shrink-0">
+                            {item.createdAt?.toDate ? item.createdAt.toDate().toLocaleDateString() : 'Recent'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
           </div>
         ) : contents.length > 0 ? (
           /* Cards Grid: clicking any card opens the article in-page */
