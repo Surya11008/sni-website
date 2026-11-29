@@ -206,26 +206,11 @@ export default function DynamicPage() {
 
   const [contents, setContents] = useState(() => {
     if (globalContentsCache && pageSlug) {
-      const relevantSlugs = [pageSlug];
-      const queue = [pageSlug];
-      while (queue.length > 0) {
-        const curr = queue.shift();
-        const children = (allAvailablePages || []).filter(
-          (p) => (p.parentPageSlug || '').toLowerCase() === (curr || '').toLowerCase()
-        );
-        for (const child of children) {
-          if (!relevantSlugs.includes(child.pageSlug)) {
-            relevantSlugs.push(child.pageSlug);
-            queue.push(child.pageSlug);
-          }
-        }
-      }
-
+      const catMatches = (categorySlug || '').toLowerCase();
       const items = [];
       globalContentsCache.forEach((d) => {
-        const matchesSlug = relevantSlugs.includes(d.pageSlug);
-        const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => relevantSlugs.includes(tp));
-        if (matchesSlug || matchesTargetPages) {
+        const itemCat = (d.categorySlug || '').toLowerCase();
+        if (itemCat === catMatches || d.pageSlug === pageSlug) {
           items.push(d);
         }
       });
@@ -466,14 +451,17 @@ export default function DynamicPage() {
       if (currentFetchSlugRef.current !== slug) return;
 
       const relevantSlugs = getDescendantSlugs(slug);
+      const cleanCat = (categorySlug || '').toLowerCase();
       const allItems = [];
       const matchingItems = [];
       snapshot.forEach((d) => {
         const itemObj = { id: d.id, ...d.data() };
         allItems.push(itemObj);
+        const itemCat = (itemObj.categorySlug || '').toLowerCase();
+        const matchesCat = cleanCat && itemCat === cleanCat;
         const matchesSlug = relevantSlugs.includes(itemObj.pageSlug);
         const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.some((tp) => relevantSlugs.includes(tp));
-        if (matchesSlug || matchesTargetPages) {
+        if (matchesSlug || matchesTargetPages || matchesCat) {
           matchingItems.push(itemObj);
         }
       });
@@ -511,11 +499,15 @@ export default function DynamicPage() {
       setLoading(true);
       // Then instantly repopulate from cache if available
       if (globalContentsCache) {
+        const relevantSlugs = getDescendantSlugs(pageSlug);
+        const cleanCat = (categorySlug || '').toLowerCase();
         const items = [];
         globalContentsCache.forEach((d) => {
-          const matchesSlug = d.pageSlug === pageSlug;
-          const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.includes(pageSlug);
-          if (matchesSlug || matchesTargetPages) {
+          const itemCat = (d.categorySlug || '').toLowerCase();
+          const matchesCat = cleanCat && itemCat === cleanCat;
+          const matchesSlug = relevantSlugs.includes(d.pageSlug) || d.pageSlug === pageSlug;
+          const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => relevantSlugs.includes(tp) || tp === pageSlug);
+          if (matchesSlug || matchesTargetPages || matchesCat) {
             items.push(d);
           }
         });
@@ -526,7 +518,7 @@ export default function DynamicPage() {
       // Always pass the current pageSlug explicitly so the closure never reads a stale value
       fetchPageContents(pageSlug);
     }
-  }, [pageSlug]);
+  }, [pageSlug, categorySlug, portalStructure]);
 
   // Open Form for Adding New Content (Supports pre-filling date from Calendar)
   const handleOpenAddForm = (initialDateStr = null) => {
@@ -2044,10 +2036,17 @@ export default function DynamicPage() {
             {subpages.map((subPage) => {
               const subTitle = isTelugu ? subPage.titleTe : subPage.titleEn;
               const currentMode = subpageViewMode[subPage.pageSlug] || 'grid';
+              // Find any child subpages under this subpage (e.g. grandchildren folders)
+              const childSubpages = getSubpages
+                ? getSubpages(categorySlug, subPage.pageSlug)
+                : (allAvailablePages || []).filter(
+                    (p) => (p.parentPageSlug || '').toLowerCase() === (subPage.pageSlug || '').toLowerCase()
+                  );
+              const subpageSlugs = [subPage.pageSlug, ...childSubpages.map((c) => c.pageSlug)];
               const subPageContents = contents.filter(
                 (item) =>
-                  item.pageSlug === subPage.pageSlug ||
-                  (Array.isArray(item.targetPages) && item.targetPages.includes(subPage.pageSlug))
+                  subpageSlugs.includes(item.pageSlug) ||
+                  (Array.isArray(item.targetPages) && item.targetPages.some((tp) => subpageSlugs.includes(tp)))
               );
 
               return (
@@ -2069,9 +2068,37 @@ export default function DynamicPage() {
                         >
                           {subTitle}
                         </h2>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                          {subPageContents.length} Recent Updates
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                          <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                            {subPageContents.length} Recent Updates
+                          </span>
+                          {childSubpages.length > 0 && (
+                            <span className="text-[10px] text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                              📁 {childSubpages.length} Subpage Folders
+                            </span>
+                          )}
+                        </div>
+                        {childSubpages.length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap pt-2">
+                            {childSubpages.slice(0, 6).map((child) => (
+                              <Link
+                                key={child.pageSlug}
+                                to={`/page/${categorySlug}/${child.pageSlug}`}
+                                className="text-[10.5px] font-semibold text-slate-700 bg-slate-50 hover:bg-amber-50 hover:text-amber-950 px-2 py-0.5 rounded-lg border border-slate-200 hover:border-amber-300 transition flex items-center gap-1"
+                              >
+                                <span>📁 {child.title || (isTelugu ? child.titleTe : child.titleEn)}</span>
+                              </Link>
+                            ))}
+                            {childSubpages.length > 6 && (
+                              <Link
+                                to={`/page/${categorySlug}/${subPage.pageSlug}`}
+                                className="text-[10px] font-bold text-amber-700 hover:underline px-1"
+                              >
+                                +{childSubpages.length - 6} more
+                              </Link>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 

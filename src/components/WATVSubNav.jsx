@@ -151,10 +151,14 @@ export default function WATVSubNav({
 
   const orderedTier2Subpages = useMemo(() => {
     if (!tier2ParentSlug) return [];
+    if (getSubpages) {
+      const subs = getSubpages(categorySlug, tier2ParentSlug);
+      if (subs && subs.length > 0) return subs;
+    }
     const key = `${categorySlug}__${tier2ParentSlug}`;
     const saved = subpageOrders[key] || (subpageOrders.subpageOrders && subpageOrders.subpageOrders[key]);
     return applyOrdering(rawTier2Subpages, saved, 'pageSlug');
-  }, [rawTier2Subpages, subpageOrders, categorySlug, tier2ParentSlug]);
+  }, [getSubpages, rawTier2Subpages, subpageOrders, categorySlug, tier2ParentSlug]);
 
   const {
     containerRef: tier2ContainerRef,
@@ -204,10 +208,14 @@ export default function WATVSubNav({
 
   const orderedTier3Subpages = useMemo(() => {
     if (!tier3ParentSlug) return [];
+    if (getSubpages) {
+      const subs = getSubpages(categorySlug, tier3ParentSlug);
+      if (subs && subs.length > 0) return subs;
+    }
     const key = `${categorySlug}__${tier3ParentSlug}`;
     const saved = subpageOrders[key] || (subpageOrders.subpageOrders && subpageOrders.subpageOrders[key]);
     return applyOrdering(rawTier3Subpages, saved, 'pageSlug');
-  }, [rawTier3Subpages, subpageOrders, categorySlug, tier3ParentSlug]);
+  }, [getSubpages, rawTier3Subpages, subpageOrders, categorySlug, tier3ParentSlug]);
 
   const {
     containerRef: tier3ContainerRef,
