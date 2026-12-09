@@ -453,14 +453,9 @@ export default function Navbar() {
                   e.currentTarget.src = '/Images/sni-logo.png';
                 }}
               />
-              <div className="flex items-baseline gap-2">
-                <span className="text-[15px] font-black tracking-tight text-slate-950">
-                  SNI
-                </span>
-                <span className="hidden sm:inline text-xs font-medium text-slate-600 tracking-normal">
-                  S Natural Intelligence
-                </span>
-              </div>
+              <span className="text-[15px] font-black tracking-tight text-slate-950">
+                SNI
+              </span>
             </Link>
 
             {/* Right Utility Controls */}
