@@ -21,7 +21,7 @@ import PortalIcon from '../components/PortalIcon';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
-import { NotionCover, NotionToolbar, NotionEditor, NotionEmpty, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer } from '../components/notion';
+import { NotionCover, NotionToolbar, NotionEditor, NotionEmpty, NotionDatabaseSection, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer } from '../components/notion';
 import AllEmojisPicker from '../components/common/AllEmojisPicker';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import WATVSubNav from '../components/WATVSubNav';
@@ -244,8 +244,8 @@ export default function DynamicPage() {
   });
   const [isAddSubpageModalOpen, setIsAddSubpageModalOpen] = useState(false);
 
-  // View Mode: 'grid' | 'list' | 'compact'
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list' | 'table' | 'compact'
+  // View Mode: 'table' | 'grid' | 'list' | 'compact' | 'calendar'
+  const [viewMode, setViewMode] = useState('table');
   const [collapsedSections, setCollapsedSections] = useState({});
 
   const toggleSection = (slug) => {
@@ -469,8 +469,8 @@ export default function DynamicPage() {
     setEditorSessionKey(`direct-${categorySlug}-${pageSlug}-${editorCounterRef.current}`);
     if (pageSlug === 'schedule') {
       setViewMode('calendar');
-    } else if (['new-updates', 'events'].includes(pageSlug)) {
-      setViewMode('list');
+    } else {
+      setViewMode('table');
     }
 
     const searchParams = new URLSearchParams(location.search);
@@ -1215,7 +1215,7 @@ export default function DynamicPage() {
       <WATVSubNav categorySlug={categorySlug} activePageSlug={pageSlug} />
 
       {/* 2. Main Editorial Content Area */}
-      <div className="w-full max-w-[1160px] mx-auto px-4 sm:px-6 md:px-8 pt-6 pb-14 space-y-6">
+      <div className="w-full max-w-[820px] mx-auto px-4 sm:px-8 pt-6 pb-16 space-y-6">
 
         {/* DIRECT INLINE NOTION PAGE CANVAS (No separate popup/form) */}
         {showUnifiedEditor && (
@@ -2153,76 +2153,68 @@ export default function DynamicPage() {
             ))}
           </div>
         ) : subpages.length > 0 ? (
-          /* WATV Editorial Multi-Subpage Sections (2-Up + 3-Up Featured First Section & Collapsible Horizontal Sections) */
+          /* Notion Multi-Section Database Workspace (Pastel Heading Bands + Inline Notion Databases) */
           <div className="space-y-8">
-            {/* If Parent Page itself has direct articles */}
-            {(() => {
-              const directParentContents = contents.filter(
-                (item) => item.pageSlug === pageSlug && (!Array.isArray(item.targetPages) || !item.targetPages.some((tp) => subpages.some((sp) => sp.pageSlug === tp)))
-              );
-              if (directParentContents.length === 0) return null;
-              const isOverviewCollapsed = Boolean(collapsedSections[`__overview_${pageSlug}`]);
-              return (
-                <section className="pt-2 pb-4 border-b border-slate-200">
-                  <div className="flex items-center justify-between gap-4 mb-5">
-                    <h2 className={`text-xl sm:text-[22px] font-bold text-slate-950 tracking-tight ${isTelugu ? 'font-telugu' : ''}`}>
-                      {pageTitle}
-                    </h2>
+            {/* Top Notion Page Header matching Notion Doc Format */}
+            {!showUnifiedEditor && (
+              <NotionToolbar
+                key={`subhdr-${categorySlug}-${pageSlug}`}
+                initialData={{ icon: '', title: pageTitle }}
+                pageTitle={pageTitle}
+                editable={false}
+                authorName={userProfile?.displayName || currentUser?.displayName || currentUser?.email?.split('@')[0] || 'SNI Member'}
+                projectTitle={categoryTitle}
+                docType="Workspace Section"
+                rightActions={
+                  isAdmin ? (
                     <button
                       type="button"
-                      onClick={() => toggleSection(`__overview_${pageSlug}`)}
-                      className="p-1.5 text-slate-500 hover:text-slate-950 rounded hover:bg-slate-100 transition cursor-pointer"
-                      aria-label={isOverviewCollapsed ? 'Expand section' : 'Collapse section'}
-                      title={isOverviewCollapsed ? 'Expand section' : 'Collapse section'}
+                      onClick={() => handleOpenAddForm()}
+                      className="inline-flex items-center gap-1 h-6 px-2.5 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white text-[12px] font-medium transition cursor-pointer"
                     >
-                      {isOverviewCollapsed ? <ChevronDown className="w-5 h-5 stroke-[1.75]" /> : <ChevronUp className="w-5 h-5 stroke-[1.75]" />}
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>New</span>
                     </button>
-                  </div>
-                  {!isOverviewCollapsed && (
-                    <div className="space-y-6 pb-4">
-                      {directParentContents.slice(0, 5).map((item) => {
-                        const itemTitle = getText(item, 'title');
-                        const itemDesc = getPlainDesc(item);
-                        return (
-                          <article
-                            key={item.id}
-                            onClick={() => navigate(`/Home/${categorySlug}/${pageSlug}/${item.id}`)}
-                            className="group flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-7 cursor-pointer"
-                          >
-                            <div className="relative w-full sm:w-64 md:w-[272px] aspect-video overflow-hidden rounded-sm shrink-0 bg-slate-100">
-                              {item.imageUrl ? (
-                                <img
-                                  src={item.imageUrl}
-                                  alt={itemTitle}
-                                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500 ease-out"
-                                  loading="lazy"
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-slate-300">
-                                  <FileText className="w-8 h-8 stroke-[1.25]" />
-                                </div>
-                              )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <h3 className={`text-[17px] sm:text-[18px] font-bold text-slate-950 group-hover:text-[#0F294A] transition-colors leading-snug line-clamp-2 ${isTelugu ? 'font-telugu' : ''}`}>
-                                {itemTitle}
-                              </h3>
-                              {itemDesc && (
-                                <p className={`mt-2 text-[13.5px] text-slate-500 leading-relaxed line-clamp-3 ${isTelugu ? 'font-telugu' : ''}`}>
-                                  {itemDesc}
-                                </p>
-                              )}
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
+                  ) : null
+                }
+              />
+            )}
+
+            {/* Parent Page Direct Articles (if any) */}
+            {(() => {
+              const directParentContents = contents.filter(
+                (item) =>
+                  item.pageSlug === pageSlug &&
+                  (!Array.isArray(item.targetPages) ||
+                    !item.targetPages.some((tp) => subpages.some((sp) => sp.pageSlug === tp)))
+              );
+              if (directParentContents.length === 0) return null;
+              return (
+                <NotionDatabaseSection
+                  title={pageTitle}
+                  dbLabel={pageTitle}
+                  items={directParentContents}
+                  totalCount={directParentContents.length}
+                  categorySlug={categorySlug}
+                  pageSlug={pageSlug}
+                  colorIndex={0}
+                  isCollapsed={Boolean(collapsedSections[`__overview_${pageSlug}`])}
+                  onToggleCollapse={() => toggleSection(`__overview_${pageSlug}`)}
+                  isAdmin={isAdmin}
+                  isTelugu={isTelugu}
+                  onOpenItem={(item) =>
+                    navigate(`/Home/${categorySlug || 'worship'}/${pageSlug}/${item.id}`)
+                  }
+                  onCreateItem={isAdmin ? () => handleOpenAddForm() : undefined}
+                  onEditItem={handleOpenEditForm}
+                  onDeleteItem={handleDeleteContent}
+                  onTogglePinItem={handleTogglePin}
+                  getText={getText}
+                />
               );
             })()}
 
-            {/* Subpage Editorial Sections */}
+            {/* Subpage Sections with Pastel Notion Headings + Inline Databases */}
             {subpages.map((subPage, idx) => {
               const subTitle = isTelugu ? subPage.titleTe : subPage.titleEn;
               const childSubpages = getSubpages
@@ -2230,339 +2222,79 @@ export default function DynamicPage() {
                 : (allAvailablePages || []).filter(
                     (p) => (p.parentPageSlug || '').toLowerCase() === (subPage.pageSlug || '').toLowerCase()
                   );
-              const limitCount = idx === 0 ? 5 : 4;
               const subSlugs = getDescendantSlugs(subPage.pageSlug);
               const subSlugSet = new Set(subSlugs.map((s) => s.toLowerCase()));
-              const subPageContents = contents
-                .filter(
-                  (item) =>
-                    (item.pageSlug && subSlugSet.has(item.pageSlug.toLowerCase())) ||
-                    (Array.isArray(item.targetPages) && item.targetPages.some((tp) => tp && subSlugSet.has(tp.toLowerCase())))
-                )
-                .slice(0, limitCount);
-              const isCollapsed = Boolean(collapsedSections[subPage.pageSlug]);
-              const featuredTop = idx === 0 ? subPageContents.slice(0, 2) : [];
-              const featuredBottom = idx === 0 ? subPageContents.slice(2, 5) : [];
+              const allMatching = contents.filter(
+                (item) =>
+                  (item.pageSlug && subSlugSet.has(item.pageSlug.toLowerCase())) ||
+                  (Array.isArray(item.targetPages) &&
+                    item.targetPages.some((tp) => tp && subSlugSet.has(tp.toLowerCase())))
+              );
+              const previewItems = allMatching.slice(0, 8);
 
               return (
-                <section
+                <NotionDatabaseSection
                   key={subPage.pageSlug}
-                  className={idx === 0 ? 'pt-2 pb-6' : 'border-t border-slate-200 pt-7 pb-4'}
-                >
-                  {/* Section Heading & Collapse Toggle */}
-                  <div className="flex items-center justify-between gap-4 mb-5">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <Link
-                          to={`/page/${categorySlug}/${subPage.pageSlug}`}
-                          className={`text-xl sm:text-[22px] font-bold text-slate-950 hover:text-[#0F294A] tracking-tight transition-colors ${
-                            isTelugu ? 'font-telugu' : ''
-                          }`}
-                        >
-                          {subTitle}
-                        </Link>
-                        {subPageContents.length > 0 && (
-                          <Link
-                            to={`/page/${categorySlug}/${subPage.pageSlug}`}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-900 transition"
-                          >
-                            <span>{isTelugu ? 'అన్నీ' : 'All'}</span>
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </Link>
-                        )}
-                      </div>
-
-                      {childSubpages.length > 0 && !isCollapsed && (
-                        <div className="flex items-center gap-x-4 gap-y-1 flex-wrap mt-1.5">
-                          {childSubpages.slice(0, 8).map((child) => (
-                            <Link
-                              key={child.pageSlug}
-                              to={`/page/${categorySlug}/${child.pageSlug}`}
-                              className="text-xs font-medium text-slate-500 hover:text-slate-950 hover:underline transition"
-                            >
-                              {child.title || (isTelugu ? child.titleTe : child.titleEn)}
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {idx === 0 && subpages.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const allCollapsed = subpages.every((sp) => Boolean(collapsedSections[sp.pageSlug]));
-                            if (allCollapsed) {
-                              setCollapsedSections({});
-                            } else {
-                              const next = {};
-                              subpages.forEach((sp) => {
-                                next[sp.pageSlug] = true;
-                              });
-                              setCollapsedSections(next);
-                            }
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-950 text-xs font-medium transition cursor-pointer"
-                        >
-                          {subpages.every((sp) => Boolean(collapsedSections[sp.pageSlug])) ? (
-                            <>
-                              <ChevronDown className="w-3.5 h-3.5" />
-                              <span>{isTelugu ? 'అన్నీ విస్తరించండి' : 'Expand all'}</span>
-                            </>
-                          ) : (
-                            <>
-                              <ChevronUp className="w-3.5 h-3.5" />
-                              <span>{isTelugu ? 'అన్నీ కుదించండి' : 'Collapse all'}</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                      {idx === 0 && isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPrimaryPageSlug(pageSlug);
-                            setEditingItem(null);
-                            setIsFormOpen(true);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-semibold transition cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Write Note</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => toggleSection(subPage.pageSlug)}
-                        className="p-1.5 text-slate-500 hover:text-slate-950 rounded hover:bg-slate-100 transition cursor-pointer"
-                        aria-label={isCollapsed ? 'Expand section' : 'Collapse section'}
-                        title={isCollapsed ? 'Expand section' : 'Collapse section'}
-                      >
-                        {isCollapsed ? (
-                          <ChevronDown className="w-5 h-5 stroke-[1.75]" />
-                        ) : (
-                          <ChevronUp className="w-5 h-5 stroke-[1.75]" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Section Content Body */}
-                  {!isCollapsed && (
-                    subPageContents.length === 0 ? (
-                      childSubpages.length > 0 ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 pt-1">
-                          {childSubpages.map((nested) => (
-                            <Link
-                              key={nested.pageSlug}
-                              to={`/page/${categorySlug}/${nested.pageSlug}`}
-                              className="group p-4 rounded border border-slate-200 hover:border-slate-400 bg-white transition flex items-center justify-between gap-3"
-                            >
-                              <span className="text-sm font-semibold text-slate-900 group-hover:text-[#0F294A] truncate">
-                                {nested.title || (isTelugu ? nested.titleTe : nested.titleEn)}
-                              </span>
-                              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 shrink-0" />
-                            </Link>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="py-7 px-4 bg-slate-50/70 rounded text-center flex flex-col items-center justify-center gap-2">
-                          <p className="text-xs text-slate-500">
-                            No articles published in {subTitle} yet.
-                          </p>
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPrimaryPageSlug(subPage.pageSlug);
-                                setEditingItem(null);
-                                setIsFormOpen(true);
-                              }}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F294A] hover:underline cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Write Note</span>
-                            </button>
-                          )}
-                        </div>
-                      )
-                    ) : idx === 0 ? (
-                      /* FIRST SECTION: WATV 2-Up + 3-Up Featured Editorial Grid */
-                      <div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-8">
-                          {featuredTop.map((item) => {
-                            const itemTitle = getText(item, 'title');
-                            const itemDesc = getPlainDesc(item);
-
-                            return (
-                              <article
-                                key={item.id}
-                                onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
-                                className="group cursor-pointer flex flex-col"
-                              >
-                                <div className="relative aspect-video w-full overflow-hidden rounded-sm bg-slate-100">
-                                  {item.imageUrl ? (
-                                    <img
-                                      src={item.imageUrl}
-                                      alt={itemTitle}
-                                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500 ease-out"
-                                      loading="lazy"
-                                    />
-                                  ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-slate-300">
-                                      <FileText className="w-10 h-10 stroke-[1.25]" />
-                                    </div>
-                                  )}
-                                  {item.videoUrl && (
-                                    <div className="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center">
-                                      <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                                    </div>
-                                  )}
-                                </div>
-
-                                <h3
-                                  className={`mt-3.5 text-[18px] sm:text-[19px] font-bold text-slate-950 group-hover:text-[#0F294A] transition-colors leading-snug line-clamp-2 ${
-                                    isTelugu ? 'font-telugu' : ''
-                                  }`}
-                                >
-                                  {itemTitle}
-                                </h3>
-
-                                {itemDesc && (
-                                  <p
-                                    className={`mt-2 text-[13.5px] text-slate-500 leading-relaxed line-clamp-3 ${
-                                      isTelugu ? 'font-telugu' : ''
-                                    }`}
-                                  >
-                                    {itemDesc}
-                                  </p>
-                                )}
-                              </article>
-                            );
-                          })}
-                        </div>
-
-                        {featuredBottom.length > 0 && (
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-7 gap-y-8 mt-9">
-                            {featuredBottom.map((item) => {
-                              const itemTitle = getText(item, 'title');
-                              const itemDesc = getPlainDesc(item);
-
-                              return (
-                                <article
-                                  key={item.id}
-                                  onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
-                                  className="group cursor-pointer flex flex-col"
-                                >
-                                  <div className="relative aspect-video w-full overflow-hidden rounded-sm bg-slate-100">
-                                    {item.imageUrl ? (
-                                      <img
-                                        src={item.imageUrl}
-                                        alt={itemTitle}
-                                        className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500 ease-out"
-                                        loading="lazy"
-                                      />
-                                    ) : (
-                                      <div className="w-full h-full flex items-center justify-center text-slate-300">
-                                        <FileText className="w-8 h-8 stroke-[1.25]" />
-                                      </div>
-                                    )}
-                                    {item.videoUrl && (
-                                      <div className="absolute bottom-2 right-2 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center">
-                                        <Play className="w-3 h-3 fill-current ml-0.5" />
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  <h3
-                                    className={`mt-3 text-[16px] font-bold text-slate-950 group-hover:text-[#0F294A] transition-colors leading-snug line-clamp-2 ${
-                                      isTelugu ? 'font-telugu' : ''
-                                    }`}
-                                  >
-                                    {itemTitle}
-                                  </h3>
-
-                                  {itemDesc && (
-                                    <p
-                                      className={`mt-1.5 text-[13px] text-slate-500 leading-relaxed line-clamp-3 ${
-                                        isTelugu ? 'font-telugu' : ''
-                                      }`}
-                                    >
-                                      {itemDesc}
-                                    </p>
-                                  )}
-                                </article>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      /* SUBSEQUENT SECTIONS: Clean Horizontal Editorial Rows */
-                      <div className="space-y-6">
-                        {subPageContents.map((item) => {
-                          const itemTitle = getText(item, 'title');
-                          const itemDesc = getPlainDesc(item);
-
-                          return (
-                            <article
-                              key={item.id}
-                              onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
-                              className="group flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-7 cursor-pointer"
-                            >
-                              <div className="relative w-full sm:w-64 md:w-[272px] aspect-video overflow-hidden rounded-sm shrink-0 bg-slate-100">
-                                {item.imageUrl ? (
-                                  <img
-                                    src={item.imageUrl}
-                                    alt={itemTitle}
-                                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500 ease-out"
-                                    loading="lazy"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-slate-300">
-                                    <FileText className="w-8 h-8 stroke-[1.25]" />
-                                  </div>
-                                )}
-                                {item.videoUrl && (
-                                  <div className="absolute bottom-2 right-2 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center">
-                                    <Play className="w-3 h-3 fill-current ml-0.5" />
-                                  </div>
-                                )}
-                              </div>
-
-                              <div className="flex-1 min-w-0">
-                                <h3
-                                  className={`text-[17px] sm:text-[18px] font-bold text-slate-950 group-hover:text-[#0F294A] transition-colors leading-snug line-clamp-2 ${
-                                    isTelugu ? 'font-telugu' : ''
-                                  }`}
-                                >
-                                  {itemTitle}
-                                </h3>
-
-                                {itemDesc && (
-                                  <p
-                                    className={`mt-2 text-[13.5px] text-slate-500 leading-relaxed line-clamp-3 ${
-                                      isTelugu ? 'font-telugu' : ''
-                                    }`}
-                                  >
-                                    {itemDesc}
-                                  </p>
-                                )}
-                              </div>
-                            </article>
-                          );
-                        })}
-                      </div>
-                    )
-                  )}
-                </section>
+                  title={subTitle}
+                  sectionLink={`/page/${categorySlug}/${subPage.pageSlug}`}
+                  dbLabel={subTitle}
+                  items={previewItems}
+                  totalCount={allMatching.length}
+                  childSubpages={childSubpages}
+                  categorySlug={categorySlug}
+                  pageSlug={subPage.pageSlug}
+                  colorIndex={idx + 1}
+                  isCollapsed={Boolean(collapsedSections[subPage.pageSlug])}
+                  onToggleCollapse={() => toggleSection(subPage.pageSlug)}
+                  isAdmin={isAdmin}
+                  isTelugu={isTelugu}
+                  onOpenItem={(item) =>
+                    navigate(`/Home/${categorySlug || 'worship'}/${subPage.pageSlug}/${item.id}`)
+                  }
+                  onCreateItem={
+                    isAdmin
+                      ? () => {
+                          setPrimaryPageSlug(subPage.pageSlug);
+                          setTargetPages([subPage.pageSlug]);
+                          setEditingItem(null);
+                          setTitle('');
+                          setDesc('');
+                          setIcon('');
+                          setShowCalendarScheduler(false);
+                          editorCounterRef.current += 1;
+                          setEditorSessionKey(`subnew-${subPage.pageSlug}-${editorCounterRef.current}`);
+                          setIsFormOpen(true);
+                          window.scrollTo({ top: 100, behavior: 'smooth' });
+                        }
+                      : undefined
+                  }
+                  onEditItem={handleOpenEditForm}
+                  onDeleteItem={handleDeleteContent}
+                  onTogglePinItem={handleTogglePin}
+                  getText={getText}
+                  limitHint={
+                    allMatching.length > previewItems.length
+                      ? `View all ${allMatching.length} pages →`
+                      : null
+                  }
+                />
               );
             })}
           </div>
         ) : contents.length > 0 && !showDirectCanvas ? (
-          /* Cards Grid: clicking any card opens the article in-page */
-          <div className="space-y-4">
+          /* Notion Database Page View (Top Notion Header + Pastel Inline Database) */
+          <div className="space-y-6">
+            {!showUnifiedEditor && (
+              <NotionToolbar
+                key={`dbhdr-${categorySlug}-${pageSlug}`}
+                initialData={{ icon: '', title: pageTitle }}
+                pageTitle={pageTitle}
+                editable={false}
+                authorName={userProfile?.displayName || currentUser?.displayName || currentUser?.email?.split('@')[0] || 'SNI Member'}
+                projectTitle={categoryTitle}
+                docType={pageTitle}
+              />
+            )}
             {/* Calendar & Schedule Tracking Hub - Admin Only */}
             {isAdmin && isCalendarPage && (
               <div className="space-y-3">
@@ -2915,142 +2647,27 @@ export default function DynamicPage() {
               </div>
             )}
 
-            {/* NOTION DATABASE TABLE VIEW */}
+            {/* NOTION DATABASE TABLE VIEW (Default Notion Format) */}
             {viewMode === 'table' && (
-              <div className="overflow-x-auto rounded-lg border border-[#E9E9E7] bg-white">
-                <table className="w-full text-left border-collapse text-[13px]">
-                  <thead>
-                    <tr className="bg-[#FBFBFA] border-b border-[#E9E9E7] text-[#787774] font-medium text-xs select-none">
-                      <th className="py-2 px-3 w-10 text-center border-r border-[#E9E9E7]">Pin</th>
-                      <th className="py-2 px-3 min-w-[260px] border-r border-[#E9E9E7]">Aa Title &amp; Note</th>
-                      <th className="py-2 px-3 w-44 border-r border-[#E9E9E7]">🎬 Media / Embed</th>
-                      <th className="py-2 px-3 w-36 border-r border-[#E9E9E7]">⊞ Page</th>
-                      <th className="py-2 px-3 w-28 border-r border-[#E9E9E7]">📅 Created</th>
-                      {isAdmin && <th className="py-2 px-3 w-24 text-right">Actions</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E9E9E7]">
-                    {displayContents.map((item) => {
-                      const itemTitle = getText(item, 'title');
-                      const itemDesc = getDesc(item);
-
-                      return (
-                        <tr
-                          key={item.id}
-                          onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${pageSlug || 'sermons'}/${item.id}`)}
-                          className="hover:bg-amber-50/30 transition cursor-pointer group"
-                        >
-                          {/* Pin Toggle */}
-                          <td className="py-3 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                            {isAdmin ? (
-                              <button
-                                type="button"
-                                onClick={(e) => handleTogglePin(item.id, item.isPinned, e)}
-                                className={`p-1 rounded-md transition cursor-pointer ${
-                                  item.isPinned
-                                    ? 'text-[#C59B27] bg-amber-50'
-                                    : 'text-slate-300 hover:text-slate-600'
-                                }`}
-                                title={item.isPinned ? 'Unpin from top' : 'Pin to top'}
-                              >
-                                <Pin className={`w-3.5 h-3.5 ${item.isPinned ? 'fill-current' : ''}`} />
-                              </button>
-                            ) : item.isPinned ? (
-                              <span className="text-[#C59B27]" title="Pinned">📌</span>
-                            ) : (
-                              <span className="text-slate-200">•</span>
-                            )}
-                          </td>
-
-                          {/* Title with icon & subtitle */}
-                          <td className="py-3 px-4 min-w-[260px]">
-                            <div className="flex items-center gap-2">
-                              <span className="text-base select-none shrink-0">{item.icon || '📖'}</span>
-                              <div className="min-w-0">
-                                <h4 className="font-bold text-slate-900 group-hover:text-amber-600 transition-colors truncate">
-                                  {itemTitle}
-                                </h4>
-                                {itemDesc && (
-                                  <p className="text-[11px] text-slate-400 line-clamp-1">
-                                    {itemDesc.replace(/<[^>]*>/g, '')}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-
-                          {/* Media Pills */}
-                          <td className="py-3 px-3">
-                            <div className="flex items-center gap-1 flex-wrap">
-                              {item.videoUrl && (
-                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 text-[10px] font-bold">
-                                  <Play className="w-2.5 h-2.5" /> Video
-                                </span>
-                              )}
-                              {item.audioUrl && (
-                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold">
-                                  <Music className="w-2.5 h-2.5" /> Audio
-                                </span>
-                              )}
-                              {item.fileUrl && (
-                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold">
-                                  <FileText className="w-2.5 h-2.5" /> PDF
-                                </span>
-                              )}
-                              {(item.websiteUrl || item.embedUrl) && (
-                                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[10px] font-bold">
-                                  <Globe className="w-2.5 h-2.5" /> Link
-                                </span>
-                              )}
-                              {!item.videoUrl && !item.audioUrl && !item.fileUrl && !item.websiteUrl && !item.embedUrl && (
-                                <span className="text-slate-300 text-[11px]">—</span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Page */}
-                          <td className="py-3 px-3">
-                            <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-semibold text-[10px] truncate max-w-[120px]">
-                              {item.pageSlug || pageSlug}
-                            </span>
-                          </td>
-
-                          {/* Date */}
-                          <td className="py-3 px-3 text-slate-500 text-[11px] whitespace-nowrap">
-                            {item.createdAt?.toDate
-                              ? item.createdAt.toDate().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-                              : 'Recent'}
-                          </td>
-
-                          {/* Admin Actions */}
-                          {isAdmin && (
-                            <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-end gap-1">
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleOpenEditForm(item, e)}
-                                  className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
-                                  title="Edit"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleDeleteContent(item.id, e)}
-                                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
-                                  title="Delete"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <NotionDatabaseSection
+                title={pageTitle}
+                dbLabel={pageTitle}
+                items={displayContents}
+                totalCount={displayContents.length}
+                categorySlug={categorySlug}
+                pageSlug={pageSlug}
+                colorIndex={0}
+                isAdmin={isAdmin}
+                isTelugu={isTelugu}
+                onOpenItem={(item) =>
+                  navigate(`/Home/${categorySlug || 'worship'}/${pageSlug || 'sermons'}/${item.id}`)
+                }
+                onCreateItem={isAdmin ? () => handleOpenAddForm() : undefined}
+                onEditItem={handleOpenEditForm}
+                onDeleteItem={handleDeleteContent}
+                onTogglePinItem={handleTogglePin}
+                getText={getText}
+              />
             )}
 
             {/* COMPACT VIEW */}
