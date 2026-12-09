@@ -13,9 +13,10 @@ import {
 import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import NotionEditor from '../components/NotionEditor';
+import { NotionToolbar, NotionCover } from '../components/notion';
 import { cleanObjectReplacementChars } from '../utils/fontManager';
 import { useTheme } from '../context/ThemeContext';
-import { FileText, Moon, PanelLeft, Plus, Sun, Trash2 } from 'lucide-react';
+import { Check, FileText, Moon, PanelLeft, Plus, Share2, Sun, Trash2 } from 'lucide-react';
 
 export default function NotionNotesPage() {
   const { currentUser } = useAuth();
@@ -26,9 +27,16 @@ export default function NotionNotesPage() {
   const [activeNoteId, setActiveNoteId] = useState(null);
   const [editorSessionKey, setEditorSessionKey] = useState('new-0');
   const [title, setTitle] = useState('');
+  const [icon, setIcon] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
+  const [showCoverPicker, setShowCoverPicker] = useState(false);
+  const [docType, setDocType] = useState('');
+  const [projectTitle, setProjectTitle] = useState('');
+  const [comments, setComments] = useState([]);
   const [content, setContent] = useState('');
   const [saveStatus, setSaveStatus] = useState('idle');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [shareCopied, setShareCopied] = useState(false);
   const { isDark, theme: themeMode, setTheme, toggleTheme } = useTheme();
 
   const lastSyncedRef = useRef('');
@@ -66,13 +74,36 @@ export default function NotionNotesPage() {
           const first = list[0];
           const t = cleanObjectReplacementChars(first.title || '');
           const c = cleanObjectReplacementChars(first.content || '');
-          lastSyncedRef.current = JSON.stringify({ title: t, content: c });
+          const nextMeta = {
+            title: t,
+            content: c,
+            icon: first.icon || '',
+            coverUrl: first.coverUrl || '',
+            docType: first.docType || '',
+            projectTitle: first.projectTitle || '',
+            comments: Array.isArray(first.comments) ? first.comments : [],
+          };
+          lastSyncedRef.current = JSON.stringify(nextMeta);
           setActiveNoteId(first.id);
           setTitle(t);
           setContent(c);
+          setIcon(nextMeta.icon);
+          setCoverUrl(nextMeta.coverUrl);
+          setDocType(nextMeta.docType);
+          setProjectTitle(nextMeta.projectTitle);
+          setComments(nextMeta.comments);
+          setShowCoverPicker(false);
           setEditorSessionKey(first.id);
         } else {
-          lastSyncedRef.current = JSON.stringify({ title: '', content: '' });
+          lastSyncedRef.current = JSON.stringify({
+            title: '',
+            content: '',
+            icon: '',
+            coverUrl: '',
+            docType: '',
+            projectTitle: '',
+            comments: [],
+          });
         }
       } catch (err) {
         console.warn('Could not load personal Notion notes:', err);
@@ -89,19 +120,48 @@ export default function NotionNotesPage() {
   const handleSelectNote = (note) => {
     const t = cleanObjectReplacementChars(note.title || '');
     const c = cleanObjectReplacementChars(note.content || '');
-    lastSyncedRef.current = JSON.stringify({ title: t, content: c });
+    const nextMeta = {
+      title: t,
+      content: c,
+      icon: note.icon || '',
+      coverUrl: note.coverUrl || '',
+      docType: note.docType || '',
+      projectTitle: note.projectTitle || '',
+      comments: Array.isArray(note.comments) ? note.comments : [],
+    };
+    lastSyncedRef.current = JSON.stringify(nextMeta);
     setActiveNoteId(note.id);
     setTitle(t);
     setContent(c);
+    setIcon(nextMeta.icon);
+    setCoverUrl(nextMeta.coverUrl);
+    setDocType(nextMeta.docType);
+    setProjectTitle(nextMeta.projectTitle);
+    setComments(nextMeta.comments);
+    setShowCoverPicker(false);
     setSaveStatus('idle');
     setEditorSessionKey(note.id);
   };
 
   const handleNewNote = () => {
-    lastSyncedRef.current = JSON.stringify({ title: '', content: '' });
+    lastSyncedRef.current = JSON.stringify({
+      title: '',
+      content: '',
+      icon: '',
+      coverUrl: '',
+      docType: '',
+      projectTitle: '',
+      comments: [],
+    });
     setActiveNoteId(null);
     setTitle('');
     setContent('');
+    setIcon('');
+    setCoverUrl('');
+    setDocType('');
+    setProjectTitle('');
+    setComments([]);
+    setShowCoverPicker(false);
     setSaveStatus('idle');
     sessionCounterRef.current += 1;
     setEditorSessionKey(`new-${sessionCounterRef.current}`);
@@ -128,28 +188,40 @@ export default function NotionNotesPage() {
   // Automatic debounced Firestore Auto-Save
   useEffect(() => {
     if (loading) return;
-    const snapshot = JSON.stringify({ title, content });
+    const snapshot = JSON.stringify({
+      title,
+      content,
+      icon,
+      coverUrl,
+      docType,
+      projectTitle,
+      comments,
+    });
     if (snapshot === lastSyncedRef.current) return;
 
     const plainText = (content || '').replace(/<[^>]+>/g, '').trim();
-    if (!title.trim() && !plainText) return;
+    if (!title.trim() && !plainText && !comments.length && !docType && !projectTitle) return;
 
     const timer = setTimeout(async () => {
       setSaveStatus('saving');
-      const cleanT = cleanObjectReplacementChars(title.trim() || 'Untitled Page');
+      const cleanT = cleanObjectReplacementChars(title.trim() || 'New doc');
       const cleanC = cleanObjectReplacementChars(content || '');
+      const payload = {
+        title: cleanT,
+        content: cleanC,
+        icon: icon || '',
+        coverUrl: coverUrl || '',
+        docType: docType || '',
+        projectTitle: projectTitle || '',
+        comments: Array.isArray(comments) ? comments : [],
+        updatedAt: serverTimestamp(),
+      };
       try {
         const currentId = activeNoteIdRef.current;
         if (currentId) {
-          await updateDoc(doc(db, 'notion_notes', currentId), {
-            title: cleanT,
-            content: cleanC,
-            updatedAt: serverTimestamp(),
-          });
+          await updateDoc(doc(db, 'notion_notes', currentId), payload);
           setNotes((prev) =>
-            prev.map((n) =>
-              n.id === currentId ? { ...n, title: cleanT, content: cleanC } : n
-            )
+            prev.map((n) => (n.id === currentId ? { ...n, ...payload } : n))
           );
           lastSyncedRef.current = snapshot;
           setSaveStatus('saved');
@@ -158,15 +230,13 @@ export default function NotionNotesPage() {
           const docRef = await addDoc(collection(db, 'notion_notes'), {
             userId: uid,
             authorEmail: currentUser?.email || '',
-            title: cleanT,
-            content: cleanC,
+            ...payload,
             createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
           });
           activeNoteIdRef.current = docRef.id;
           setActiveNoteId(docRef.id);
           setNotes((prev) => [
-            { id: docRef.id, userId: uid, title: cleanT, content: cleanC },
+            { id: docRef.id, userId: uid, ...payload },
             ...prev,
           ]);
           lastSyncedRef.current = snapshot;
@@ -181,7 +251,7 @@ export default function NotionNotesPage() {
     }, 1200);
 
     return () => clearTimeout(timer);
-  }, [loading, title, content, uid, currentUser?.email]);
+  }, [loading, title, content, icon, coverUrl, docType, projectTitle, comments, uid, currentUser?.email]);
 
   return (
     <div
@@ -274,71 +344,144 @@ export default function NotionNotesPage() {
 
       {/* Main Free-Writing Canvas */}
       <div className="flex-1 min-w-0">
-        {/* Minimal Notion Top Controls */}
-        <div className="max-w-4xl mx-auto px-6 pt-5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        {/* Top Bar matching Notion Document Workspace (Edited just now · Share) */}
+        <div
+          className={`px-4 sm:px-6 h-11 flex items-center justify-between gap-3 text-xs border-b transition-colors ${
+            isDark ? 'border-white/[0.07]' : 'border-black/[0.06]'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen((s) => !s)}
-              className={`p-2 rounded-lg border cursor-pointer transition ${
+              className={`p-1.5 rounded-md cursor-pointer transition ${
                 isDark
-                  ? 'border-slate-700 text-slate-300 hover:bg-slate-800'
-                  : 'border-slate-200 text-slate-600 hover:bg-slate-100'
+                  ? 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-200'
+                  : 'text-neutral-500 hover:bg-black/[0.04] hover:text-neutral-900'
               }`}
               title="Toggle Notes Sidebar"
             >
               <PanelLeft className="w-4 h-4" />
             </button>
+            <div className="flex items-center gap-1.5 text-[13px] truncate">
+              <span className={isDark ? 'text-slate-500' : 'text-neutral-400'}>Docs</span>
+              <span className={isDark ? 'text-slate-600' : 'text-neutral-300'}>/</span>
+              <span className={`font-medium truncate flex items-center gap-1.5 ${isDark ? 'text-slate-200' : 'text-neutral-800'}`}>
+                {icon && <span>{icon}</span>}
+                <span>{title || 'New doc'}</span>
+              </span>
+            </div>
             <button
               type="button"
               onClick={handleNewNote}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition ${
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[12px] font-medium cursor-pointer transition ${
                 isDark
-                  ? 'border-slate-700 text-slate-200 hover:bg-slate-800'
-                  : 'border-slate-200 text-slate-700 hover:bg-slate-100'
+                  ? 'text-slate-400 hover:bg-white/[0.06] hover:text-slate-200'
+                  : 'text-neutral-500 hover:bg-black/[0.04] hover:text-neutral-900'
               }`}
+              title="New doc"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>New note</span>
+              <span className="hidden sm:inline">New doc</span>
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => togglePageTheme()}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition ${
-              isDark
-                ? 'border-slate-700 bg-slate-800 text-amber-300 hover:bg-slate-700'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            <span>{isDark ? 'Light' : 'Dark'}</span>
-          </button>
+          <div className="flex items-center gap-3 shrink-0">
+            <span className={`text-[12px] ${isDark ? 'text-slate-500' : 'text-neutral-400'}`}>
+              {saveStatus === 'saving'
+                ? 'Saving...'
+                : saveStatus === 'saved'
+                  ? 'Edited just now'
+                  : 'Edited just now'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (navigator.clipboard) {
+                  navigator.clipboard.writeText(window.location.href).catch(() => {});
+                }
+                setShareCopied(true);
+                setTimeout(() => setShareCopied(false), 1800);
+              }}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[12px] font-medium cursor-pointer transition ${
+                isDark
+                  ? 'text-slate-300 hover:bg-white/[0.06]'
+                  : 'text-neutral-700 hover:bg-black/[0.04]'
+              }`}
+            >
+              {shareCopied ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-3.5 h-3.5 opacity-70" />
+                  <span>Share</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => togglePageTheme()}
+              className={`p-1.5 rounded-md cursor-pointer transition ${
+                isDark
+                  ? 'text-amber-300 hover:bg-white/[0.06]'
+                  : 'text-neutral-500 hover:bg-black/[0.04] hover:text-neutral-900'
+              }`}
+              title={isDark ? 'Switch to Light theme' : 'Switch to Dark theme'}
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
 
-        <div className="w-full max-w-4xl mx-auto px-6 py-8">
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Untitled Page"
-            className={`w-full text-4xl font-bold bg-transparent border-none outline-none mb-6 ${
-              isDark
-                ? 'text-white placeholder:text-slate-600'
-                : 'text-gray-900 placeholder:text-slate-300'
-            }`}
+        {(coverUrl || showCoverPicker) && (
+          <NotionCover
+            url={coverUrl}
+            onChange={(nextUrl) => {
+              setCoverUrl(nextUrl);
+              setShowCoverPicker(false);
+            }}
+            onRemove={() => {
+              setCoverUrl('');
+              setShowCoverPicker(false);
+            }}
+            editable={true}
+            hideEmptyTrigger={true}
+            openPicker={showCoverPicker}
+            onClosePicker={() => setShowCoverPicker(false)}
+          />
+        )}
+
+        <div className="w-full max-w-[780px] mx-auto px-4 sm:px-8 pt-10 pb-20">
+          <NotionToolbar
+            key={`tb-${editorSessionKey}`}
+            initialData={{ icon, title }}
+            onTitleChange={setTitle}
+            onIconChange={setIcon}
+            editable={true}
+            authorName={currentUser?.displayName || currentUser?.email?.split('@')[0] || 'SNI Member'}
+            docType={docType}
+            onDocTypeChange={setDocType}
+            projectTitle={projectTitle}
+            onProjectTitleChange={setProjectTitle}
+            onToggleCover={() => setShowCoverPicker((v) => !v)}
+            comments={comments}
+            onAddComment={(c) => setComments((prev) => [...prev, c])}
           />
 
-          <NotionEditor
-            key={editorSessionKey}
-            initialContent={content}
-            onChange={setContent}
-            editable={true}
-            saveStatus={saveStatus}
-            themeMode={themeMode}
-            onThemeChange={togglePageTheme}
-          />
+          <div className="px-6 md:px-12 py-2">
+            <NotionEditor
+              key={editorSessionKey}
+              initialContent={content}
+              onChange={setContent}
+              editable={true}
+              saveStatus={saveStatus}
+              themeMode={themeMode}
+              onThemeChange={togglePageTheme}
+            />
+          </div>
         </div>
       </div>
     </div>

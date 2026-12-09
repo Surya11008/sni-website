@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Image as ImageIcon, X, Upload, Link as LinkIcon, Sparkles, Loader2, Clipboard, Check } from 'lucide-react';
+import { Image as ImageIcon, X, Upload, Link as LinkIcon, Sparkles, Loader2 } from 'lucide-react';
 
 const PRESET_COVERS = [
   // Sunrises & Sunsets
@@ -120,7 +120,15 @@ export function normalizeImageUrl(input) {
   return url;
 }
 
-export function NotionCover({ url, onChange, onRemove, editable = true }) {
+export function NotionCover({
+  url,
+  onChange,
+  onRemove,
+  editable = true,
+  hideEmptyTrigger = false,
+  openPicker = false,
+  onClosePicker,
+}) {
   const [showPicker, setShowPicker] = useState(false);
   const [activeTab, setActiveTab] = useState('upload'); // 'upload' | 'presets' | 'link'
   const [customUrl, setCustomUrl] = useState('');
@@ -128,6 +136,13 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
   const [isDragging, setIsDragging] = useState(false);
   const [pasteNotice, setPasteNotice] = useState('');
   const fileInputRef = useRef(null);
+
+  const isPickerOpen = showPicker || Boolean(openPicker);
+
+  const closePicker = () => {
+    setShowPicker(false);
+    if (onClosePicker) onClosePicker();
+  };
 
   // Process device image or video file
   const processImageFile = (file) => {
@@ -206,7 +221,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
   // Global & popover Clipboard Paste (Ctrl + V) Handler:
   // Automatically catches copied image files, copied images from Google, or pasted image links!
   useEffect(() => {
-    if (!showPicker) return;
+    if (!isPickerOpen) return;
 
     const handleWindowPaste = (e) => {
       // 1. If pasting an image directly from clipboard (e.g. Right click -> Copy Image in Google)
@@ -233,7 +248,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
         setPasteNotice('Applying pasted image URL...');
         onChange(cleanUrl);
         setTimeout(() => {
-          setShowPicker(false);
+          closePicker();
           setPasteNotice('');
         }, 300);
       }
@@ -241,7 +256,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
 
     window.addEventListener('paste', handleWindowPaste);
     return () => window.removeEventListener('paste', handleWindowPaste);
-  }, [showPicker, onChange]);
+  }, [isPickerOpen, onChange]);
 
   return (
     <div className="relative w-full">
@@ -286,7 +301,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
             </div>
           )}
         </div>
-      ) : editable ? (
+      ) : editable && !hideEmptyTrigger ? (
         <div className="pt-4 px-6 md:px-12 flex items-center gap-2">
           <button
             type="button"
@@ -300,8 +315,9 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
       ) : null}
 
       {/* Cover Picker Popover */}
-      {showPicker && (
-        <div className="mx-6 md:mx-12 mt-3 p-4 bg-white rounded-2xl border border-slate-200 shadow-xl animate-in fade-in zoom-in-95 duration-150 relative z-30 max-w-3xl">
+      {isPickerOpen && (
+        <div className="mx-auto max-w-[780px] px-6 md:px-10 mt-3 relative z-30">
+        <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xl animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
@@ -313,7 +329,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
             </div>
             <button
               type="button"
-              onClick={() => setShowPicker(false)}
+              onClick={closePicker}
               className="p-1 rounded-lg text-slate-400 hover:text-slate-700 transition"
             >
               <X className="w-3.5 h-3.5" />
@@ -454,7 +470,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
                           const normalized = normalizeImageUrl(customUrl);
                           onChange(normalized);
                           setCustomUrl('');
-                          setShowPicker(false);
+                          closePicker();
                         }
                       }
                     }}
@@ -468,7 +484,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
                         const normalized = normalizeImageUrl(customUrl);
                         onChange(normalized);
                         setCustomUrl('');
-                        setShowPicker(false);
+                        closePicker();
                       }
                     }}
                     className="px-5 py-2 rounded-xl bg-[#071B3B] text-[#F4B942] text-xs font-bold cursor-pointer transition hover:bg-[#0F294A] shrink-0"
@@ -490,7 +506,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
                     type="button"
                     onClick={() => {
                       onChange(cov.url);
-                      setShowPicker(false);
+                      closePicker();
                     }}
                     className="group relative h-22 rounded-xl overflow-hidden border border-slate-200 hover:border-[#C59B27] transition cursor-pointer focus:ring-2 focus:ring-amber-500/30"
                   >
@@ -510,6 +526,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
               </div>
             </div>
           )}
+        </div>
         </div>
       )}
     </div>

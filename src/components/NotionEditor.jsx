@@ -656,6 +656,15 @@ const sniSchema = BlockNoteSchema.create().extend({
 
 const STARTER_TEMPLATES = [
   {
+    id: 'new-doc',
+    label: 'New doc',
+    icon: FileText,
+    blocks: [
+      { type: 'heading', props: { level: 2 }, content: 'Overview' },
+      { type: 'paragraph', content: '' },
+    ],
+  },
+  {
     id: 'sermon',
     label: 'Sermon Outline',
     icon: BookOpen,
@@ -1314,29 +1323,25 @@ const NotionEditor = forwardRef(function NotionEditor(
         #${editorId} .bn-editor { background: transparent !important; }
       `}</style>
 
-      {/* Multi-Function Free-Writing Insert & Block Bar */}
+      {/* Whisper-quiet Notion Inline Block Bar (Clean minimal chrome) */}
       {editable && (
-        <div className="mb-3">
-          <div className={`flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl border transition-colors ${
+        <div className="mb-2">
+          <div className={`flex flex-wrap items-center justify-between gap-1.5 py-1.5 px-1 border-b transition-colors ${
             isDark
-              ? 'bg-[#1f232b] border-slate-700/80 text-slate-200'
-              : 'bg-slate-50/90 border-slate-200/90'
+              ? 'border-white/10 text-slate-300'
+              : 'border-[#E9E9E7]/80 text-[#787774]'
           }`}>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-                Insert:
-              </span>
-
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
                   setActivePopover(activePopover === 'image' ? null : 'image');
                   setInputUrl('');
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                   activePopover === 'image'
-                    ? 'bg-[#0F294A] text-white border-[#0F294A]'
-                    : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                    ? 'bg-[#2383E2] text-white'
+                    : 'hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F]'
                 }`}
               >
                 <ImageIcon className="w-3.5 h-3.5" />
@@ -1349,10 +1354,10 @@ const NotionEditor = forwardRef(function NotionEditor(
                   setActivePopover(activePopover === 'video' ? null : 'video');
                   setInputUrl('');
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                   activePopover === 'video'
-                    ? 'bg-[#0F294A] text-white border-[#0F294A]'
-                    : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                    ? 'bg-[#2383E2] text-white'
+                    : 'hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F]'
                 }`}
               >
                 <Play className="w-3.5 h-3.5" />
@@ -1365,31 +1370,29 @@ const NotionEditor = forwardRef(function NotionEditor(
                   setActivePopover(activePopover === 'link' ? null : 'link');
                   setInputUrl('');
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
                   activePopover === 'link'
-                    ? 'bg-[#0F294A] text-white border-[#0F294A]'
-                    : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                    ? 'bg-[#2383E2] text-white'
+                    : 'hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F]'
                 }`}
               >
                 <LinkIcon className="w-3.5 h-3.5" />
-                <span>Link / Embed</span>
+                <span>Embed</span>
               </button>
-
-              <div className="w-px h-4 bg-slate-200 mx-0.5 hidden sm:block" />
 
               <button
                 type="button"
                 onClick={() =>
                   insertBlockAtCursor({
                     type: 'sniCallout',
-                    props: { icon: '💡', tone: 'amber' },
+                    props: { icon: '💡', tone: 'slate' },
                     content: '',
                   })
                 }
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white hover:bg-slate-100 text-slate-700 border-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
                 title="Insert Callout Box"
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                <Sparkles className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Callout</span>
               </button>
 
@@ -1401,10 +1404,10 @@ const NotionEditor = forwardRef(function NotionEditor(
                     content: '',
                   })
                 }
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white hover:bg-slate-100 text-slate-700 border-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
                 title="Insert To-do Checklist"
               >
-                <CheckSquare className="w-3.5 h-3.5 text-slate-500" />
+                <CheckSquare className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">To-do</span>
               </button>
 
@@ -1422,20 +1425,20 @@ const NotionEditor = forwardRef(function NotionEditor(
                     },
                   })
                 }
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white hover:bg-slate-100 text-slate-700 border-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
                 title="Insert Table"
               >
-                <TableIcon className="w-3.5 h-3.5 text-slate-500" />
+                <TableIcon className="w-3.5 h-3.5" />
                 <span className="hidden md:inline">Table</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => insertBlockAtCursor({ type: 'divider' })}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white hover:bg-slate-100 text-slate-700 border-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
                 title="Insert Divider"
               >
-                <Minus className="w-3.5 h-3.5 text-slate-500" />
+                <Minus className="w-3.5 h-3.5" />
                 <span className="hidden lg:inline">Divider</span>
               </button>
             </div>
@@ -1654,14 +1657,13 @@ const NotionEditor = forwardRef(function NotionEditor(
         />
       </BlockNoteView>
 
-      {/* Notion Empty-Page Starter Suggestions */}
+      {/* Notion Empty-Page Starter Suggestions (Matches Notion 'New doc') */}
       {editable && isEmptyCanvas && !dismissedTemplates && (
         <div className="sni-template-picker pl-12 pr-4 pt-3 pb-4 select-none">
-          <p className="text-sm text-slate-400 mb-3">
-            Press <span className="text-slate-500">‘enter’</span> to continue with an empty page, type{' '}
-            <span className="text-slate-500">‘/’</span> for commands, or pick a template
+          <p className="text-[13px] text-neutral-400 dark:text-neutral-500 mb-3">
+            Press <span className="text-neutral-500 dark:text-neutral-400">‘enter’</span> to continue with an empty page, or pick a template (use ‘↑’ and ‘↓’ to select)
           </p>
-          <div className="space-y-0.5 max-w-sm">
+          <div className="space-y-0.5 max-w-xs">
             {STARTER_TEMPLATES.map((tpl) => {
               const IconComp = tpl.icon;
               return (
@@ -1669,9 +1671,9 @@ const NotionEditor = forwardRef(function NotionEditor(
                   key={tpl.id}
                   type="button"
                   onClick={() => handleApplyTemplate(tpl)}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100/80 transition text-left cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left cursor-pointer"
                 >
-                  <IconComp className="w-4 h-4 text-slate-400 shrink-0" />
+                  <IconComp className="w-4 h-4 text-neutral-400 dark:text-neutral-500 shrink-0" />
                   <span>{tpl.label}</span>
                 </button>
               );
@@ -1682,9 +1684,9 @@ const NotionEditor = forwardRef(function NotionEditor(
                 setDismissedTemplates(true);
                 editor?.focus();
               }}
-              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-100/80 transition text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition text-left cursor-pointer"
             >
-              <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+              <FileText className="w-4 h-4 text-neutral-400 dark:text-neutral-500 shrink-0" />
               <span>Empty</span>
             </button>
           </div>

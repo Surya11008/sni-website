@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  Tag,
   Paperclip,
   Calendar,
   Sparkles,
@@ -9,6 +8,12 @@ import {
   ChevronDown,
   Clock,
   Plus,
+  Smile,
+  Image as ImageIcon,
+  LayoutTemplate,
+  User,
+  Hash,
+  ArrowUpRight,
 } from 'lucide-react';
 import AllEmojisPicker from '../common/AllEmojisPicker';
 import FontPickerModal from '../common/FontPickerModal';
@@ -34,6 +39,14 @@ export function NotionToolbar({
   onContentFontChange,
   fontSize = '16px',
   onFontSizeChange,
+  authorName = 'SNI Member',
+  projectTitle = '',
+  docType = '',
+  onDocTypeChange,
+  onProjectTitleChange,
+  onToggleCover,
+  comments = [],
+  onAddComment,
 }) {
   const [icon, setIcon] = useState(initialData.icon || '📖');
   const [title, setTitle] = useState(cleanObjectReplacementChars(initialData.title || initialData.titleEn || ''));
@@ -42,6 +55,8 @@ export function NotionToolbar({
   const [showFontSizeDropdown, setShowFontSizeDropdown] = useState(false);
   const [fontPickerTarget, setFontPickerTarget] = useState('title'); // 'title' | 'content'
   const [showExtraProperties, setShowExtraProperties] = useState(Boolean(hasSchedule || hasMedia));
+  const [showIconBadge, setShowIconBadge] = useState(Boolean(initialData.icon));
+  const [commentText, setCommentText] = useState('');
   const [createdTimeLabel] = useState(() => {
     try {
       return new Date().toLocaleString('en-US', {
@@ -127,126 +142,204 @@ export function NotionToolbar({
     setShowFontPicker(false);
   };
 
+  const handleCommentSubmit = (e) => {
+    e.preventDefault();
+    const val = commentText.trim();
+    if (!val || !onAddComment) return;
+    onAddComment(val);
+    setCommentText('');
+  };
+
   return (
-    <div className="pl-6 md:pl-12 pr-6 md:pr-12 pt-4 pb-2 space-y-3">
-      {/* Icon Badge */}
-      <div className="relative inline-block z-20">
-        {editable ? (
+    <div className="pt-4 pb-3 space-y-3 group/header">
+      {/* Subtle Hover / Top Action Row: Add icon · Add cover · Customize layout */}
+      {editable && (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[#9B9A97]">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setShowIconBadge(true);
+                setShowIconPicker((v) => !v);
+              }}
+              className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
+            >
+              <Smile className="w-3.5 h-3.5" />
+              <span>{showIconBadge ? 'Change icon' : 'Add icon'}</span>
+            </button>
+            {showIconPicker && (
+              <div className="absolute left-0 top-full mt-2 z-50">
+                <AllEmojisPicker
+                  selectedEmoji={icon}
+                  onSelectEmoji={handleSelectIcon}
+                  onClose={() => setShowIconPicker(false)}
+                  title="Select Page Icon / Emoji"
+                />
+              </div>
+            )}
+          </div>
+
+          {onToggleCover && (
+            <button
+              type="button"
+              onClick={onToggleCover}
+              className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>Add cover</span>
+            </button>
+          )}
+
           <button
             type="button"
-            onClick={() => setShowIconPicker(!showIconPicker)}
-            className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-white shadow-xl border-4 border-white flex items-center justify-center text-3xl sm:text-4xl cursor-pointer hover:scale-105 transition select-none"
-            title="Change icon"
+            onClick={() => setShowExtraProperties((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
           >
-            <span>{icon}</span>
+            <LayoutTemplate className="w-3.5 h-3.5" />
+            <span>Customize layout</span>
           </button>
-        ) : (
-          <div className="w-16 h-16 rounded-2xl bg-white shadow-md border-2 border-slate-100 flex items-center justify-center text-3xl">
-            {icon}
+        </div>
+      )}
+
+      {/* Optional Icon + Borderless Large Notion Title */}
+      <div className="space-y-2">
+        {(showIconBadge || !editable) && (
+          <div className="inline-block">
+            {editable ? (
+              <button
+                type="button"
+                onClick={() => setShowIconPicker(!showIconPicker)}
+                className="text-4xl sm:text-5xl leading-none hover:scale-105 transition cursor-pointer select-none"
+                title="Change icon"
+              >
+                {icon}
+              </button>
+            ) : (
+              <span className="text-4xl leading-none select-none">{icon}</span>
+            )}
           </div>
         )}
 
-        {/* All Emojis Picker Popover */}
-        {showIconPicker && editable && (
-          <div className="absolute left-0 top-full mt-2 z-50">
-            <AllEmojisPicker
-              selectedEmoji={icon}
-              onSelectEmoji={handleSelectIcon}
-              onClose={() => setShowIconPicker(false)}
-              title="Select Page Icon / Emoji"
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Borderless Large Notion Title with selected Font */}
-      <div>
         {editable ? (
           <input
             ref={inputRef}
             type="text"
             value={title}
             onChange={handleTitleChange}
-            placeholder="New note"
+            placeholder="New doc"
             style={{ fontFamily: `'${fontFamily}', sans-serif` }}
-            className="w-full text-3xl sm:text-4xl md:text-5xl font-black text-[#071B3B] bg-transparent border-none outline-none focus:ring-0 placeholder:text-slate-300 py-1 leading-tight"
+            className="w-full text-3xl sm:text-4xl font-bold text-[#37352F] bg-transparent border-none outline-none focus:ring-0 placeholder:text-[#D3D1CB] py-0.5 leading-tight tracking-tight"
           />
         ) : (
           <h1
             style={{ fontFamily: `'${fontFamily}', sans-serif` }}
-            className="text-3xl sm:text-4xl md:text-5xl font-black text-[#071B3B] leading-tight py-1"
+            className="text-3xl sm:text-4xl font-bold text-[#37352F] leading-tight tracking-tight py-0.5"
           >
             {title || 'Untitled'}
           </h1>
         )}
       </div>
 
-      {/* Notion-style Metadata Rows (New note properties + collapsible tools) */}
-      <div className="space-y-2 pb-2 border-b border-slate-100 text-xs text-slate-600">
-        {/* Clean Created Time & Page row */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 py-0.5">
-          <div className="flex items-center gap-2 text-slate-500">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
-            <span className="font-medium w-24 text-slate-400">Created time</span>
-            <span className="font-medium text-slate-700">{createdTimeLabel}</span>
+      {/* Notion 2-Column Property Table (Created by, Type, Project, + Add a property) */}
+      <div className="pt-1 space-y-1.5 text-[13px] text-[#37352F]">
+        {/* Created by */}
+        <div className="flex items-center min-h-[28px]">
+          <div className="w-36 shrink-0 flex items-center gap-2 text-[#787774]">
+            <User className="w-3.5 h-3.5 text-[#9B9A97]" />
+            <span>Created by</span>
           </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-5 h-5 rounded-full bg-[#E3E2E0] text-[#37352F] text-[10px] font-bold flex items-center justify-center uppercase shrink-0">
+              {(authorName || 'S').charAt(0)}
+            </span>
+            <span className="font-medium text-[#37352F] truncate">{authorName || 'SNI Member'}</span>
+          </div>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <Tag className="w-3.5 h-3.5 text-slate-400" />
-            <span className="font-medium text-slate-400">Page</span>
-            {editable ? (
+        {/* # Type (Page / Section Tag) */}
+        <div className="flex items-center min-h-[28px]">
+          <div className="w-36 shrink-0 flex items-center gap-2 text-[#787774]">
+            <Hash className="w-3.5 h-3.5 text-[#9B9A97]" />
+            <span>Type</span>
+          </div>
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {onDocTypeChange && editable ? (
+              <input
+                type="text"
+                value={docType}
+                onChange={(e) => onDocTypeChange(e.target.value)}
+                placeholder="Empty"
+                className="w-full max-w-xs bg-transparent border-none outline-none text-[13px] text-[#37352F] placeholder:text-[#C7C5C0] py-0.5 rounded hover:bg-[rgba(55,53,47,0.04)] px-1.5 -ml-1.5"
+              />
+            ) : editable && onToggleMultiPage ? (
               <button
                 type="button"
                 onClick={onToggleMultiPage}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-[#071B3B] font-semibold border border-amber-200 transition cursor-pointer group"
-                title="Click to shift or change destination page"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 -ml-1.5 rounded hover:bg-[rgba(55,53,47,0.06)] text-[#37352F] font-medium transition cursor-pointer"
+                title="Click to change page / section"
               >
-                <span>{primaryPageTitle || pageTitle || 'General'}</span>
-                <ChevronDown className="w-3 h-3 text-[#C59B27]" />
+                <span className={primaryPageTitle || pageTitle ? 'text-[#37352F]' : 'text-[#C7C5C0]'}>
+                  {primaryPageTitle || pageTitle || 'Empty'}
+                </span>
+                {targetPagesCount > 1 && (
+                  <span className="text-[11px] text-[#787774]">({targetPagesCount} pages)</span>
+                )}
               </button>
             ) : (
-              <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#071B3B] font-semibold">
-                {primaryPageTitle || pageTitle || 'General'}
+              <span className={primaryPageTitle || pageTitle ? 'font-medium text-[#37352F]' : 'text-[#C7C5C0]'}>
+                {primaryPageTitle || pageTitle || docType || 'Empty'}
               </span>
-            )}
-            {editable && onToggleMultiPage && (
-              <button
-                type="button"
-                onClick={onToggleMultiPage}
-                className="text-[11px] font-semibold text-[#C59B27] hover:underline cursor-pointer"
-              >
-                {targetPagesCount > 1 ? `(${targetPagesCount} pages)` : '+ Tag'}
-              </button>
             )}
           </div>
         </div>
 
-        {/* + Add a property / Formatting & Tools Toggle */}
+        {/* ↗ Project / Workspace Category */}
+        <div className="flex items-center min-h-[28px]">
+          <div className="w-36 shrink-0 flex items-center gap-2 text-[#787774]">
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#9B9A97]" />
+            <span>Project</span>
+          </div>
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {onProjectTitleChange && editable ? (
+              <input
+                type="text"
+                value={projectTitle}
+                onChange={(e) => onProjectTitleChange(e.target.value)}
+                placeholder="Empty"
+                className="w-full max-w-xs bg-transparent border-none outline-none text-[13px] text-[#37352F] placeholder:text-[#C7C5C0] py-0.5 rounded hover:bg-[rgba(55,53,47,0.04)] px-1.5 -ml-1.5"
+              />
+            ) : (
+              <span className={projectTitle ? 'font-medium text-[#37352F]' : 'text-[#C7C5C0]'}>
+                {projectTitle || 'Empty'}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* + Add a property Toggle */}
         {editable && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="pt-0.5">
             <button
               type="button"
               onClick={() => setShowExtraProperties((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-700 hover:bg-slate-100/80 transition cursor-pointer"
+              className="inline-flex items-center gap-2 py-1 px-1.5 -ml-1.5 rounded text-[13px] text-[#9B9A97] hover:text-[#37352F] hover:bg-[rgba(55,53,47,0.05)] transition cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{showExtraProperties ? 'Hide properties' : 'Add a property'}</span>
             </button>
-            {!showExtraProperties && (
-              <button
-                type="button"
-                onClick={() => setShowExtraProperties(true)}
-                className="text-[11px] text-slate-400 hover:text-slate-600 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200/80 cursor-pointer"
-              >
-                {fontFamily} · {fontSize || '16px'} · Schedule / Media
-              </button>
-            )}
           </div>
         )}
 
-        {/* Expandable Typography, Schedule, Media & Embed Controls */}
-        {(showExtraProperties || !editable) && (
-          <div className="pt-2 flex flex-wrap items-center gap-3">
+        {/* Expandable Extra Notion Properties (Created time, Typography, Schedule, Media, Embed) */}
+        {showExtraProperties && (
+          <div className="pt-2 pb-1 space-y-2 border-t border-[#E9E9E7]/70 text-xs">
+            <div className="flex items-center gap-2 text-[#787774]">
+              <Clock className="w-3.5 h-3.5 text-[#9B9A97]" />
+              <span className="w-28 shrink-0">Created time</span>
+              <span className="font-medium text-[#37352F]">{createdTimeLabel}</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
             {/* Title Font Selector */}
             <div className="flex items-center gap-1.5">
               <Type className="w-3.5 h-3.5 text-indigo-600" />
@@ -402,19 +495,49 @@ export function NotionToolbar({
             {/* Embed / Link Preview */}
             {editable && onOpenEmbed && (
               <div className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#C59B27]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#2383E2]" />
                 <button
                   type="button"
                   onClick={onOpenEmbed}
-                  className="px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-[#071B3B] border border-[#C59B27]/40 font-bold text-[11px] transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                  className="px-2.5 py-0.5 rounded-md bg-[rgba(35,131,226,0.08)] hover:bg-[rgba(35,131,226,0.14)] text-[#2383E2] font-semibold text-[11px] transition cursor-pointer flex items-center gap-1"
                 >
-                  <LinkIcon className="w-3 h-3 text-[#C59B27]" />
+                  <LinkIcon className="w-3 h-3" />
                   <span>+ Embed / Link Preview</span>
                 </button>
               </div>
             )}
+            </div>
           </div>
         )}
+      </div>
+
+      {/* Discussions Row (Matching Notion New doc screenshot) */}
+      <div className="pt-3 pb-3 border-y border-[#E9E9E7] space-y-2">
+        <div className="text-xs font-semibold text-[#787774]">Discussions</div>
+        {Array.isArray(comments) && comments.length > 0 && (
+          <div className="space-y-1.5 pb-1">
+            {comments.map((c, idx) => (
+              <div key={idx} className="flex items-center gap-2 text-xs text-[#37352F]">
+                <span className="w-5 h-5 rounded-full bg-[#E3E2E0] text-[#37352F] text-[10px] font-bold flex items-center justify-center uppercase shrink-0">
+                  {(c.author || authorName || 'S').charAt(0)}
+                </span>
+                <span className="font-medium">{c.text}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <form onSubmit={handleCommentSubmit} className="flex items-center gap-2.5">
+          <span className="w-6 h-6 rounded-full bg-[#F1F1EF] border border-[#E9E9E7] text-[#787774] text-[10px] font-bold flex items-center justify-center uppercase shrink-0">
+            {(authorName || 'G').charAt(0)}
+          </span>
+          <input
+            type="text"
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
+            placeholder="Add a comment..."
+            className="flex-1 text-[13px] bg-transparent border-none outline-none text-[#37352F] placeholder:text-[#C7C5C0] py-0.5"
+          />
+        </form>
       </div>
 
       {/* Font Picker Modal */}

@@ -102,6 +102,9 @@ export default function ContentDetailPage() {
 
   // Notion Editor states for Edit mode
   const [icon, setIcon] = useState('📖');
+  const [showCoverPicker, setShowCoverPicker] = useState(false);
+  const [docType, setDocType] = useState('');
+  const [docComments, setDocComments] = useState([]);
   const [fontFamily, setFontFamily] = useState('Inter');
   const [contentFontFamily, setContentFontFamily] = useState('Inter');
   const [primaryPageSlug, setPrimaryPageSlug] = useState('');
@@ -575,54 +578,69 @@ export default function ContentDetailPage() {
     : '/';
 
   return (
-    <div className="bg-white font-sans pb-16 selection:bg-amber-200 selection:text-[#0F294A]">
-      {/* 1. Subpage Navigation Bar (As seen in Image 1 & 5) */}
+    <div className="bg-white dark:bg-[#191919] text-[#37352F] dark:text-[#EDEDEC] font-sans pb-16 selection:bg-amber-200 selection:text-[#0F294A] transition-colors">
+      {/* 1. Subpage Navigation Bar */}
       <WATVSubNav
         categorySlug={currentCategorySlug}
         activePageSlug={article?.pageSlug || paramPageSlug}
       />
 
-      {/* 2. Panoramic Nature/Mountain Hero Banner (As seen in Image 2) */}
-      <div className="relative w-full h-[320px] sm:h-[420px] md:h-[480px] bg-slate-950 overflow-hidden">
-        <img
-          src={article.imageUrl || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=2000&q=85"}
-          alt={articleTitle}
-          className="w-full h-full object-cover object-center brightness-90 filter"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/30 flex flex-col items-center justify-center text-center p-6 sm:p-12">
-          <span className="text-xs sm:text-sm font-bold uppercase tracking-widest text-[#F4B942] mb-3 drop-shadow">
-            {subPageTitle || article.pageSlug || 'Sermons'}
-          </span>
-          <h1
-            className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white max-w-4xl leading-tight tracking-tight drop-shadow-md"
-            style={article.fontFamily ? { fontFamily: `'${article.fontFamily}', sans-serif` } : undefined}
-          >
-            {articleTitle}
-          </h1>
-          <div className="flex items-center gap-2 text-xs text-slate-300 mt-4 drop-shadow font-medium">
-            <span>
-              {article.viewsCount
-                ? `${article.viewsCount.toLocaleString()} ${article.viewsCount === 1 ? 'view' : 'views'}`
-                : '1 view'}
-            </span>
-            <span>•</span>
-            <span>
-              {article.createdAt?.toDate
-                ? article.createdAt.toDate().toLocaleDateString(undefined, {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })
-                : 'Recent'}
-            </span>
-          </div>
+      {/* 2. Optional Clean Notion Cover Banner */}
+      {!isEditing && article.imageUrl && (
+        <div className="w-full h-48 sm:h-64 overflow-hidden bg-slate-100 dark:bg-[#202020]">
+          <img
+            src={article.imageUrl}
+            alt={articleTitle}
+            className="w-full h-full object-cover object-center"
+          />
         </div>
-      </div>
+      )}
 
-      {/* 3. Centered Editorial Reading Container (As seen in Image 2) */}
-      <main className="w-full max-w-[800px] mx-auto px-4 sm:px-6 py-8 space-y-8">
-        {/* Audio Bar & Share Tool (Image 2) */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 text-xs text-slate-600">
+      {/* 3. Centered 780px Notion Document Container */}
+      <main className="w-full max-w-[780px] mx-auto px-4 sm:px-8 py-6 space-y-6">
+        {!isEditing && (
+          <div className="space-y-4">
+            <h1
+              className="text-[34px] sm:text-[42px] font-bold text-[#37352F] dark:text-[#EDEDEC] leading-[1.18] tracking-[-0.02em] flex items-center gap-3"
+              style={article.fontFamily ? { fontFamily: `'${article.fontFamily}', sans-serif` } : undefined}
+            >
+              {article.icon && <span className="text-3xl sm:text-4xl select-none shrink-0">{article.icon}</span>}
+              <span>{articleTitle}</span>
+            </h1>
+
+            {/* Notion 2-Column Property Table */}
+            <div className="grid grid-cols-[120px_1fr] gap-y-2 gap-x-4 text-[13px] pt-1 pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+              <span className="text-neutral-400 dark:text-neutral-500">Created by</span>
+              <span className="text-neutral-700 dark:text-neutral-200 font-medium">
+                {article.authorName || userProfile?.displayName || 'SNI Member'}
+              </span>
+
+              <span className="text-neutral-400 dark:text-neutral-500"># Type</span>
+              <span className="text-neutral-700 dark:text-neutral-300">{subPageTitle || article.pageSlug || 'Doc'}</span>
+
+              <span className="text-neutral-400 dark:text-neutral-500">↗ Project</span>
+              <span className="text-neutral-700 dark:text-neutral-300">{categoryTitle}</span>
+
+              <span className="text-neutral-400 dark:text-neutral-500">Views</span>
+              <span className="text-neutral-500 dark:text-neutral-400">
+                {article.viewsCount
+                  ? `${article.viewsCount.toLocaleString()} ${article.viewsCount === 1 ? 'view' : 'views'}`
+                  : '1 view'}
+                {' · '}
+                {article.createdAt?.toDate
+                  ? article.createdAt.toDate().toLocaleDateString(undefined, {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })
+                  : 'Recent'}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Audio Bar & Share Tool */}
+        <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08] text-xs text-neutral-500 dark:text-neutral-400">
           <div className="flex items-center gap-3">
             {article.audioUrl ? (
               <div className="flex items-center gap-2">
@@ -737,41 +755,40 @@ export default function ContentDetailPage() {
           const currentPrimaryTitle = primaryPageObj?.title || (primaryPageSlug ? formatSlugToTitle(primaryPageSlug) : '') || subPageTitle;
 
           return isAdmin && isEditing && (
-            <div className="mb-14 bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
-              {/* 1. Notion Top Navigation & Action Bar */}
-              <div className="px-5 py-3 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between gap-3 text-xs select-none">
-                <div className="flex items-center gap-2 text-slate-500 font-medium truncate">
-                  <Link to={`/category/${currentCategorySlug}`} className="hover:text-slate-800 transition">{categoryTitle}</Link>
+            <div className="mb-12 bg-white dark:bg-[#191919] animate-in fade-in duration-200">
+              {/* 1. Minimal Notion Top Breadcrumb & Save Bar */}
+              <div className="h-11 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 text-[13px] select-none mb-2">
+                <div className="flex items-center gap-1.5 text-neutral-400 dark:text-neutral-500 truncate">
+                  <Link to={`/category/${currentCategorySlug}`} className="hover:text-neutral-800 dark:hover:text-neutral-200 transition">{categoryTitle}</Link>
                   <span>/</span>
-                  <span className="text-slate-900 font-bold truncate flex items-center gap-1.5">
+                  <span className="text-neutral-800 dark:text-neutral-200 font-medium truncate flex items-center gap-1.5">
                     <span>{subPageTitle}</span>
                     {primaryPageSlug && primaryPageSlug !== (article?.pageSlug || paramPageSlug) && (
-                      <span className="text-amber-800 font-black text-[11px] bg-amber-50 px-2 py-0.5 rounded-full border border-amber-300">
+                      <span className="text-amber-700 dark:text-amber-300 font-medium text-[11px] bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded">
                         ➜ Shifted to: {currentPrimaryTitle}
                       </span>
                     )}
                   </span>
-                  <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/80 ml-1">
-                    <Sparkles className="w-3 h-3 text-[#C59B27]" />
-                    Document Editor (Edit Mode)
-                  </span>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="text-[12px] text-neutral-400 dark:text-neutral-500 hidden sm:inline">
+                    {autoSaveStatus === 'saving' ? 'Saving...' : 'Edited just now'}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setIsEditing(false)}
-                    className="px-3.5 py-1.5 rounded-xl text-slate-600 hover:bg-slate-200/60 font-semibold text-xs transition cursor-pointer"
+                    className="px-2.5 py-1 rounded text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-900 dark:hover:text-neutral-100 text-[12px] font-medium transition cursor-pointer"
                   >
-                    Cancel
+                    Discard
                   </button>
                   <button
                     type="button"
                     onClick={handleUpdate}
                     disabled={submitting}
-                    className="px-5 py-1.5 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-xs uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-3 py-1 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium text-[12px] transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                   >
-                    <Check className="w-4 h-4 text-[#F4B942]" />
+                    <Check className="w-3.5 h-3.5" />
                     <span>
                       {submitting
                         ? 'Saving...'
@@ -790,16 +807,27 @@ export default function ContentDetailPage() {
                 onInsert={handleInsertEmbed}
               />
 
-              {/* 2. Cover Component (Snippet 2) */}
-              <NotionCover
-                url={imageUrl}
-                onChange={setImageUrl}
-                onRemove={() => setImageUrl('')}
-                editable={true}
-              />
+              {/* 2. Notion Cover Component */}
+              {(imageUrl || showCoverPicker) && (
+                <NotionCover
+                  url={imageUrl}
+                  onChange={(nextUrl) => {
+                    setImageUrl(nextUrl);
+                    setShowCoverPicker(false);
+                  }}
+                  onRemove={() => {
+                    setImageUrl('');
+                    setShowCoverPicker(false);
+                  }}
+                  editable={true}
+                  hideEmptyTrigger={true}
+                  openPicker={showCoverPicker}
+                  onClosePicker={() => setShowCoverPicker(false)}
+                />
+              )}
 
-              {/* 3. Toolbar & Document Content (Snippet 2 & 3) */}
-              <div className="mx-auto md:max-w-3xl lg:max-w-4xl pb-16">
+              {/* 3. Toolbar & Document Content */}
+              <div className="mx-auto max-w-[780px] pb-12">
                 <NotionToolbar
                   initialData={{ icon, title }}
                   onTitleChange={setTitle}
@@ -816,6 +844,13 @@ export default function ContentDetailPage() {
                   onFontChange={setFontFamily}
                   contentFontFamily={contentFontFamily}
                   onContentFontChange={setContentFontFamily}
+                  authorName={article?.authorName || userProfile?.displayName || currentUser?.displayName || 'SNI Member'}
+                  projectTitle={categoryTitle}
+                  docType={docType || subPageTitle}
+                  onDocTypeChange={setDocType}
+                  onToggleCover={() => setShowCoverPicker((v) => !v)}
+                  comments={docComments}
+                  onAddComment={(c) => setDocComments((prev) => [...prev, c])}
                 />
 
                 {/* Page Destination & Full Shift Drawer */}
@@ -991,11 +1026,11 @@ export default function ContentDetailPage() {
               </div>
 
               {/* 5. Bottom Notion Action Bar */}
-              <div className="mx-6 md:mx-12 pt-6 border-t border-slate-100 flex items-center justify-between">
+              <div className="mx-6 md:mx-12 pt-5 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 transition cursor-pointer"
+                  className="text-xs font-medium text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 transition cursor-pointer"
                 >
                   Discard
                 </button>
@@ -1005,9 +1040,9 @@ export default function ContentDetailPage() {
                     type="button"
                     onClick={handleUpdate}
                     disabled={submitting}
-                    className="px-6 py-2 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-xs uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-4 py-1.5 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                   >
-                    <Check className="w-4 h-4 text-[#F4B942]" />
+                    <Check className="w-3.5 h-3.5" />
                     <span>
                       {submitting
                         ? 'Saving...'

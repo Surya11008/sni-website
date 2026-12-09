@@ -286,6 +286,8 @@ export default function DynamicPage() {
   const [icon, setIcon] = useState('📖');
   const [showCoverPicker, setShowCoverPicker] = useState(false);
   const [showIconPicker, setShowIconPicker] = useState(false);
+  const [docType, setDocType] = useState('');
+  const [docComments, setDocComments] = useState([]);
 
   // Collapsible sections for clean, simple writing experience
   const [showMediaAttachments, setShowMediaAttachments] = useState(false);
@@ -1043,36 +1045,41 @@ export default function DynamicPage() {
   }
 
   return (
-    <div className="bg-white font-sans selection:bg-amber-200 selection:text-[#0F294A]">
+    <div className="bg-white dark:bg-[#191919] text-[#37352F] dark:text-[#EDEDEC] font-sans selection:bg-amber-200 selection:text-[#0F294A] transition-colors">
       {/* 1. Minimal WATV Subpage Navigation Bar */}
       <WATVSubNav categorySlug={categorySlug} activePageSlug={pageSlug} />
 
       {/* 2. Main Editorial Content Area */}
-      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8 pt-6 pb-14 space-y-6">
+      <div className="w-full max-w-[1160px] mx-auto px-4 sm:px-6 md:px-8 pt-6 pb-14 space-y-6">
 
-        {/* NOTION-STYLE DOCUMENT EDITOR (Matches Notion Architecture) */}
+        {/* NOTION-STYLE DOCUMENT EDITOR (Matches Notion New Doc Architecture) */}
         {isAdmin && isFormOpen && (
-          <div className="mb-14 bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
-            {/* 1. Notion Top Navigation & Action Bar */}
-            <div className="px-5 py-3 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between gap-3 text-xs select-none">
-              <div className="flex items-center gap-2 text-slate-500 font-medium truncate">
-                <Link to={`/category/${categorySlug}`} className="hover:text-slate-800 transition">{categoryTitle}</Link>
+          <div className="mb-12 bg-white dark:bg-[#191919] animate-in fade-in duration-200">
+            {/* 1. Minimal Notion Top Breadcrumb & Share/Publish Bar */}
+            <div className="h-11 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 text-[13px] select-none mb-2">
+              <div className="flex items-center gap-1.5 text-neutral-400 dark:text-neutral-500 truncate">
+                <Link to={`/category/${categorySlug}`} className="hover:text-neutral-800 dark:hover:text-neutral-200 transition">
+                  {categoryTitle}
+                </Link>
                 <span>/</span>
-                <span className="text-slate-900 font-bold truncate flex items-center gap-1.5">
+                <span className="text-neutral-800 dark:text-neutral-200 font-medium truncate flex items-center gap-1.5">
                   <span>{pageTitle}</span>
                   {primaryPageSlug && primaryPageSlug !== pageSlug && (
-                    <span className="text-amber-800 font-black text-[11px] bg-amber-50 px-2 py-0.5 rounded-full border border-amber-300">
+                    <span className="text-amber-700 dark:text-amber-300 font-medium text-[11px] bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded">
                       ➜ Shifted to: {currentPrimaryTitle}
                     </span>
                   )}
                 </span>
-                <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/80 ml-1">
-                  <Sparkles className="w-3 h-3 text-[#C59B27]" />
-                  Document Editor
-                </span>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="text-[12px] text-neutral-400 dark:text-neutral-500 hidden sm:inline">
+                  {autoSaveStatus === 'saving'
+                    ? 'Saving...'
+                    : autoSaveStatus === 'saved'
+                      ? 'Edited just now'
+                      : 'Edited just now'}
+                </span>
                 <button
                   type="button"
                   onClick={() => {
@@ -1085,17 +1092,17 @@ export default function DynamicPage() {
                     setIsFormOpen(false);
                     setEditingItem(null);
                   }}
-                  className="px-3.5 py-1.5 rounded-xl text-slate-600 hover:bg-slate-200/60 font-semibold text-xs transition cursor-pointer"
+                  className="px-2.5 py-1 rounded text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-900 dark:hover:text-neutral-100 text-[12px] font-medium transition cursor-pointer"
                 >
-                  Cancel
+                  Discard
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveContent}
                   disabled={formSubmitting}
-                  className="px-5 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-3 py-1 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium text-[12px] transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <Check className="w-4 h-4 text-[#F4B942]" />
+                  <Check className="w-3.5 h-3.5" />
                   <span>
                     {formSubmitting
                       ? 'Saving...'
@@ -1116,16 +1123,27 @@ export default function DynamicPage() {
               onInsert={handleInsertEmbed}
             />
 
-            {/* 2. Cover Component (Snippet 2) */}
-            <NotionCover
-              url={imageUrl}
-              onChange={setImageUrl}
-              onRemove={() => setImageUrl('')}
-              editable={true}
-            />
+            {/* 2. Notion Cover Component (Shown only when cover exists or picker toggled) */}
+            {(imageUrl || showCoverPicker) && (
+              <NotionCover
+                url={imageUrl}
+                onChange={(nextUrl) => {
+                  setImageUrl(nextUrl);
+                  setShowCoverPicker(false);
+                }}
+                onRemove={() => {
+                  setImageUrl('');
+                  setShowCoverPicker(false);
+                }}
+                editable={true}
+                hideEmptyTrigger={true}
+                openPicker={showCoverPicker}
+                onClosePicker={() => setShowCoverPicker(false)}
+              />
+            )}
 
-            {/* 3. Toolbar & Document Content (Snippet 2 & 3) */}
-            <div className="mx-auto md:max-w-3xl lg:max-w-4xl pb-16">
+            {/* 3. Toolbar & Document Content (Centered 780px Notion Column) */}
+            <div className="mx-auto max-w-[780px] pb-16">
               <NotionToolbar
                 initialData={{ icon, title }}
                 onTitleChange={setTitle}
@@ -1146,6 +1164,13 @@ export default function DynamicPage() {
                 onContentFontChange={setContentFontFamily}
                 fontSize={contentFontSize}
                 onFontSizeChange={setContentFontSize}
+                authorName={userProfile?.displayName || currentUser?.displayName || currentUser?.email?.split('@')[0] || 'SNI Member'}
+                projectTitle={categoryTitle}
+                docType={docType || pageTitle}
+                onDocTypeChange={setDocType}
+                onToggleCover={() => setShowCoverPicker((v) => !v)}
+                comments={docComments}
+                onAddComment={(c) => setDocComments((prev) => [...prev, c])}
               />
 
               {/* Schedule & Calendar Details Drawer */}
@@ -1689,7 +1714,7 @@ export default function DynamicPage() {
               </div>
 
               {/* 5. Bottom Notion Action Bar */}
-              <div className="mx-6 md:mx-12 pt-6 border-t border-slate-100 flex items-center justify-between">
+              <div className="mx-6 md:mx-12 pt-5 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => {
@@ -1702,7 +1727,7 @@ export default function DynamicPage() {
                     setIsFormOpen(false);
                     setEditingItem(null);
                   }}
-                  className="px-5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs cursor-pointer transition"
+                  className="px-3 py-1.5 rounded text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-800 dark:hover:text-neutral-200 font-medium text-xs cursor-pointer transition"
                 >
                   Discard
                 </button>
@@ -1710,15 +1735,15 @@ export default function DynamicPage() {
                   type="button"
                   onClick={handleSaveContent}
                   disabled={formSubmitting}
-                  className="px-6 py-2.5 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-xs uppercase tracking-wider transition shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-4 py-1.5 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
-                  <Check className="w-4 h-4 text-[#F4B942]" />
+                  <Check className="w-3.5 h-3.5" />
                   <span>
                     {formSubmitting
                       ? 'Saving...'
                       : editingItem
                       ? 'Save Changes'
-                      : 'Publish Content'}
+                      : 'Publish'}
                   </span>
                 </button>
               </div>
@@ -1727,50 +1752,71 @@ export default function DynamicPage() {
         )}
 
         {activeArticle ? (
-          <article className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-8 md:p-12 lg:p-14 shadow-md w-full max-w-[1600px] mx-auto space-y-8 animate-in fade-in duration-200">
-            {/* Top Bar: Back Button & Admin Controls */}
-            <div className="flex items-center justify-between pb-6 border-b border-slate-100 gap-4 flex-wrap">
+          <article className="max-w-[780px] mx-auto px-2 sm:px-6 pt-2 pb-12 space-y-6 animate-in fade-in duration-200">
+            {/* Minimal Notion Top Controls */}
+            <div className="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08] gap-4 flex-wrap text-[13px]">
               <button
                 onClick={() => { setActiveArticle(null); window.scrollTo({ top: 300, behavior: 'smooth' }); }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-medium transition cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4 text-[#C59B27]" />
-                <span>{isTelugu ? '← అన్ని ఆర్టికల్స్ జాబితాకు వెళ్ళండి' : `← Back to ${pageTitle}`}</span>
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{isTelugu ? 'వెనక్కి వెళ్ళండి' : `Back to ${pageTitle}`}</span>
               </button>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2">
                 {isAdmin && (
-                  <div className="flex items-center gap-2">
+                  <>
                     <button
                       onClick={(e) => handleOpenEditForm(activeArticle, e)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#0F294A] border border-[#C59B27]/40 text-xs font-bold transition cursor-pointer shadow-xs"
-                      title="Edit this article"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-neutral-600 dark:text-neutral-300 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] font-medium transition cursor-pointer"
+                      title="Edit this doc"
                     >
-                      <Pencil className="w-3.5 h-3.5 text-[#C59B27]" />
-                      <span>Edit Content</span>
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit</span>
                     </button>
                     <button
                       onClick={(e) => handleDeleteContent(activeArticle.id, e)}
-                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
-                      title="Delete this article"
+                      className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded transition cursor-pointer"
+                      title="Delete this doc"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  </div>
+                  </>
                 )}
               </div>
             </div>
 
-            {/* Article Header */}
+            {/* Clean Notion Document Header & Properties */}
             <div className="space-y-4">
-              <div className="flex items-center gap-3 text-xs text-slate-500">
-                <span className="px-3 py-1 rounded-full bg-amber-50 text-[#C59B27] border border-[#C59B27]/40 font-bold uppercase text-[10px] tracking-wider">
-                  {pageTitle}
+              <h1
+                className={`text-[34px] sm:text-[40px] font-bold text-[#37352F] dark:text-[#EDEDEC] leading-[1.2] tracking-[-0.02em] flex items-center gap-3 ${
+                  isTelugu ? 'font-krishna' : ''
+                }`}
+                style={activeArticle.fontFamily ? { fontFamily: `'${activeArticle.fontFamily}', sans-serif` } : undefined}
+              >
+                {activeArticle.icon && (
+                  <span className="text-3xl sm:text-4xl select-none shrink-0">{activeArticle.icon}</span>
+                )}
+                <span>{getText(activeArticle, 'title')}</span>
+              </h1>
+
+              {/* Notion 2-Column Property Table */}
+              <div className="grid grid-cols-[120px_1fr] gap-y-2 gap-x-4 text-[13px] pt-1 pb-4 border-b border-black/[0.06] dark:border-white/[0.08]">
+                <span className="text-neutral-400 dark:text-neutral-500">Created by</span>
+                <span className="text-neutral-700 dark:text-neutral-200 font-medium">
+                  {activeArticle.authorName || userProfile?.displayName || 'SNI Member'}
                 </span>
+
+                <span className="text-neutral-400 dark:text-neutral-500"># Type</span>
+                <span className="text-neutral-700 dark:text-neutral-300">{pageTitle}</span>
+
+                <span className="text-neutral-400 dark:text-neutral-500">↗ Project</span>
+                <span className="text-neutral-700 dark:text-neutral-300">{categoryTitle}</span>
+
                 {activeArticle.createdAt && (
-                  <span className="flex items-center gap-1 text-slate-500 text-xs">
-                    <Calendar className="w-3.5 h-3.5" />
-                    <span>
+                  <>
+                    <span className="text-neutral-400 dark:text-neutral-500">Date</span>
+                    <span className="text-neutral-500 dark:text-neutral-400">
                       {activeArticle.createdAt?.toDate
                         ? activeArticle.createdAt.toDate().toLocaleDateString(undefined, {
                             year: 'numeric',
@@ -1779,22 +1825,9 @@ export default function DynamicPage() {
                           })
                         : 'Recent'}
                     </span>
-                  </span>
+                  </>
                 )}
-
               </div>
-
-              <h1
-                className={`text-2xl sm:text-4xl font-extrabold text-[#071B3B] leading-tight tracking-tight flex items-center gap-3 ${
-                  isTelugu ? 'font-krishna text-3xl sm:text-5xl' : 'font-serif'
-                }`}
-                style={activeArticle.fontFamily ? { fontFamily: `'${activeArticle.fontFamily}', sans-serif` } : undefined}
-              >
-                {activeArticle.icon && (
-                  <span className="text-3xl sm:text-5xl select-none shrink-0">{activeArticle.icon}</span>
-                )}
-                <span>{getText(activeArticle, 'title')}</span>
-              </h1>
             </div>
 
             {/* Sacred Schedule & Calendar Details Banner (If scheduled item) */}
@@ -3197,7 +3230,12 @@ export default function DynamicPage() {
                 onToggleViewMode={setViewMode}
               />
             )}
-            <NotionEmpty pageTitle={pageTitle} onCreate={isAdmin ? handleOpenAddForm : null} />
+            <NotionEmpty
+              pageTitle={pageTitle}
+              categoryTitle={categoryTitle}
+              authorName={userProfile?.displayName || currentUser?.displayName || currentUser?.email?.split('@')[0] || 'SNI Member'}
+              onCreate={isAdmin ? handleOpenAddForm : null}
+            />
           </div>
         )}
 
