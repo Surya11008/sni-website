@@ -28,6 +28,9 @@ import {
   BookOpen,
   Video,
   Sparkles,
+  Globe,
+  Pause,
+  Play,
 } from 'lucide-react';
 
 /**
@@ -146,7 +149,7 @@ export default function Navbar() {
     isCategoryPermitted,
     isPagePermitted,
   } = useAuth();
-  const { t, isTelugu } = useLanguage();
+  const { t, isTelugu, toggleLanguage } = useLanguage();
   const { portalStructure, saveCategoryOrder } = usePortal();
   const location = useLocation();
 
@@ -156,6 +159,7 @@ export default function Navbar() {
 
   // WATV-style Popovers: Whole Service + Search + User Menu
   const [wholeServiceOpen, setWholeServiceOpen] = useState(false);
+  const [wholeServiceSearch, setWholeServiceSearch] = useState('');
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -330,47 +334,101 @@ export default function Navbar() {
   const wholeServices = [
     {
       name: 'Star Galaxy',
-      desc: 'Live activity & stars tracker',
       url: 'https://star.sni.org.in',
       icon: Sparkles,
+      color: 'text-amber-600 bg-amber-50',
       external: true,
     },
     {
       name: 'Eva Portal',
-      desc: 'eva.sni.org.in',
       url: 'https://eva.sni.org.in',
       icon: Award,
+      color: 'text-indigo-600 bg-indigo-50',
       external: true,
     },
     {
       name: 'Evaluation',
-      desc: 'Assembly evaluation system',
       url: '/evaluation/',
       icon: ClipboardCheck,
+      color: 'text-emerald-600 bg-emerald-50',
       external: false,
     },
     {
       name: 'Gospel Diary',
-      desc: 'Daily prayer & gospel journal',
       url: '/diary.html',
       icon: BookOpen,
+      color: 'text-sky-600 bg-sky-50',
       external: false,
     },
     {
       name: 'Videos Library',
-      desc: 'Broadcasts & media archive',
       url: '/videos.html',
       icon: Video,
+      color: 'text-rose-600 bg-rose-50',
       external: false,
     },
     {
       name: 'Word Search',
-      desc: 'Scripture word study game',
       url: '/wordsearch.html',
       icon: Search,
+      color: 'text-violet-600 bg-violet-50',
       external: false,
     },
+    ...visibleCategories.map((cat) => ({
+      name: isTelugu ? cat.titleTe || cat.titleEn : cat.titleEn || cat.titleTe,
+      url: cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`,
+      iconName: cat.iconName || 'Folder',
+      color: 'text-[#0F294A] bg-slate-100',
+      external: false,
+      isRoute: true,
+    })),
+    {
+      name: 'New Songs',
+      url: '/page/worship/new-songs',
+      iconName: 'Music',
+      color: 'text-amber-700 bg-amber-50',
+      external: false,
+      isRoute: true,
+    },
+    {
+      name: 'Sermons',
+      url: '/page/worship/sermons',
+      iconName: 'Tv',
+      color: 'text-blue-700 bg-blue-50',
+      external: false,
+      isRoute: true,
+    },
+    {
+      name: 'Yearly Feasts',
+      url: '/page/worship/yearly-feasts',
+      iconName: 'Sparkles',
+      color: 'text-purple-700 bg-purple-50',
+      external: false,
+      isRoute: true,
+    },
+    {
+      name: 'Weekly Feasts',
+      url: '/page/worship/weekly-feasts',
+      iconName: 'SunMedium',
+      color: 'text-orange-700 bg-orange-50',
+      external: false,
+      isRoute: true,
+    },
+    {
+      name: 'Schedule',
+      url: '/page/home/schedule',
+      iconName: 'Clock',
+      color: 'text-teal-700 bg-teal-50',
+      external: false,
+      isRoute: true,
+    },
   ];
+
+  const filteredWholeServices = useMemo(() => {
+    const q = wholeServiceSearch.trim().toLowerCase();
+    if (!q) return wholeServices;
+    return wholeServices.filter((s) => s.name.toLowerCase().includes(q));
+  }, [wholeServiceSearch, visibleCategories, isTelugu]);
 
   return (
     <header className="sticky top-0 z-50 font-sans shadow-xs">
@@ -426,82 +484,90 @@ export default function Navbar() {
                   />
                 </button>
 
-                {/* WATV-Style Floating Whole Service Popover Card */}
+                {/* WATV-Style White Multi-Column Whole Service Mega-Menu */}
                 {wholeServiceOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-[310px] sm:w-[330px] rounded-xl overflow-hidden shadow-2xl border border-slate-200/80 z-50 animate-in fade-in zoom-in-95 duration-150 bg-[#1C1E21]">
-                    {/* White Top Header Bar of Popover */}
-                    <div className="bg-white px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                        <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />
-                        <span>Whole Service</span>
+                  <div className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full sm:mt-2 w-[calc(100vw-16px)] sm:w-[680px] md:w-[780px] rounded-2xl overflow-hidden shadow-[0_24px_60px_rgba(15,41,74,0.22)] border border-slate-200 z-50 animate-in fade-in zoom-in-95 duration-150 bg-[#F8FAFC]">
+                    {/* Top Search & Header Row */}
+                    <div className="bg-white px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-200">
+                      <div className="relative flex-1 max-w-xs">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={wholeServiceSearch}
+                          onChange={(e) => setWholeServiceSearch(e.target.value)}
+                          placeholder="Search services..."
+                          className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+                        />
                       </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setWholeServiceOpen(false);
-                            setSearchModalOpen(true);
-                          }}
-                          className="p-1 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-                          title="Search portal"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                        </button>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                          <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>Whole Service</span>
+                        </span>
                         <button
                           type="button"
                           onClick={() => setWholeServiceOpen(false)}
                           className="p-1 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
                           title="Close"
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <X className="w-4 h-4" />
                         </button>
                       </div>
                     </div>
 
-                    {/* Scenic Photo Strip */}
-                    <div className="relative h-24 w-full overflow-hidden">
-                      <img
-                        src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=900&q=80"
-                        alt="SNI Services"
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#1C1E21] via-transparent to-black/20" />
-                    </div>
+                    {/* Multi-Column Light Tiles Grid */}
+                    <div className="p-4 max-h-[65vh] overflow-y-auto">
+                      <div className="flex items-center justify-between mb-3 px-0.5">
+                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          SNI Services &amp; Portals ({filteredWholeServices.length})
+                        </span>
+                      </div>
 
-                    {/* Dark Charcoal Content Body */}
-                    <div className="px-4 pb-4 pt-2 text-white space-y-3">
-                      <div>
-                        <h4 className="text-sm font-bold text-white">Whole Service</h4>
-                        <p className="text-[11px] text-slate-400 leading-relaxed mt-0.5">
-                          Explore SNI&apos;s official services, study portals, and connected apps at a glance.
+                      {filteredWholeServices.length === 0 ? (
+                        <p className="text-center py-8 text-xs text-slate-500">
+                          No matching services found.
                         </p>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {wholeServices.map((svc) => {
-                          const Icon = svc.icon;
-                          return (
-                            <button
-                              key={svc.name}
-                              type="button"
-                              onClick={() => {
-                                setWholeServiceOpen(false);
-                                launchEcosystemApp(svc.url, currentUser, userProfile);
-                              }}
-                              className="flex items-start gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-left transition cursor-pointer group"
-                            >
-                              <Icon className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                              <div className="min-w-0">
-                                <div className="text-[11px] font-bold text-white truncate flex items-center gap-1">
-                                  <span>{svc.name}</span>
-                                  {svc.external && <ArrowUpRight className="w-2.5 h-2.5 text-slate-400" />}
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                          {filteredWholeServices.map((svc) => {
+                            const IconComp = svc.icon;
+                            return (
+                              <button
+                                key={`${svc.name}-${svc.url}`}
+                                type="button"
+                                onClick={() => {
+                                  setWholeServiceOpen(false);
+                                  if (svc.isRoute) {
+                                    window.location.href = svc.url;
+                                  } else {
+                                    launchEcosystemApp(svc.url, currentUser, userProfile);
+                                  }
+                                }}
+                                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-slate-300 shadow-2xs text-left transition cursor-pointer group"
+                              >
+                                <div
+                                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                    svc.color || 'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {IconComp ? (
+                                    <IconComp className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <PortalIcon name={svc.iconName} className="w-3.5 h-3.5" />
+                                  )}
                                 </div>
-                                <div className="text-[9.5px] text-slate-400 truncate">{svc.desc}</div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
+                                <span className="text-xs font-semibold text-slate-800 group-hover:text-slate-950 truncate flex-1">
+                                  {svc.name}
+                                </span>
+                                {svc.external && (
+                                  <ArrowUpRight className="w-3 h-3 text-slate-400 shrink-0" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -628,13 +694,13 @@ export default function Navbar() {
       {/* TIER 2: DARK CHARCOAL NAVIGATION BAR (WATV Style)                */}
       {/* ================================================================ */}
       <div className="hidden xl:block bg-[#1B1D20] text-white border-b border-white/10">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 flex items-center justify-between h-11 gap-4">
           <nav
             ref={(el) => {
               dropdownRef.current = el;
               catNavContainerRef.current = el;
             }}
-            className="flex items-center gap-1 h-11 relative"
+            className="flex items-center gap-1 h-full relative"
             onMouseLeave={() => setActiveDropdown(null)}
           >
             {localCategories.map((cat, idx) => {
@@ -735,6 +801,32 @@ export default function Navbar() {
               );
             })}
           </nav>
+
+          {/* Right Quick Links on Dark Nav Bar (matching WATV: New Song | Videos | Language) */}
+          <div className="flex items-center gap-4 text-xs font-medium text-slate-300 shrink-0">
+            <Link
+              to="/page/worship/new-songs"
+              onClick={(e) => handleNavClick(e, '/page/worship/new-songs')}
+              className="hover:text-white transition whitespace-nowrap"
+            >
+              {isTelugu ? 'నూతన కీర్తనలు' : 'New Song'}
+            </Link>
+            <a
+              href="/videos.html"
+              className="hover:text-white transition whitespace-nowrap"
+            >
+              {isTelugu ? 'వీడియోలు' : 'Videos'}
+            </a>
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition cursor-pointer whitespace-nowrap"
+              title="Switch Language"
+            >
+              <Globe className="w-3.5 h-3.5 text-slate-400" />
+              <span>{isTelugu ? 'తెలుగు' : 'English'}</span>
+            </button>
+          </div>
         </div>
       </div>
 

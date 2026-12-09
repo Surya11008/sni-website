@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -56,6 +56,37 @@ const DEFAULT_HERO_PHOTOS = [
   'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=2560&q=95',
 ];
 
+const HERO_SLIDE_META = [
+  {
+    titleEn: 'Super Natural Intelligence',
+    titleTe: 'సూపర్ నేచురల్ ఇంటెలిజెన్స్',
+    subEn: 'A unified portal bringing together sacred worship resources, scripture study, fellowship updates, and connected ministry applications.',
+    subTe: 'ఆరాధన, సత్య వాక్య అధ్యయనం, కుటుంబ ఐక్యత మరియు సంస్థ అనుసంధానిత సేవలన్నింటికీ ఒకే ఏకీకృత కేంద్రం.',
+    target: '#portal-cards',
+  },
+  {
+    titleEn: 'Worship & Sacred Feasts',
+    titleTe: 'ఆరాధన & పవిత్ర పండుగలు',
+    subEn: 'Explore weekly Sabbath observances, annual feasts, New Songs praise collection, and reverent service orders.',
+    subTe: 'వారపు విశ్రాంతి దిన ఆరాధనలు, వార్షిక పండుగలు, నూతన కీర్తనలు మరియు ఆరాధనా క్రమములను వీక్షించండి.',
+    target: '/category/worship',
+  },
+  {
+    titleEn: 'Scripture & Truth',
+    titleTe: 'లేఖనముల సత్యం',
+    subEn: 'Dive into biblical prophecies, preaching outlines, clarifying truths, and structured personal reading plans.',
+    subTe: 'బైబిల్ ప్రవచనములు, సువార్త ప్రకటనా గ్రంథం మరియు దైనందిన బైబిల్ పఠన ప్రణాళికలను అధ్యయనం చేయండి.',
+    target: '/category/bible-truth',
+  },
+  {
+    titleEn: 'Global Mission & Programs',
+    titleTe: 'సువార్త సేవ & కార్యక్రమాలు',
+    subEn: 'Stay connected with Star Galaxy, Gospel Diary, sermons archive, and community activity milestones.',
+    subTe: 'స్టార్ గెలాక్సీ, సువార్త డైరీ, ప్రసంగాల లైబ్రరీ మరియు సంఘ కార్యక్రమాలతో ఎప్పుడూ అనుసంధానమై ఉండండి.',
+    target: '/category/program',
+  },
+];
+
 const getCachedHeroSettings = () => {
   try {
     const raw = localStorage.getItem(HERO_CACHE_KEY);
@@ -106,6 +137,8 @@ export default function Home() {
 
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isManuallyPaused, setIsManuallyPaused] = useState(false);
+  const [recentUpdates, setRecentUpdates] = useState([]);
 
   // Modal State
   const [isHeroModalOpen, setIsHeroModalOpen] = useState(false);
@@ -162,6 +195,30 @@ export default function Home() {
     };
   }, []);
 
+  // Load latest 3 updates for the Recent Updates bar below hero
+  useEffect(() => {
+    let isMounted = true;
+    async function loadRecent() {
+      try {
+        const snap = await getDocs(collection(db, 'page_contents'));
+        const items = [];
+        snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+        items.sort((a, b) => {
+          const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds || 0);
+          const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds || 0);
+          return tB - tA;
+        });
+        if (isMounted) setRecentUpdates(items.slice(0, 3));
+      } catch (err) {
+        console.warn('Could not load recent updates:', err);
+      }
+    }
+    loadRecent();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   // 2. Global Paste Handler when Hero Modal is Open
   useEffect(() => {
     if (!isHeroModalOpen) return;
@@ -193,13 +250,13 @@ export default function Home() {
 
   // 2. Auto-sliding timer
   useEffect(() => {
-    if (!heroSettings.autoSlide || isPaused || heroSettings.bgImages.length <= 1) return;
+    if (!heroSettings.autoSlide || isPaused || isManuallyPaused || heroSettings.bgImages.length <= 1) return;
     const timer = setInterval(() => {
       setCurrentSlideIndex((prev) => (prev + 1) % heroSettings.bgImages.length);
     }, heroSettings.slideInterval || 4500);
 
     return () => clearInterval(timer);
-  }, [heroSettings.autoSlide, isPaused, heroSettings.bgImages.length, heroSettings.slideInterval]);
+  }, [heroSettings.autoSlide, isPaused, isManuallyPaused, heroSettings.bgImages.length, heroSettings.slideInterval]);
 
   // Slide navigation
   const handlePrevSlide = (e) => {
@@ -403,13 +460,15 @@ export default function Home() {
     handleScrollTo('portal-cards');
   };
 
+  const activeMeta = HERO_SLIDE_META[currentSlideIndex % HERO_SLIDE_META.length];
+
   return (
     <div className="bg-[#F5F6F8] text-slate-900 selection:bg-amber-200 selection:text-slate-950 font-sans">
       {/* ============================================================== */}
       {/* 1. CINEMATIC EDITORIAL HERO BANNER (WATV Style)                */}
       {/* ============================================================== */}
       <section
-        className="relative w-full min-h-[460px] sm:min-h-[540px] lg:h-[600px] overflow-hidden flex items-end bg-slate-950 select-none group"
+        className="relative w-full min-h-[480px] sm:min-h-[560px] lg:h-[620px] overflow-hidden flex items-end bg-slate-950 select-none group"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
@@ -452,19 +511,19 @@ export default function Home() {
           </div>
         ))}
 
-        {/* Ambient Vignette Overlay - deep bottom gradient for crisp editorial white headline readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/10 pointer-events-none z-1"></div>
+        {/* Ambient Vignette Overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/15 pointer-events-none z-1"></div>
 
         {/* Previous Slide Arrow */}
         {heroSettings.bgImages.length > 1 && (
           <button
             type="button"
             onClick={handlePrevSlide}
-            className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-black/35 hover:bg-black/70 text-white flex items-center justify-center transition backdrop-blur-md border border-white/25 cursor-pointer shadow-xl hover:scale-110 active:scale-95"
+            className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/30 hover:bg-black/65 text-white flex items-center justify-center transition backdrop-blur-md border border-white/25 cursor-pointer shadow-lg hover:scale-105 active:scale-95"
             title="Previous Photo"
             aria-label="Previous Photo"
           >
-            <ChevronLeft className="w-6 h-6 -ml-0.5" />
+            <ChevronLeft className="w-5 h-5 -ml-0.5" />
           </button>
         )}
 
@@ -473,11 +532,11 @@ export default function Home() {
           <button
             type="button"
             onClick={handleNextSlide}
-            className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-black/35 hover:bg-black/70 text-white flex items-center justify-center transition backdrop-blur-md border border-white/25 cursor-pointer shadow-xl hover:scale-110 active:scale-95"
+            className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/30 hover:bg-black/65 text-white flex items-center justify-center transition backdrop-blur-md border border-white/25 cursor-pointer shadow-lg hover:scale-105 active:scale-95"
             title="Next Photo"
             aria-label="Next Photo"
           >
-            <ChevronRight className="w-6 h-6 ml-0.5" />
+            <ChevronRight className="w-5 h-5 ml-0.5" />
           </button>
         )}
 
@@ -493,121 +552,214 @@ export default function Home() {
                 });
                 setIsHeroModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/92 hover:bg-white text-[#0F294A] border border-white/70 backdrop-blur-md font-bold text-xs uppercase tracking-wider shadow-lg transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white/90 hover:bg-white text-slate-900 border border-white/60 backdrop-blur-md font-bold text-[11px] uppercase tracking-wider shadow-lg transition cursor-pointer"
             >
-              <Pencil className="w-3.5 h-3.5 text-[#9A6B16]" />
-              <span>Edit Hero Photos & Slideshow ({heroSettings.bgImages.length})</span>
+              <Pencil className="w-3 h-3 text-amber-700" />
+              <span>Edit Hero ({heroSettings.bgImages.length})</span>
             </button>
           </div>
         )}
 
-        {/* Hero Bottom Bar: Editorial Left Copy + Right Quick Search Widget */}
-        <div className="relative w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pb-8 sm:pb-12 z-10 flex flex-col lg:flex-row items-start lg:items-end justify-between gap-6">
-          {/* Bottom-Left Editorial Copy & Read More Pill */}
-          <div className="max-w-2xl space-y-3 sm:space-y-4">
-            <h1
-              className={`text-3xl sm:text-5xl lg:text-[52px] font-bold text-white leading-[1.08] tracking-tight drop-shadow-md ${
-                isTelugu ? 'font-krishna' : 'font-serif'
-              }`}
-            >
-              {isTelugu ? 'సూపర్ నేచురల్ ఇంటెలిజెన్స్' : 'Super Natural Intelligence'}
-            </h1>
-            <p
-              className={`text-xs sm:text-sm text-white/90 leading-relaxed max-w-xl drop-shadow-xs ${
-                isTelugu ? 'font-telugu' : ''
-              }`}
-            >
-              {isTelugu
-                ? 'ఆరాధన, సత్య వాక్య అధ్యయనం, కుటుంబ ఐక్యత మరియు సంస్థ అనుసంధానిత సేవలన్నింటికీ ఒకే ఏకీకృత కేంద్రం.'
-                : 'A unified portal bringing together sacred worship resources, scripture study, fellowship updates, and connected ministry applications.'}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => handleScrollTo('portal-cards')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white hover:bg-slate-100 text-slate-950 font-bold text-xs sm:text-[13px] transition shadow-lg cursor-pointer group"
+        {/* Hero Main Content Overlay */}
+        <div className="relative w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pb-10 sm:pb-14 z-10 flex flex-col justify-end gap-6">
+          <div className="flex flex-col lg:flex-row items-start lg:items-end justify-between gap-6">
+            {/* Bottom-Left Per-Slide Headline, Subtitle & Translucent Read More CTA */}
+            <div className="max-w-2xl space-y-3 sm:space-y-4">
+              <h1
+                className={`text-3xl sm:text-5xl lg:text-[52px] font-bold text-white leading-[1.08] tracking-tight drop-shadow-md ${
+                  isTelugu ? 'font-krishna' : 'font-serif'
+                }`}
               >
-                <span className={isTelugu ? 'font-telugu' : ''}>
-                  {isTelugu ? 'మరింత చదవండి' : 'Read more'}
-                </span>
-                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleScrollTo('photos-section')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-black/40 hover:bg-black/60 backdrop-blur-md border border-white/25 text-white font-semibold text-xs transition cursor-pointer"
+                {isTelugu ? activeMeta.titleTe : activeMeta.titleEn}
+              </h1>
+              <p
+                className={`text-xs sm:text-sm text-white/90 leading-relaxed max-w-lg drop-shadow-xs ${
+                  isTelugu ? 'font-telugu' : ''
+                }`}
               >
-                <ImageIcon className="w-3.5 h-3.5 text-amber-300" />
-                <span className={isTelugu ? 'font-telugu' : ''}>
-                  {isTelugu ? 'ఫొటో గ్యాలరీ' : 'Photo Gallery'}
-                </span>
-              </button>
+                {isTelugu ? activeMeta.subTe : activeMeta.subEn}
+              </p>
+
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeMeta.target.startsWith('#')) {
+                      handleScrollTo(activeMeta.target.slice(1));
+                    } else {
+                      navigate(activeMeta.target);
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-md bg-white/15 hover:bg-white text-white hover:text-slate-950 border border-white/60 backdrop-blur-sm font-semibold text-xs sm:text-[13px] transition shadow-md cursor-pointer group"
+                >
+                  <span className={isTelugu ? 'font-telugu' : ''}>
+                    {isTelugu ? 'మరింత చదవండి' : 'Read more'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </button>
+              </div>
             </div>
+
+            {/* Bottom-Right Floating Video / Media Showcase Card (WATV Style) */}
+            <a
+              href="/videos.html"
+              className="hidden sm:block w-56 md:w-64 rounded-xl overflow-hidden shadow-2xl border border-white/25 bg-slate-950/90 group/vid hover:scale-[1.02] transition-all shrink-0 mb-2 lg:mb-4"
+            >
+              <div className="relative h-28 md:h-32 w-full overflow-hidden">
+                <img
+                  src="https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=800&q=80"
+                  alt="SNI Media & Videos"
+                  className="w-full h-full object-cover group-hover/vid:scale-105 transition-transform duration-500"
+                />
+                <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-full bg-white/25 backdrop-blur-md border border-white/60 flex items-center justify-center text-white group-hover/vid:bg-white group-hover/vid:text-slate-950 transition-colors shadow-lg">
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
+                  </div>
+                </div>
+              </div>
+              <div className="px-3 py-2 flex items-center justify-between text-[11px] font-semibold text-white bg-[#141619]">
+                <span>{isTelugu ? 'SNI వీడియో & మీడియా' : 'SNI Media & Video'}</span>
+                <ArrowRight className="w-3 h-3 text-slate-400 group-hover/vid:text-white transition-colors" />
+              </div>
+            </a>
           </div>
 
-          {/* Bottom-Right Floating Quick Topic Tags + Search + Slide Dots */}
-          <div className="flex flex-col items-start lg:items-end gap-3 w-full sm:w-auto">
-            {heroSettings.bgImages.length > 1 && (
-              <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20 shadow-md">
+          {/* Bottom-Center Elongated Slide Indicators + Pause/Play Button */}
+          {heroSettings.bgImages.length > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <div className="inline-flex items-center gap-1.5 bg-black/30 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/15">
                 {heroSettings.bgImages.map((_, idx) => (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => setCurrentSlideIndex(idx)}
                     className={`transition-all duration-300 rounded-full cursor-pointer ${
                       idx === currentSlideIndex
-                        ? 'w-6 h-2 bg-white shadow-sm'
-                        : 'w-2 h-2 bg-white/50 hover:bg-white'
+                        ? 'w-7 h-1.5 bg-white shadow-xs'
+                        : 'w-2 h-1.5 bg-white/45 hover:bg-white/80'
                     }`}
-                    title={`Photo ${idx + 1}`}
+                    title={`Slide ${idx + 1}`}
                   />
                 ))}
-                <span className="text-[10px] font-bold text-white/80 ml-1">
-                  {currentSlideIndex + 1}/{heroSettings.bgImages.length}
-                </span>
-              </div>
-            )}
-
-            <div className="w-full sm:w-[320px] rounded-xl bg-black/45 backdrop-blur-md border border-white/20 p-2.5 shadow-xl space-y-2">
-              <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   type="button"
-                  onClick={() => navigate('/category/worship')}
-                  className="px-2.5 py-0.5 rounded-full bg-sky-500/85 hover:bg-sky-500 text-white text-[10.5px] font-bold transition cursor-pointer"
+                  onClick={() => setIsManuallyPaused((p) => !p)}
+                  className="ml-1.5 pl-1.5 border-l border-white/20 text-white/85 hover:text-white cursor-pointer flex items-center"
+                  title={isManuallyPaused ? 'Play slideshow' : 'Pause slideshow'}
+                  aria-label={isManuallyPaused ? 'Play slideshow' : 'Pause slideshow'}
                 >
-                  #Worship
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/page/worship/weekly-feasts')}
-                  className="px-2.5 py-0.5 rounded-full bg-amber-500/90 hover:bg-amber-500 text-slate-950 text-[10.5px] font-bold transition cursor-pointer"
-                >
-                  #Sabbath Day
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/category/bible-truth')}
-                  className="px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-[10.5px] font-semibold transition cursor-pointer"
-                >
-                  #Truth
+                  {isManuallyPaused ? (
+                    <Play className="w-3 h-3 fill-current" />
+                  ) : (
+                    <Pause className="w-3 h-3 fill-current" />
+                  )}
                 </button>
               </div>
-
-              <form onSubmit={handleHeroSearchSubmit} className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 pointer-events-none" />
-                <input
-                  type="text"
-                  value={heroSearch}
-                  onChange={(e) => setHeroSearch(e.target.value)}
-                  placeholder={isTelugu ? 'మీరు ఏమి తెలుసుకోవాలనుకుంటున్నారు?' : 'What would you like to know?'}
-                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/95 text-slate-900 placeholder-slate-500 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-400"
-                />
-              </form>
             </div>
-          </div>
+          )}
         </div>
       </section>
+
+      {/* ============================================================== */}
+      {/* 2. RECENT UPDATES STRIP + STRADDLING QUICK SEARCH BAR          */}
+      {/* ============================================================== */}
+      <div className="bg-white border-b border-slate-200 relative z-20">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-3.5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+          {/* Left: Recent Updates Strip */}
+          <div className="flex items-center gap-3 flex-wrap min-w-0 flex-1">
+            <span className="text-xs sm:text-sm font-extrabold text-slate-950 tracking-tight shrink-0">
+              {isTelugu ? 'తాజా అప్‌డేట్స్' : 'Recent Updates'}
+            </span>
+            <span className="hidden sm:inline-block h-4 w-px bg-slate-200 shrink-0" />
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              {recentUpdates.length > 0 ? (
+                recentUpdates.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 hover:text-slate-950 transition cursor-pointer max-w-[220px]"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-600 shrink-0" />
+                    <span className="truncate">
+                      {item.title || item.titleEn || item.titleTe || 'Update'}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/page/worship/sermons')}
+                    className="px-2.5 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Sermons Archive
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/page/worship/yearly-feasts')}
+                    className="px-2.5 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Sacred Feasts
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/page/program/stars')}
+                    className="px-2.5 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                  >
+                    Star Galaxy
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Right: Straddling Floating #Tag Pills + "What would you like to know?" Search */}
+          <div className="w-full sm:w-[340px] lg:-mt-9 shrink-0 space-y-1.5">
+            <div className="flex items-center justify-start lg:justify-end gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => navigate('/category/worship')}
+                className="px-2.5 py-0.5 rounded-full bg-sky-500 hover:bg-sky-600 text-white text-[10.5px] font-bold shadow-sm transition cursor-pointer"
+              >
+                #Worship
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/page/worship/weekly-feasts')}
+                className="px-2.5 py-0.5 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-[10.5px] font-bold shadow-sm transition cursor-pointer"
+              >
+                #Sabbath Day
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/category/bible-truth')}
+                className="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-950 text-white text-[10.5px] font-bold shadow-sm transition cursor-pointer"
+              >
+                #Truth
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleHeroSearchSubmit}
+              className="relative flex items-center bg-white rounded-full shadow-[0_8px_24px_rgba(15,41,74,0.12)] border border-slate-200 overflow-hidden"
+            >
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 pointer-events-none" />
+              <input
+                type="text"
+                value={heroSearch}
+                onChange={(e) => setHeroSearch(e.target.value)}
+                placeholder={isTelugu ? 'మీరు ఏమి తెలుసుకోవాలనుకుంటున్నారు?' : 'What would you like to know?'}
+                className="w-full pl-9 pr-4 py-2 text-xs text-slate-900 placeholder-slate-500 font-medium bg-transparent focus:outline-none"
+              />
+            </form>
+          </div>
+        </div>
+      </div>
 
       {/* ============================================================== */}
       {/* 2. PINTEREST-STYLE PORTAL CATEGORY SHOWCASE CARDS              */}
