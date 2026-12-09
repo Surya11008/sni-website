@@ -283,11 +283,15 @@ export default function DynamicPage() {
   const [targetPages, setTargetPages] = useState([]);
 
   // Notion Page states
-  const [icon, setIcon] = useState('📖');
+  const [icon, setIcon] = useState('');
   const [showCoverPicker, setShowCoverPicker] = useState(false);
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [docType, setDocType] = useState('');
   const [docComments, setDocComments] = useState([]);
+  const [editorSessionKey, setEditorSessionKey] = useState(() => `direct-${categorySlug}-${pageSlug}`);
+  const editorCounterRef = useRef(0);
+  const directDocCreatingRef = useRef(false);
+  const loadedDirectRouteRef = useRef('');
 
   // Collapsible sections for clean, simple writing experience
   const [showMediaAttachments, setShowMediaAttachments] = useState(false);
@@ -450,6 +454,19 @@ export default function DynamicPage() {
     setSelectedCalendarDate(null);
     setCalendarDateRange('all');
     setCalendarEventType('all');
+    setEditingItem(null);
+    setTitle('');
+    setDesc('');
+    setIcon('');
+    setImageUrl('');
+    setDocComments([]);
+    setShowCoverPicker(false);
+    setShowCalendarScheduler(false);
+    setAutoSaveStatus('idle');
+    directDocCreatingRef.current = false;
+    loadedDirectRouteRef.current = '';
+    editorCounterRef.current += 1;
+    setEditorSessionKey(`direct-${categorySlug}-${pageSlug}-${editorCounterRef.current}`);
     if (pageSlug === 'schedule') {
       setViewMode('calendar');
     } else if (['new-updates', 'events'].includes(pageSlug)) {
@@ -563,6 +580,10 @@ export default function DynamicPage() {
   // Open Form for Adding New Content (Supports pre-filling date from Calendar)
   const handleOpenAddForm = (initialDateStr = null) => {
     if (!isAdmin) return;
+    const validDate =
+      typeof initialDateStr === 'string' && /^\d{4}-\d{2}-\d{2}/.test(initialDateStr.trim())
+        ? initialDateStr.trim()
+        : '';
     setEditingItem(null);
     let restoredTitle = '';
     let restoredDesc = '';
@@ -582,7 +603,7 @@ export default function DynamicPage() {
     setDesc(restoredDesc);
     lastSavedSnapshotRef.current = JSON.stringify({ title: restoredTitle, desc: restoredDesc });
     setAutoSaveStatus(restoredTitle || restoredDesc ? 'draft' : 'idle');
-    setIcon(pageSlug === 'schedule' ? '🗓️' : pageSlug === 'events' ? '✨' : '📖');
+    setIcon('');
     setFontFamily('Inter');
     setContentFontFamily('Inter');
     setContentFontSize('16px');
@@ -594,18 +615,21 @@ export default function DynamicPage() {
     setWebsiteUrl('');
     setPrimaryPageSlug(pageSlug);
     setTargetPages([pageSlug]);
-    setEventDate(typeof initialDateStr === 'string' ? initialDateStr : '');
+    setEventDate(validDate);
     setEventTime('');
     setEventType(pageSlug === 'events' ? 'Sacred Assembly' : 'Worship Service');
     setEventLocation('');
     setRecurrence('none');
-    setShowCalendarScheduler(Boolean(initialDateStr) || isCalendarPage);
+    setShowCalendarScheduler(Boolean(validDate));
     setShowMediaAttachments(false);
     setShowMultiPageSelect(false);
     setShowCoverPicker(false);
     setShowIconPicker(false);
+    setDocComments([]);
+    editorCounterRef.current += 1;
+    setEditorSessionKey(`new-${pageSlug}-${editorCounterRef.current}`);
     setIsFormOpen(true);
-    window.scrollTo({ top: 350, behavior: 'smooth' });
+    window.scrollTo({ top: 120, behavior: 'smooth' });
   };
 
   // Direct media uploader supporting all image and video formats
@@ -647,7 +671,7 @@ export default function DynamicPage() {
     setEditingItem(item);
     setTitle(loadedTitle);
     setDesc(loadedDesc);
-    setIcon(item.icon || '📖');
+    setIcon(item.icon || '');
     setFontFamily(item.fontFamily || 'Inter');
     setContentFontFamily(item.contentFontFamily || item.fontFamily || 'Inter');
     setContentFontSize(item.contentFontSize || '16px');
@@ -667,13 +691,16 @@ export default function DynamicPage() {
     setEventType(item.eventType || 'Worship Service');
     setEventLocation(item.eventLocation || item.location || '');
     setRecurrence(item.recurrence || 'none');
-    setShowCalendarScheduler(Boolean(item.eventDate || item.eventTime || isCalendarPage));
+    setShowCalendarScheduler(Boolean(item.eventDate || item.eventTime));
     setShowMediaAttachments(Boolean(item.videoUrl || item.audioUrl || item.fileUrl || item.downloadUrl || item.websiteUrl || item.embedUrl));
     setShowMultiPageSelect(false);
     setShowCoverPicker(false);
     setShowIconPicker(false);
+    setDocComments(Array.isArray(item.comments) ? item.comments : []);
+    editorCounterRef.current += 1;
+    setEditorSessionKey(`edit-${item.id}-${editorCounterRef.current}`);
     setIsFormOpen(true);
-    window.scrollTo({ top: 350, behavior: 'smooth' });
+    window.scrollTo({ top: 120, behavior: 'smooth' });
   };
 
   // Toggle Pin to Top
@@ -738,14 +765,16 @@ export default function DynamicPage() {
       alert('Only Administrators are authorized to publish or modify content.');
       return;
     }
-    if (!title.trim()) {
-      alert('Please provide a title for the content.');
+    const resolvedTitle = title.trim() || pageTitle || 'New doc';
+    const plainDesc = (desc || '').replace(/<[^>]+>/g, '').trim();
+    if (!title.trim() && !plainDesc && !docComments.length && !imageUrl) {
+      alert('Please write some content or provide a title.');
       return;
     }
 
     setFormSubmitting(true);
     try {
-      const cleanTitle = cleanObjectReplacementChars(title.trim());
+      const cleanTitle = cleanObjectReplacementChars(resolvedTitle);
       const cleanDesc = cleanObjectReplacementChars(desc.trim());
 
       // Determine destination page and category for full file shift
@@ -759,11 +788,13 @@ export default function DynamicPage() {
         ? (targetPages.includes(destinationPageSlug) ? targetPages : [destinationPageSlug, ...targetPages])
         : [destinationPageSlug];
 
+      const isDirectContext = !isFormOpen || Boolean(editingItem?.isPageDoc);
       const payload = {
         categorySlug: destinationCategorySlug,
         pageSlug: destinationPageSlug,
         targetPages: finalTargetPages,
-        icon: icon || '📖',
+        ...(isDirectContext ? { isPageDoc: true } : {}),
+        icon: icon || '',
         fontFamily: fontFamily || 'Inter',
         contentFontFamily: contentFontFamily || fontFamily || 'Inter',
         contentFontSize: contentFontSize || '16px',
@@ -780,6 +811,8 @@ export default function DynamicPage() {
         downloadUrl: downloadUrl.trim() || null,
         websiteUrl: websiteUrl.trim() || null,
         embedUrl: websiteUrl.trim() || null,
+        comments: Array.isArray(docComments) ? docComments : [],
+        authorName: userProfile?.displayName || currentUser?.displayName || currentUser?.email?.split('@')[0] || 'SNI Member',
         eventDate: eventDate.trim() || null,
         eventTime: eventTime.trim() || null,
         eventType: eventType || 'Worship Service',
@@ -797,22 +830,38 @@ export default function DynamicPage() {
         if (activeArticle?.id === editingItem.id) {
           setActiveArticle(updatedItem);
         }
+        setEditingItem(isDirectContext && !isFormOpen ? updatedItem : null);
       } else {
         // CREATE new document
         payload.createdAt = serverTimestamp();
         payload.authorEmail = currentUser?.email || 'admin@sni.org.in';
-        await addDoc(collection(db, 'page_contents'), payload);
+        const docRef = await addDoc(collection(db, 'page_contents'), payload);
+        if (isDirectContext && !isFormOpen) {
+          loadedDirectRouteRef.current = `${categorySlug}/${pageSlug}`;
+          setEditingItem({ id: docRef.id, ...payload });
+        } else {
+          setEditingItem(null);
+        }
       }
 
-      // Reset and close in-page editor + clear draft cache
+      // Clear draft cache and sync cache
       try {
         localStorage.removeItem(`sni_note_draft_${categorySlug}_${pageSlug}`);
       } catch {
         // ignore
       }
-      setAutoSaveStatus('idle');
-      setIsFormOpen(false);
-      setEditingItem(null);
+      lastSavedSnapshotRef.current = JSON.stringify({
+        title: cleanTitle,
+        desc: cleanDesc,
+        icon: icon || '',
+        imageUrl: imageUrl || '',
+        comments: Array.isArray(docComments) ? docComments : [],
+      });
+      setAutoSaveStatus('saved');
+      if (isFormOpen) {
+        setIsFormOpen(false);
+        setEditingItem(null);
+      }
       invalidatePageContentsCache();
       await fetchPageContents();
 
@@ -826,55 +875,6 @@ export default function DynamicPage() {
       setFormSubmitting(false);
     }
   };
-
-  // Debounced Auto-Save for editing notes (Firestore) and new drafts (localStorage)
-  useEffect(() => {
-    if (!isFormOpen || !isAdmin) return;
-    const currentSnapshot = JSON.stringify({ title, desc });
-    if (currentSnapshot === lastSavedSnapshotRef.current) return;
-
-    const plainText = (desc || '').replace(/<[^>]+>/g, '').trim();
-    if (!title.trim() && !plainText) return;
-
-    if (editingItem?.id) {
-      const timer = setTimeout(async () => {
-        setAutoSaveStatus('saving');
-        try {
-          const cleanT = cleanObjectReplacementChars(title.trim() || 'Untitled');
-          const cleanD = cleanObjectReplacementChars(desc.trim());
-          await updateDoc(doc(db, 'page_contents', editingItem.id), {
-            title: cleanT,
-            titleEn: cleanT,
-            titleTe: cleanT,
-            desc: cleanD,
-            descEn: cleanD,
-            descTe: cleanD,
-            updatedAt: serverTimestamp(),
-          });
-          lastSavedSnapshotRef.current = currentSnapshot;
-          setAutoSaveStatus('saved');
-        } catch (err) {
-          console.warn('Auto-save skipped:', err);
-          setAutoSaveStatus('idle');
-        }
-      }, 1800);
-      return () => clearTimeout(timer);
-    }
-
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(
-          `sni_note_draft_${categorySlug}_${pageSlug}`,
-          JSON.stringify({ title, desc, savedAt: Date.now() })
-        );
-        lastSavedSnapshotRef.current = currentSnapshot;
-        setAutoSaveStatus('draft');
-      } catch {
-        // ignore quota errors
-      }
-    }, 900);
-    return () => clearTimeout(timer);
-  }, [isFormOpen, isAdmin, editingItem, title, desc, categorySlug, pageSlug]);
 
   // Copy schedule details
   const handleCopySchedule = (item, e) => {
@@ -1005,6 +1005,171 @@ export default function DynamicPage() {
   const subpages = getSubpages ? getSubpages(categorySlug, pageSlug) : [];
   const breadcrumbChain = getPageBreadcrumbChain ? getPageBreadcrumbChain(categorySlug, pageSlug) : [];
 
+  const directSavedDoc =
+    !loading && !subpages.length && contents.length === 1 && contents[0]?.isPageDoc ? contents[0] : null;
+  const isDirectEmptyPage =
+    isAdmin && !loading && !activeArticle && !isFormOpen && !subpages.length && contents.length === 0;
+  const isDirectSingleDocEditable =
+    isAdmin && !loading && !activeArticle && !isFormOpen && Boolean(directSavedDoc);
+  const showDirectCanvas = isDirectEmptyPage || isDirectSingleDocEditable;
+  const showUnifiedEditor = (isAdmin && isFormOpen) || showDirectCanvas;
+
+  // Hydrate direct inline Notion document when returning to a single-doc page
+  useEffect(() => {
+    if (!isDirectSingleDocEditable || !directSavedDoc) return;
+    const routeKey = `${categorySlug}/${pageSlug}`;
+    if (loadedDirectRouteRef.current === routeKey) return;
+    loadedDirectRouteRef.current = routeKey;
+
+    const loadedTitle = cleanObjectReplacementChars(directSavedDoc.title || directSavedDoc.titleEn || '');
+    const loadedDesc = cleanObjectReplacementChars(directSavedDoc.desc || directSavedDoc.content || '');
+    const loadedComments = Array.isArray(directSavedDoc.comments) ? directSavedDoc.comments : [];
+    lastSavedSnapshotRef.current = JSON.stringify({
+      title: loadedTitle,
+      desc: loadedDesc,
+      icon: directSavedDoc.icon || '',
+      imageUrl: directSavedDoc.imageUrl || '',
+      comments: loadedComments,
+    });
+    setEditingItem(directSavedDoc);
+    setTitle(loadedTitle);
+    setDesc(loadedDesc);
+    setIcon(directSavedDoc.icon || '');
+    setImageUrl(directSavedDoc.imageUrl || '');
+    setDocComments(loadedComments);
+    editorCounterRef.current += 1;
+    setEditorSessionKey(`loaded-${directSavedDoc.id}-${editorCounterRef.current}`);
+  }, [isDirectSingleDocEditable, directSavedDoc, categorySlug, pageSlug]);
+
+  // Show direct inline page doc cleanly for public readers
+  useEffect(() => {
+    if (!isAdmin && directSavedDoc && !activeArticle) {
+      setActiveArticle(directSavedDoc);
+    }
+  }, [isAdmin, directSavedDoc, activeArticle]);
+
+  // Unified Debounced Auto-Save (Firestore auto-save for direct pages & edited items)
+  useEffect(() => {
+    if (!showUnifiedEditor || !isAdmin) return;
+    const currentSnapshot = JSON.stringify({ title, desc, icon, imageUrl, comments: docComments });
+    if (currentSnapshot === lastSavedSnapshotRef.current) return;
+
+    const plainText = (desc || '').replace(/<[^>]+>/g, '').trim();
+    if (!title.trim() && !plainText && !docComments.length && !imageUrl) return;
+
+    const timer = setTimeout(async () => {
+      setAutoSaveStatus('saving');
+      const cleanT = cleanObjectReplacementChars(title.trim() || pageTitle || 'New doc');
+      const cleanD = cleanObjectReplacementChars(desc.trim());
+
+      if (editingItem?.id) {
+        try {
+          const updates = {
+            title: cleanT,
+            titleEn: cleanT,
+            titleTe: cleanT,
+            desc: cleanD,
+            descEn: cleanD,
+            descTe: cleanD,
+            icon: icon || '',
+            imageUrl: imageUrl.trim() || null,
+            comments: Array.isArray(docComments) ? docComments : [],
+            updatedAt: serverTimestamp(),
+          };
+          await updateDoc(doc(db, 'page_contents', editingItem.id), updates);
+          setContents((prev) =>
+            prev.map((item) => (item.id === editingItem.id ? { ...item, ...updates } : item))
+          );
+          invalidatePageContentsCache();
+          lastSavedSnapshotRef.current = currentSnapshot;
+          setAutoSaveStatus('saved');
+        } catch (err) {
+          console.warn('Auto-save skipped:', err);
+          setAutoSaveStatus('idle');
+        }
+        return;
+      }
+
+      if (showDirectCanvas && !directDocCreatingRef.current) {
+        directDocCreatingRef.current = true;
+        try {
+          const payload = {
+            categorySlug,
+            pageSlug,
+            targetPages: [pageSlug],
+            isPageDoc: true,
+            icon: icon || '',
+            fontFamily: fontFamily || 'Inter',
+            contentFontFamily: contentFontFamily || fontFamily || 'Inter',
+            contentFontSize: contentFontSize || '16px',
+            title: cleanT,
+            titleEn: cleanT,
+            titleTe: cleanT,
+            desc: cleanD,
+            descEn: cleanD,
+            descTe: cleanD,
+            imageUrl: imageUrl.trim() || null,
+            comments: Array.isArray(docComments) ? docComments : [],
+            authorName:
+              userProfile?.displayName ||
+              currentUser?.displayName ||
+              currentUser?.email?.split('@')[0] ||
+              'SNI Member',
+            authorEmail: currentUser?.email || 'admin@sni.org.in',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          const docRef = await addDoc(collection(db, 'page_contents'), payload);
+          const createdItem = { id: docRef.id, ...payload };
+          loadedDirectRouteRef.current = `${categorySlug}/${pageSlug}`;
+          setEditingItem(createdItem);
+          setContents([createdItem]);
+          invalidatePageContentsCache();
+          lastSavedSnapshotRef.current = currentSnapshot;
+          setAutoSaveStatus('saved');
+        } catch (err) {
+          console.warn('Direct page auto-save error:', err);
+          setAutoSaveStatus('idle');
+        } finally {
+          directDocCreatingRef.current = false;
+        }
+        return;
+      }
+
+      try {
+        localStorage.setItem(
+          `sni_note_draft_${categorySlug}_${pageSlug}`,
+          JSON.stringify({ title, desc, savedAt: Date.now() })
+        );
+        lastSavedSnapshotRef.current = currentSnapshot;
+        setAutoSaveStatus('draft');
+      } catch {
+        // ignore quota errors
+      }
+    }, 1400);
+
+    return () => clearTimeout(timer);
+  }, [
+    showUnifiedEditor,
+    showDirectCanvas,
+    isAdmin,
+    editingItem,
+    title,
+    desc,
+    icon,
+    imageUrl,
+    docComments,
+    categorySlug,
+    pageSlug,
+    pageTitle,
+    fontFamily,
+    contentFontFamily,
+    contentFontSize,
+    userProfile?.displayName,
+    currentUser?.displayName,
+    currentUser?.email,
+  ]);
+
   // Helper to extract YouTube video ID for responsive embed
   const getYouTubeEmbedUrl = (url) => {
     if (!url) return null;
@@ -1052,70 +1217,9 @@ export default function DynamicPage() {
       {/* 2. Main Editorial Content Area */}
       <div className="w-full max-w-[1160px] mx-auto px-4 sm:px-6 md:px-8 pt-6 pb-14 space-y-6">
 
-        {/* NOTION-STYLE DOCUMENT EDITOR (Matches Notion New Doc Architecture) */}
-        {isAdmin && isFormOpen && (
-          <div className="mb-12 bg-white dark:bg-[#191919] animate-in fade-in duration-200">
-            {/* 1. Minimal Notion Top Breadcrumb & Share/Publish Bar */}
-            <div className="h-11 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 text-[13px] select-none mb-2">
-              <div className="flex items-center gap-1.5 text-neutral-400 dark:text-neutral-500 truncate">
-                <Link to={`/category/${categorySlug}`} className="hover:text-neutral-800 dark:hover:text-neutral-200 transition">
-                  {categoryTitle}
-                </Link>
-                <span>/</span>
-                <span className="text-neutral-800 dark:text-neutral-200 font-medium truncate flex items-center gap-1.5">
-                  <span>{pageTitle}</span>
-                  {primaryPageSlug && primaryPageSlug !== pageSlug && (
-                    <span className="text-amber-700 dark:text-amber-300 font-medium text-[11px] bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded">
-                      ➜ Shifted to: {currentPrimaryTitle}
-                    </span>
-                  )}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="text-[12px] text-neutral-400 dark:text-neutral-500 hidden sm:inline">
-                  {autoSaveStatus === 'saving'
-                    ? 'Saving...'
-                    : autoSaveStatus === 'saved'
-                      ? 'Edited just now'
-                      : 'Edited just now'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.removeItem(`sni_note_draft_${categorySlug}_${pageSlug}`);
-                    } catch {
-                      // ignore
-                    }
-                    setAutoSaveStatus('idle');
-                    setIsFormOpen(false);
-                    setEditingItem(null);
-                  }}
-                  className="px-2.5 py-1 rounded text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-900 dark:hover:text-neutral-100 text-[12px] font-medium transition cursor-pointer"
-                >
-                  Discard
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveContent}
-                  disabled={formSubmitting}
-                  className="px-3 py-1 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium text-[12px] transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>
-                    {formSubmitting
-                      ? 'Saving...'
-                      : primaryPageSlug && primaryPageSlug !== pageSlug
-                      ? `Save & Shift to ${currentPrimaryTitle}`
-                      : editingItem
-                      ? 'Save Changes'
-                      : 'Publish'}
-                  </span>
-                </button>
-              </div>
-            </div>
-
+        {/* DIRECT INLINE NOTION PAGE CANVAS (No separate popup/form) */}
+        {showUnifiedEditor && (
+          <div className="mb-8 bg-white dark:bg-[#191919] animate-in fade-in duration-150">
             {/* Notion Embed & Link Preview Drawer */}
             <NotionEmbedDrawer
               isOpen={showEmbedDrawer}
@@ -1142,14 +1246,16 @@ export default function DynamicPage() {
               />
             )}
 
-            {/* 3. Toolbar & Document Content (Centered 780px Notion Column) */}
-            <div className="mx-auto max-w-[780px] pb-16">
+            {/* 3. Toolbar & Direct Free-Writing Document Surface (Centered 780px Notion Column) */}
+            <div className="mx-auto max-w-[780px] pb-12">
               <NotionToolbar
+                key={`tb-${editorSessionKey}`}
                 initialData={{ icon, title }}
                 onTitleChange={setTitle}
                 onIconChange={setIcon}
                 pageTitle={pageTitle}
                 primaryPageTitle={currentPrimaryTitle}
+                titlePlaceholder={showDirectCanvas ? (pageTitle || 'New doc') : 'New doc'}
                 editable={true}
                 onToggleMedia={() => setShowMediaAttachments(!showMediaAttachments)}
                 onToggleMultiPage={() => setShowMultiPageSelect(!showMultiPageSelect)}
@@ -1171,11 +1277,52 @@ export default function DynamicPage() {
                 onToggleCover={() => setShowCoverPicker((v) => !v)}
                 comments={docComments}
                 onAddComment={(c) => setDocComments((prev) => [...prev, c])}
+                rightActions={
+                  <div className="flex items-center gap-2 text-[12px]">
+                    {(autoSaveStatus === 'saving' || autoSaveStatus === 'saved' || editingItem?.id) && (
+                      <span className="text-neutral-400 dark:text-neutral-500">
+                        {autoSaveStatus === 'saving'
+                          ? 'Saving...'
+                          : autoSaveStatus === 'saved'
+                            ? 'Saved'
+                            : 'Edited just now'}
+                      </span>
+                    )}
+                    {isFormOpen && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          try {
+                            localStorage.removeItem(`sni_note_draft_${categorySlug}_${pageSlug}`);
+                          } catch {
+                            // ignore
+                          }
+                          setAutoSaveStatus('idle');
+                          setIsFormOpen(false);
+                          setEditingItem(null);
+                        }}
+                        className="px-2 py-0.5 rounded text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-800 dark:hover:text-neutral-200 font-medium transition cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    {(isFormOpen || title.trim() || (desc || '').replace(/<[^>]+>/g, '').trim()) && (
+                      <button
+                        type="button"
+                        onClick={handleSaveContent}
+                        disabled={formSubmitting}
+                        className="px-2.5 py-0.5 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium transition cursor-pointer disabled:opacity-50"
+                      >
+                        {formSubmitting ? 'Saving...' : 'Save'}
+                      </button>
+                    )}
+                  </div>
+                }
               />
 
-              {/* Schedule & Calendar Details Drawer */}
-              {(showCalendarScheduler || isCalendarPage) && (
-                <div className="mx-6 md:mx-12 mt-3 p-5 rounded-3xl bg-gradient-to-br from-amber-50/60 via-white to-slate-50 border border-amber-200/90 shadow-xs space-y-4 text-xs animate-in fade-in duration-150">
+              {/* Optional Schedule Drawer (Only when user explicitly toggles Schedule) */}
+              {showCalendarScheduler && (
+                <div className="mx-6 md:mx-12 mt-3 p-4 rounded-xl bg-neutral-50/80 dark:bg-white/[0.03] border border-black/[0.08] dark:border-white/[0.08] space-y-4 text-xs animate-in fade-in duration-150">
                   <div className="flex items-center justify-between border-b border-amber-200/60 pb-2.5">
                     <div className="flex items-center gap-2 font-black text-slate-800">
                       <CalendarDays className="w-4 h-4 text-[#C59B27]" />
@@ -1699,9 +1846,10 @@ export default function DynamicPage() {
                 </div>
               )}
 
-              {/* 4. BlockNote Notion Block Editor (Snippet 2 & 3) */}
+              {/* 4. BlockNote Notion Block Editor */}
               <div className="px-6 md:px-12 py-2">
                 <NotionEditor
+                  key={editorSessionKey}
                   ref={notionEditorRef}
                   initialContent={desc}
                   onChange={setDesc}
@@ -1711,41 +1859,6 @@ export default function DynamicPage() {
                   contentFontSize={contentFontSize}
                   saveStatus={autoSaveStatus}
                 />
-              </div>
-
-              {/* 5. Bottom Notion Action Bar */}
-              <div className="mx-6 md:mx-12 pt-5 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.removeItem(`sni_note_draft_${categorySlug}_${pageSlug}`);
-                    } catch {
-                      // ignore
-                    }
-                    setAutoSaveStatus('idle');
-                    setIsFormOpen(false);
-                    setEditingItem(null);
-                  }}
-                  className="px-3 py-1.5 rounded text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-800 dark:hover:text-neutral-200 font-medium text-xs cursor-pointer transition"
-                >
-                  Discard
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveContent}
-                  disabled={formSubmitting}
-                  className="px-4 py-1.5 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>
-                    {formSubmitting
-                      ? 'Saving...'
-                      : editingItem
-                      ? 'Save Changes'
-                      : 'Publish'}
-                  </span>
-                </button>
               </div>
             </div>
           </div>
@@ -2447,7 +2560,7 @@ export default function DynamicPage() {
               );
             })}
           </div>
-        ) : contents.length > 0 ? (
+        ) : contents.length > 0 && !showDirectCanvas ? (
           /* Cards Grid: clicking any card opens the article in-page */
           <div className="space-y-4">
             {/* Calendar & Schedule Tracking Hub - Admin Only */}
@@ -3208,8 +3321,8 @@ export default function DynamicPage() {
               </div>
             )}
           </div>
-        ) : (
-          /* Notion Empty State (Snippet 1) with Calendar integration */
+        ) : !showUnifiedEditor ? (
+          /* Notion Empty State (Read-only fallback when non-admin views an empty page) */
           <div className="space-y-6">
             {isAdmin && isCalendarPage && showAdminCalendar && (
               <CalendarScheduleHub
@@ -3237,7 +3350,7 @@ export default function DynamicPage() {
               onCreate={isAdmin ? handleOpenAddForm : null}
             />
           </div>
-        )}
+        ) : null}
 
         {/* Add Subpage Modal */}
         <AddSubpageModal

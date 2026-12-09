@@ -755,51 +755,7 @@ export default function ContentDetailPage() {
           const currentPrimaryTitle = primaryPageObj?.title || (primaryPageSlug ? formatSlugToTitle(primaryPageSlug) : '') || subPageTitle;
 
           return isAdmin && isEditing && (
-            <div className="mb-12 bg-white dark:bg-[#191919] animate-in fade-in duration-200">
-              {/* 1. Minimal Notion Top Breadcrumb & Save Bar */}
-              <div className="h-11 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3 text-[13px] select-none mb-2">
-                <div className="flex items-center gap-1.5 text-neutral-400 dark:text-neutral-500 truncate">
-                  <Link to={`/category/${currentCategorySlug}`} className="hover:text-neutral-800 dark:hover:text-neutral-200 transition">{categoryTitle}</Link>
-                  <span>/</span>
-                  <span className="text-neutral-800 dark:text-neutral-200 font-medium truncate flex items-center gap-1.5">
-                    <span>{subPageTitle}</span>
-                    {primaryPageSlug && primaryPageSlug !== (article?.pageSlug || paramPageSlug) && (
-                      <span className="text-amber-700 dark:text-amber-300 font-medium text-[11px] bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded">
-                        ➜ Shifted to: {currentPrimaryTitle}
-                      </span>
-                    )}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <span className="text-[12px] text-neutral-400 dark:text-neutral-500 hidden sm:inline">
-                    {autoSaveStatus === 'saving' ? 'Saving...' : 'Edited just now'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(false)}
-                    className="px-2.5 py-1 rounded text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-900 dark:hover:text-neutral-100 text-[12px] font-medium transition cursor-pointer"
-                  >
-                    Discard
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleUpdate}
-                    disabled={submitting}
-                    className="px-3 py-1 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium text-[12px] transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>
-                      {submitting
-                        ? 'Saving...'
-                        : primaryPageSlug && primaryPageSlug !== (article?.pageSlug || paramPageSlug)
-                        ? `Save & Shift to ${currentPrimaryTitle}`
-                        : 'Save Changes'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
+            <div className="mb-10 bg-white dark:bg-[#191919] animate-in fade-in duration-150">
               {/* Notion Embed & Link Preview Drawer */}
               <NotionEmbedDrawer
                 isOpen={showEmbedDrawer}
@@ -827,7 +783,7 @@ export default function ContentDetailPage() {
               )}
 
               {/* 3. Toolbar & Document Content */}
-              <div className="mx-auto max-w-[780px] pb-12">
+              <div className="mx-auto max-w-[780px] pb-10">
                 <NotionToolbar
                   initialData={{ icon, title }}
                   onTitleChange={setTitle}
@@ -851,6 +807,28 @@ export default function ContentDetailPage() {
                   onToggleCover={() => setShowCoverPicker((v) => !v)}
                   comments={docComments}
                   onAddComment={(c) => setDocComments((prev) => [...prev, c])}
+                  rightActions={
+                    <div className="flex items-center gap-2 text-[12px]">
+                      <span className="text-neutral-400 dark:text-neutral-500 hidden sm:inline">
+                        {autoSaveStatus === 'saving' ? 'Saving...' : 'Edited just now'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditing(false)}
+                        className="px-2 py-0.5 rounded text-neutral-500 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-neutral-800 dark:hover:text-neutral-200 font-medium transition cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleUpdate}
+                        disabled={submitting}
+                        className="px-2.5 py-0.5 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium transition cursor-pointer disabled:opacity-50"
+                      >
+                        {submitting ? 'Saving...' : 'Save'}
+                      </button>
+                    </div>
+                  }
                 />
 
                 {/* Page Destination & Full Shift Drawer */}
@@ -1023,35 +1001,6 @@ export default function ContentDetailPage() {
                   contentFontFamily={contentFontFamily}
                   saveStatus={autoSaveStatus}
                 />
-              </div>
-
-              {/* 5. Bottom Notion Action Bar */}
-              <div className="mx-6 md:mx-12 pt-5 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="text-xs font-medium text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 transition cursor-pointer"
-                >
-                  Discard
-                </button>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleUpdate}
-                    disabled={submitting}
-                    className="px-4 py-1.5 rounded-[5px] bg-[#2383E2] hover:bg-[#1a73cc] text-white font-medium text-xs transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>
-                      {submitting
-                        ? 'Saving...'
-                        : primaryPageSlug && primaryPageSlug !== (article?.pageSlug || paramPageSlug)
-                        ? `Save & Shift to ${currentPrimaryTitle}`
-                        : 'Save Changes'}
-                    </span>
-                  </button>
-                </div>
               </div>
             </div>
           </div>

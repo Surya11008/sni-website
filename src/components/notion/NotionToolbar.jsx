@@ -47,15 +47,17 @@ export function NotionToolbar({
   onToggleCover,
   comments = [],
   onAddComment,
+  titlePlaceholder = 'New doc',
+  rightActions = null,
 }) {
-  const [icon, setIcon] = useState(initialData.icon || '📖');
+  const [icon, setIcon] = useState(initialData.icon || '');
   const [title, setTitle] = useState(cleanObjectReplacementChars(initialData.title || initialData.titleEn || ''));
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [showFontPicker, setShowFontPicker] = useState(false);
   const [showFontSizeDropdown, setShowFontSizeDropdown] = useState(false);
   const [fontPickerTarget, setFontPickerTarget] = useState('title'); // 'title' | 'content'
   const [showExtraProperties, setShowExtraProperties] = useState(Boolean(hasSchedule || hasMedia));
-  const [showIconBadge, setShowIconBadge] = useState(Boolean(initialData.icon));
+  const showIconBadge = Boolean(icon);
   const [commentText, setCommentText] = useState('');
   const [createdTimeLabel] = useState(() => {
     try {
@@ -104,8 +106,8 @@ export function NotionToolbar({
   const [prevIncoming, setPrevIncoming] = useState({ icon: incomingIcon, title: incomingTitle });
   if (incomingIcon !== prevIncoming.icon || incomingTitle !== prevIncoming.title) {
     setPrevIncoming({ icon: incomingIcon, title: incomingTitle });
-    if (incomingIcon) setIcon(incomingIcon);
-    if (incomingTitle) setTitle(incomingTitle);
+    if (incomingIcon !== prevIncoming.icon) setIcon(incomingIcon);
+    if (incomingTitle !== prevIncoming.title) setTitle(incomingTitle);
   }
 
   useEffect(() => {
@@ -154,18 +156,16 @@ export function NotionToolbar({
     <div className="pt-4 pb-3 space-y-3 group/header">
       {/* Subtle Hover / Top Action Row: Add icon · Add cover · Customize layout */}
       {editable && (
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[#9B9A97]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9B9A97]">
+          <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <button
               type="button"
-              onClick={() => {
-                setShowIconBadge(true);
-                setShowIconPicker((v) => !v);
-              }}
+              onClick={() => setShowIconPicker((v) => !v)}
               className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
             >
               <Smile className="w-3.5 h-3.5" />
-              <span>{showIconBadge ? 'Change icon' : 'Add icon'}</span>
+              <span>{showIconBadge && icon ? 'Change icon' : 'Add icon'}</span>
             </button>
             {showIconPicker && (
               <div className="absolute left-0 top-full mt-2 z-50">
@@ -198,12 +198,15 @@ export function NotionToolbar({
             <LayoutTemplate className="w-3.5 h-3.5" />
             <span>Customize layout</span>
           </button>
+          </div>
+
+          {rightActions && <div className="flex items-center gap-2 shrink-0">{rightActions}</div>}
         </div>
       )}
 
       {/* Optional Icon + Borderless Large Notion Title */}
       <div className="space-y-2">
-        {(showIconBadge || !editable) && (
+        {icon && (
           <div className="inline-block">
             {editable ? (
               <button
@@ -226,7 +229,7 @@ export function NotionToolbar({
             type="text"
             value={title}
             onChange={handleTitleChange}
-            placeholder="New doc"
+            placeholder={titlePlaceholder}
             style={{ fontFamily: `'${fontFamily}', sans-serif` }}
             className="w-full text-3xl sm:text-4xl font-bold text-[#37352F] bg-transparent border-none outline-none focus:ring-0 placeholder:text-[#D3D1CB] py-0.5 leading-tight tracking-tight"
           />
