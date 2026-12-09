@@ -480,13 +480,14 @@ export default function DynamicPage() {
       if (currentFetchSlugRef.current !== slug) return;
 
       const relevantSlugs = getDescendantSlugs(slug);
+      const relevantSet = new Set(relevantSlugs.map((s) => s.toLowerCase()));
       const allItems = [];
       const matchingItems = [];
       snapshot.forEach((d) => {
         const itemObj = { id: d.id, ...d.data() };
         allItems.push(itemObj);
-        const matchesSlug = relevantSlugs.includes(itemObj.pageSlug);
-        const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.some((tp) => relevantSlugs.includes(tp));
+        const matchesSlug = itemObj.pageSlug && relevantSet.has(itemObj.pageSlug.toLowerCase());
+        const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.some((tp) => tp && relevantSet.has(tp.toLowerCase()));
         if (matchesSlug || matchesTargetPages) {
           matchingItems.push(itemObj);
         }
@@ -527,14 +528,11 @@ export default function DynamicPage() {
       setLoading(true);
       // Then instantly repopulate from cache (including all descendant subpages) if available
       if (globalContentsCache) {
-        const relevantSlugs = getDescendantSlugs(pageSlug);
-        const items = [];
-        globalContentsCache.forEach((d) => {
-          const matchesSlug = relevantSlugs.includes(d.pageSlug);
-          const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => relevantSlugs.includes(tp));
-          if (matchesSlug || matchesTargetPages) {
-            items.push(d);
-          }
+        const relevantSet = new Set(getDescendantSlugs(pageSlug).map((s) => s.toLowerCase()));
+        const items = globalContentsCache.filter((d) => {
+          const matchesSlug = d.pageSlug && relevantSet.has(d.pageSlug.toLowerCase());
+          const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => tp && relevantSet.has(tp.toLowerCase()));
+          return matchesSlug || matchesTargetPages;
         });
         items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
         setContents(items);
@@ -548,14 +546,11 @@ export default function DynamicPage() {
   // Re-filter cached contents whenever portal_pages finishes loading and expands descendant subpage slugs
   useEffect(() => {
     if (!pageSlug || !globalContentsCache) return;
-    const relevantSlugs = getDescendantSlugs(pageSlug);
-    const items = [];
-    globalContentsCache.forEach((d) => {
-      const matchesSlug = relevantSlugs.includes(d.pageSlug);
-      const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => relevantSlugs.includes(tp));
-      if (matchesSlug || matchesTargetPages) {
-        items.push(d);
-      }
+    const relevantSet = new Set(getDescendantSlugs(pageSlug).map((s) => s.toLowerCase()));
+    const items = globalContentsCache.filter((d) => {
+      const matchesSlug = d.pageSlug && relevantSet.has(d.pageSlug.toLowerCase());
+      const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => tp && relevantSet.has(tp.toLowerCase()));
+      return matchesSlug || matchesTargetPages;
     });
     items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
     setContents(items);
@@ -2048,13 +2043,19 @@ export default function DynamicPage() {
             {/* Subpage Editorial Sections */}
             {subpages.map((subPage, idx) => {
               const subTitle = isTelugu ? subPage.titleTe : subPage.titleEn;
+              const childSubpages = getSubpages
+                ? getSubpages(categorySlug, subPage.pageSlug)
+                : (allAvailablePages || []).filter(
+                    (p) => (p.parentPageSlug || '').toLowerCase() === (subPage.pageSlug || '').toLowerCase()
+                  );
               const limitCount = idx === 0 ? 5 : 4;
               const subSlugs = getDescendantSlugs(subPage.pageSlug);
+              const subSlugSet = new Set(subSlugs.map((s) => s.toLowerCase()));
               const subPageContents = contents
                 .filter(
                   (item) =>
-                    subSlugs.includes(item.pageSlug) ||
-                    (Array.isArray(item.targetPages) && item.targetPages.some((tp) => subSlugs.includes(tp)))
+                    (item.pageSlug && subSlugSet.has(item.pageSlug.toLowerCase())) ||
+                    (Array.isArray(item.targetPages) && item.targetPages.some((tp) => tp && subSlugSet.has(tp.toLowerCase())))
                 )
                 .slice(0, limitCount);
               const isCollapsed = Boolean(collapsedSections[subPage.pageSlug]);
@@ -2068,23 +2069,39 @@ export default function DynamicPage() {
                 >
                   {/* Section Heading & Collapse Toggle */}
                   <div className="flex items-center justify-between gap-4 mb-5">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <Link
-                        to={`/page/${categorySlug}/${subPage.pageSlug}`}
-                        className={`text-xl sm:text-[22px] font-bold text-slate-950 hover:text-[#0F294A] tracking-tight transition-colors ${
-                          isTelugu ? 'font-telugu' : ''
-                        }`}
-                      >
-                        {subTitle}
-                      </Link>
-                      {subPageContents.length > 0 && (
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-3 flex-wrap">
                         <Link
                           to={`/page/${categorySlug}/${subPage.pageSlug}`}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-900 transition"
+                          className={`text-xl sm:text-[22px] font-bold text-slate-950 hover:text-[#0F294A] tracking-tight transition-colors ${
+                            isTelugu ? 'font-telugu' : ''
+                          }`}
                         >
-                          <span>{isTelugu ? 'అన్నీ' : 'All'}</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
+                          {subTitle}
                         </Link>
+                        {subPageContents.length > 0 && (
+                          <Link
+                            to={`/page/${categorySlug}/${subPage.pageSlug}`}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-slate-900 transition"
+                          >
+                            <span>{isTelugu ? 'అన్నీ' : 'All'}</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
+                      </div>
+
+                      {childSubpages.length > 0 && !isCollapsed && (
+                        <div className="flex items-center gap-x-4 gap-y-1 flex-wrap mt-1.5">
+                          {childSubpages.slice(0, 8).map((child) => (
+                            <Link
+                              key={child.pageSlug}
+                              to={`/page/${categorySlug}/${child.pageSlug}`}
+                              className="text-xs font-medium text-slate-500 hover:text-slate-950 hover:underline transition"
+                            >
+                              {child.title || (isTelugu ? child.titleTe : child.titleEn)}
+                            </Link>
+                          ))}
+                        </div>
                       )}
                     </div>
 
@@ -2152,25 +2169,42 @@ export default function DynamicPage() {
                   {/* Section Content Body */}
                   {!isCollapsed && (
                     subPageContents.length === 0 ? (
-                      <div className="py-7 px-4 bg-slate-50/70 rounded text-center flex flex-col items-center justify-center gap-2">
-                        <p className="text-xs text-slate-500">
-                          No articles published in {subTitle} yet.
-                        </p>
-                        {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPrimaryPageSlug(subPage.pageSlug);
-                              setEditingItem(null);
-                              setIsFormOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F294A] hover:underline cursor-pointer"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Write Note</span>
-                          </button>
-                        )}
-                      </div>
+                      childSubpages.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 pt-1">
+                          {childSubpages.map((nested) => (
+                            <Link
+                              key={nested.pageSlug}
+                              to={`/page/${categorySlug}/${nested.pageSlug}`}
+                              className="group p-4 rounded border border-slate-200 hover:border-slate-400 bg-white transition flex items-center justify-between gap-3"
+                            >
+                              <span className="text-sm font-semibold text-slate-900 group-hover:text-[#0F294A] truncate">
+                                {nested.title || (isTelugu ? nested.titleTe : nested.titleEn)}
+                              </span>
+                              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 shrink-0" />
+                            </Link>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="py-7 px-4 bg-slate-50/70 rounded text-center flex flex-col items-center justify-center gap-2">
+                          <p className="text-xs text-slate-500">
+                            No articles published in {subTitle} yet.
+                          </p>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPrimaryPageSlug(subPage.pageSlug);
+                                setEditingItem(null);
+                                setIsFormOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F294A] hover:underline cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Write Note</span>
+                            </button>
+                          )}
+                        </div>
+                      )
                     ) : idx === 0 ? (
                       /* FIRST SECTION: WATV 2-Up + 3-Up Featured Editorial Grid */
                       <div>

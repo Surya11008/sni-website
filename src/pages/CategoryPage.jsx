@@ -25,10 +25,32 @@ export default function CategoryPage() {
   const { isTelugu, getText, getPlainDesc } = useLanguage();
   const navigate = useNavigate();
 
-  const { portalStructure, getSubpages } = usePortal();
+  const { portalStructure, allAvailablePages, getSubpages } = usePortal();
   const [categoryContents, setCategoryContents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState({});
+
+  const getDescendantSlugs = (rootSlug) => {
+    if (!rootSlug) return [];
+    const pool = [...(allAvailablePages || []), ...(portalStructure.find((c) => c.categorySlug === categorySlug)?.pages || [])];
+    const result = [rootSlug];
+    const seen = new Set([rootSlug.toLowerCase()]);
+    const queue = [rootSlug];
+    while (queue.length > 0) {
+      const curr = (queue.shift() || '').toLowerCase();
+      pool.forEach((p) => {
+        if ((p.parentPageSlug || '').toLowerCase() === curr && p.pageSlug) {
+          const low = p.pageSlug.toLowerCase();
+          if (!seen.has(low)) {
+            seen.add(low);
+            result.push(p.pageSlug);
+            queue.push(p.pageSlug);
+          }
+        }
+      });
+    }
+    return result;
+  };
 
   const toggleSection = (slug) => {
     setCollapsedSections((prev) => ({
@@ -60,10 +82,7 @@ export default function CategoryPage() {
         const snap = await getDocs(collection(db, 'page_contents'));
         const items = [];
         snap.forEach((d) => {
-          const data = d.data();
-          if (data.categorySlug === categorySlug || (Array.isArray(data.targetPages) && data.targetPages.length > 0)) {
-            items.push({ id: d.id, ...data });
-          }
+          items.push({ id: d.id, ...d.data() });
         });
 
         // Sort by date or createdAt desc
@@ -186,13 +205,21 @@ export default function CategoryPage() {
                 : (currentCategory.pages || []).filter(
                     (p) => (p.parentPageSlug || '').toLowerCase() === (subPage.pageSlug || '').toLowerCase()
                   );
-              const subpageSlugs = [subPage.pageSlug, ...childSubpages.map((c) => c.pageSlug)];
+              const nestedGrandchildren = childSubpages.flatMap((child) =>
+                getSubpages
+                  ? getSubpages(categorySlug, child.pageSlug)
+                  : (currentCategory.pages || []).filter(
+                      (p) => (p.parentPageSlug || '').toLowerCase() === (child.pageSlug || '').toLowerCase()
+                    )
+              );
+              const allDescendantSlugs = getDescendantSlugs(subPage.pageSlug);
+              const descendantSet = new Set(allDescendantSlugs.map((s) => s.toLowerCase()));
               const limitCount = idx === 0 ? 5 : 4;
               const subPageContents = categoryContents
                 .filter(
                   (item) =>
-                    subpageSlugs.includes(item.pageSlug) ||
-                    (Array.isArray(item.targetPages) && item.targetPages.some((tp) => subpageSlugs.includes(tp)))
+                    (item.pageSlug && descendantSet.has(item.pageSlug.toLowerCase())) ||
+                    (Array.isArray(item.targetPages) && item.targetPages.some((tp) => tp && descendantSet.has(tp.toLowerCase())))
                 )
                 .slice(0, limitCount);
 
@@ -237,6 +264,15 @@ export default function CategoryPage() {
                               className="text-xs font-medium text-slate-500 hover:text-slate-950 hover:underline transition"
                             >
                               {child.title || (isTelugu ? child.titleTe : child.titleEn)}
+                            </Link>
+                          ))}
+                          {nestedGrandchildren.slice(0, 6).map((gc) => (
+                            <Link
+                              key={gc.pageSlug}
+                              to={`/page/${categorySlug}/${gc.pageSlug}`}
+                              className="text-xs font-medium text-slate-400 hover:text-slate-900 hover:underline transition"
+                            >
+                              {gc.title || (isTelugu ? gc.titleTe : gc.titleEn)}
                             </Link>
                           ))}
                           {childSubpages.length > 8 && (
@@ -290,20 +326,37 @@ export default function CategoryPage() {
                   {/* Section Content Body */}
                   {!isCollapsed && (
                     subPageContents.length === 0 ? (
-                      <div className="py-7 px-4 bg-slate-50/70 rounded text-center flex flex-col items-center justify-center gap-2">
-                        <p className="text-xs text-slate-500">
-                          No articles published in {subTitle} yet.
-                        </p>
-                        {isAdmin && (
-                          <Link
-                            to={`/page/${categorySlug}/${subPage.pageSlug}?new=true`}
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F294A] hover:underline"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Write Note</span>
-                          </Link>
-                        )}
-                      </div>
+                      childSubpages.length > 0 || nestedGrandchildren.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 pt-1">
+                          {[...childSubpages, ...nestedGrandchildren].map((nested) => (
+                            <Link
+                              key={nested.pageSlug}
+                              to={`/page/${categorySlug}/${nested.pageSlug}`}
+                              className="group p-4 rounded border border-slate-200 hover:border-slate-400 bg-white transition flex items-center justify-between gap-3"
+                            >
+                              <span className="text-sm font-semibold text-slate-900 group-hover:text-[#0F294A] truncate">
+                                {nested.title || (isTelugu ? nested.titleTe : nested.titleEn)}
+                              </span>
+                              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-900 shrink-0" />
+                            </Link>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="py-7 px-4 bg-slate-50/70 rounded text-center flex flex-col items-center justify-center gap-2">
+                          <p className="text-xs text-slate-500">
+                            No articles published in {subTitle} yet.
+                          </p>
+                          {isAdmin && (
+                            <Link
+                              to={`/page/${categorySlug}/${subPage.pageSlug}?new=true`}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F294A] hover:underline"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Write Note</span>
+                            </Link>
+                          )}
+                        </div>
+                      )
                     ) : idx === 0 ? (
                       /* FIRST SECTION: WATV 2-Up + 3-Up Featured Editorial Grid */
                       <div>
