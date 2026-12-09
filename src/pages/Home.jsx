@@ -4,6 +4,7 @@ import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
+import HomeCategoryCards from '../components/HomeCategoryCards';
 import { normalizeImageUrl } from '../components/notion/NotionCover';
 import {
   Image as ImageIcon,
@@ -461,7 +462,7 @@ export default function Home() {
         )}
 
         {/* Hero Bottom Bar: Photo Gallery button + Slide Dots Indicators */}
-        <div className="relative w-full max-w-[1720px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 pb-8 sm:pb-10 z-10 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4">
+        <div className="relative w-full max-w-[1720px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 pb-20 sm:pb-28 z-10 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4">
           {/* Photo Gallery Link Button */}
           <button
             onClick={() => handleScrollTo('photos-section')}
@@ -498,9 +499,14 @@ export default function Home() {
       </section>
 
       {/* ============================================================== */}
-      {/* 2. DYNAMIC PHOTO SHOWCASE & VISUAL GALLERY                     */}
+      {/* 2. PINTEREST-STYLE PORTAL CATEGORY SHOWCASE CARDS              */}
       {/* ============================================================== */}
-      <div id="photos-section" className="bg-[#F8FAFC]">
+      <HomeCategoryCards />
+
+      {/* ============================================================== */}
+      {/* 3. DYNAMIC PHOTO SHOWCASE & VISUAL GALLERY                     */}
+      {/* ============================================================== */}
+      <div id="photos-section" className="bg-[#F8FAFC] border-t border-slate-200/80">
         <PhotoGalleryManager
           targetPage="home"
           sectionTitleEn="Featured Photos & Visual Gallery"
