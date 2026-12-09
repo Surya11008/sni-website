@@ -8,14 +8,15 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
-  Compass,
   ExternalLink,
   FileText,
-  Flame,
   Globe,
-  Music,
-  Play,
+  LayoutGrid,
+  List as ListIcon,
+  Plus,
+  Search,
   Sparkles,
+  Table2,
   Tv,
 } from 'lucide-react';
 
@@ -30,25 +31,28 @@ const CATEGORY_IMAGES = {
   more: 'https://images.unsplash.com/photo-1458668383970-8ddd3927deed?auto=format&fit=crop&w=1000&q=85',
 };
 
-const DEFAULT_FALLBACK_IMAGES = [
-  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=85',
-];
+const PASTEL_TAGS = {
+  worship: 'bg-[#DBEDDB] text-[#1C3829]',
+  'bible-truth': 'bg-[#D3E5EF] text-[#183347]',
+  family: 'bg-[#E8DEEE] text-[#412454]',
+  grow: 'bg-[#FDECC8] text-[#402C1B]',
+  'go-come': 'bg-[#FFE2DD] text-[#5D1715]',
+  program: 'bg-[#F5E0E9] text-[#4C2337]',
+  home: 'bg-[#E3E2E0] text-[#32302C]',
+  more: 'bg-[#EEE0DA] text-[#442A1E]',
+};
 
 function extractMediaThumb(post, fallbackIdx = 0) {
   if (post?.imageUrl) return post.imageUrl;
   const html = post?.content || post?.contentEn || '';
   const ytMatch = html.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=))([\w-]{11})/);
-  if (ytMatch) {
-    return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
-  }
+  if (ytMatch) return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
   const imgMatch = html.match(/<img[^>]+src=["']([^"']+)["']/i);
   if (imgMatch) return imgMatch[1];
+  const keys = Object.values(CATEGORY_IMAGES);
   return (
     CATEGORY_IMAGES[(post?.categorySlug || '').toLowerCase()] ||
-    DEFAULT_FALLBACK_IMAGES[fallbackIdx % DEFAULT_FALLBACK_IMAGES.length]
+    keys[fallbackIdx % keys.length]
   );
 }
 
@@ -58,7 +62,7 @@ function formatPostDate(post) {
   if (raw?.toDate) d = raw.toDate();
   else if (raw?.seconds) d = new Date(raw.seconds * 1000);
   else if (raw) d = new Date(raw);
-  if (!d || Number.isNaN(d.getTime())) return 'Latest';
+  if (!d || Number.isNaN(d.getTime())) return 'Recent';
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
@@ -67,12 +71,15 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
   const { isCategoryPermitted, isPagePermitted } = useAuth();
   const { isTelugu } = useLanguage();
   const navigate = useNavigate();
-  const [mediaTab, setMediaTab] = useState('recent');
+
+  const [viewMode, setViewMode] = useState('table'); // 'table' | 'gallery' | 'list'
+  const [activeCatFilter, setActiveCatFilter] = useState('all');
+  const [dbSearch, setDbSearch] = useState('');
 
   const permitted = (portalStructure || []).filter(isCategoryPermitted);
   if (permitted.length === 0) return null;
 
-  const enrichCategory = (cat) => {
+  const categories = permitted.map((cat) => {
     const slug = (cat.categorySlug || '').toLowerCase();
     const allPages = (cat.pages || []).filter((p) =>
       typeof isPagePermitted === 'function' ? isPagePermitted(cat.categorySlug, p) : true
@@ -95,782 +102,365 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       allPages,
       rootPages,
       title,
-      desc: desc || 'Explore worship orders, scripture guides, and community updates.',
-      image: CATEGORY_IMAGES[slug] || DEFAULT_FALLBACK_IMAGES[0],
+      desc: desc || 'Structured notes, sermons, and study sections.',
+      image: CATEGORY_IMAGES[slug] || CATEGORY_IMAGES.worship,
       targetUrl,
     };
-  };
+  });
 
-  const categories = permitted.map(enrichCategory);
-  const totalPagesCount = categories.reduce((acc, c) => acc + c.allPages.length, 0);
+  // Build database rows from live Firestore page_contents
+  const filteredRows = recentUpdates
+    .filter((item) => {
+      const catLow = (item.categorySlug || '').toLowerCase();
+      if (activeCatFilter !== 'all' && catLow !== activeCatFilter) return false;
+      if (dbSearch.trim()) {
+        const q = dbSearch.trim().toLowerCase();
+        const titleStr = (item.title || item.titleEn || item.titleTe || '').toLowerCase();
+        const pageStr = (item.pageSlug || '').toLowerCase();
+        return titleStr.includes(q) || pageStr.includes(q) || catLow.includes(q);
+      }
+      return true;
+    })
+    .slice(0, viewMode === 'table' ? 12 : 9);
 
-  // Build 4 highlight cards for Band 2 ("Recent Updates")
-  const top4Updates = recentUpdates.slice(0, 4);
-  const recentCards =
-    top4Updates.length >= 4
-      ? top4Updates.map((item, idx) => ({
-          id: item.id,
-          category: (item.pageSlug || item.categorySlug || 'Update').replace(/-/g, ' '),
-          title: item.title || item.titleEn || item.titleTe || 'Sacred Update',
-          date: formatPostDate(item),
-          image: extractMediaThumb(item, idx),
-          url: `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`,
-        }))
-      : [
-          ...top4Updates.map((item, idx) => ({
-            id: item.id,
-            category: (item.pageSlug || item.categorySlug || 'Update').replace(/-/g, ' '),
-            title: item.title || item.titleEn || item.titleTe || 'Sacred Update',
-            date: formatPostDate(item),
-            image: extractMediaThumb(item, idx),
-            url: `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`,
-          })),
-          ...categories.slice(0, Math.max(0, 4 - top4Updates.length)).map((c) => ({
-            id: `cat-${c.categorySlug}`,
-            category: c.title,
-            title: c.rootPages[0]?.titleEn || `${c.title} Overview & Guides`,
-            date: `${c.allPages.length} Sections`,
-            image: c.image,
-            url: c.targetUrl,
-          })),
-        ].slice(0, 4);
-
-  // Quick 4 intro items directly below Recent Updates (WATV 4-column Intro row)
-  const introStrip = [
-    {
-      title: isTelugu ? 'SNI పరిచయం' : 'Introduction to SNI',
-      desc: isTelugu
-        ? 'ఆరాధన, బైబిల్ సత్యం మరియు విశ్వాసుల ఐక్యత కోసం రూపొందించిన వేదిక.'
-        : 'Unified portal bringing together sacred worship resources, truth study notes, and ministry updates.',
-      url: '/category/worship',
-      badge: 'SNI',
-      accent: 'bg-sky-50 text-sky-700',
-    },
-    {
-      title: isTelugu ? 'ప్రశ్నలు & జవాబులు' : 'Sermons & Worship Orders',
-      desc: isTelugu
-        ? 'ప్రతి సబ్బాతు మరియు వార్షిక పండుగల ఆరాధన క్రమములను తెలుసుకోండి.'
-        : 'Read weekly Sabbath services, sermons, prayers, and sacred feast observances in clean structure.',
-      url: '/page/worship/sermons',
-      badge: 'Q&A',
-      accent: 'bg-amber-50 text-amber-700',
-    },
-    {
-      title: isTelugu ? 'లేఖనముల సత్యం' : 'Introduction to the Truth',
-      desc: isTelugu
-        ? 'బైబిల్ ప్రవచనాలు మరియు సువార్త సత్య బోధనల సమగ్ర వివరణలు చదవండి.'
-        : 'Study foundational biblical prophecies, clarifying teachings, and structured reading companions.',
-      url: '/category/bible-truth',
-      badge: 'Bible',
-      accent: 'bg-indigo-50 text-indigo-700',
-    },
-    {
-      title: isTelugu ? 'నూతన కీర్తనలు & మీడియా' : 'New Songs & Media Archive',
-      desc: isTelugu
-        ? 'భక్తి గీతాలు, వీడియో సందేశాలు మరియు సువార్త డైరీ విశేషాలను వీక్షించండి.'
-        : 'Listen to praise collections, sermons, and video recordings shared across fellowships.',
-      url: '/page/worship/new-songs',
-      badge: 'Media',
-      accent: 'bg-emerald-50 text-emerald-700',
-    },
-  ];
-
-  // Band 3 ("Portal News / Featured Sections") 4 photo cards
-  const featuredNewsCards = categories.slice(0, 4).map((cat, idx) => ({
-    key: cat.categorySlug,
-    tag: `${cat.allPages.length} Subpages`,
-    title: cat.title,
-    desc: cat.desc,
-    date: `${cat.rootPages.length} Core Modules`,
-    image: cat.image || DEFAULT_FALLBACK_IMAGES[idx % DEFAULT_FALLBACK_IMAGES.length],
-    url: cat.targetUrl,
-  }));
-
-  // 4 Ecosystem Quick Boxes below Band 3 (WATV "Official Website ↗" row)
   const officialApps = [
-    {
-      title: 'Star Galaxy',
-      desc: 'Explore interactive spiritual milestones, fellowship coordination, and Star Galaxy tools.',
-      url: 'https://star.sni.org.in',
-      external: true,
-      icon: Sparkles,
-    },
-    {
-      title: 'Eva Portal',
-      desc: 'Access connected Eva ministry workflows, member resources, and community announcements.',
-      url: 'https://eva.sni.org.in',
-      external: true,
-      icon: Globe,
-    },
-    {
-      title: 'Gospel Diary',
-      desc: 'Record testimonies, daily spiritual reflections, and ministry goals alongside fellowship events.',
-      url: '/gospel-diary',
-      external: true,
-      icon: BookOpen,
-    },
-    {
-      title: 'SNI Videos Archive',
-      desc: 'Watch curated sermons, worship sessions, choir recordings, and featured fellowship videos.',
-      url: '/videos.html',
-      external: true,
-      icon: Tv,
-    },
-  ];
-
-  // Band 4: 4 Full-Width Edge-to-Edge Vertical Category Pillars (WATV "Global Conferences / Ministries / Partnership / Education")
-  const fourPillars = [
-    {
-      title: isTelugu ? 'ఆరాధన & పండుగలు' : 'Sacred Worship',
-      desc: isTelugu
-        ? 'వారపు విశ్రాంతి దినం, వార్షిక పండుగలు మరియు ఆరాధనా క్రమములు.'
-        : 'Weekly Sabbath services, annual feasts, orders, and praise collections.',
-      image: CATEGORY_IMAGES.worship,
-      bgTop: 'bg-[#1D4ED8]',
-      url: '/category/worship',
-    },
-    {
-      title: isTelugu ? 'సత్య వాక్యం' : 'Bible & Truth',
-      desc: isTelugu
-        ? 'లోతైన లేఖన అధ్యయనం, ప్రవచన గ్రంథాలు మరియు ఉపదేశాలు.'
-        : 'Clarifying truths, prophetic books, and structured scripture reading plans.',
-      image: CATEGORY_IMAGES['bible-truth'],
-      bgTop: 'bg-[#0F294A]',
-      url: '/category/bible-truth',
-    },
-    {
-      title: isTelugu ? 'కుటుంబ సహవాసం' : 'Family & Fellowship',
-      desc: isTelugu
-        ? 'కుటుంబ ఆత్మీయ ఐక్యత, యువత మరియు సంఘ సహవాస వనరులు.'
-        : 'Unity among members, testimonies, family wisdom, and mutual encouragement.',
-      image: CATEGORY_IMAGES.family,
-      bgTop: 'bg-[#0E4A6F]',
-      url: '/category/family',
-    },
-    {
-      title: isTelugu ? 'సువార్త సేవ' : 'Mission & Grow',
-      desc: isTelugu
-        ? 'సువార్త ప్రయాణం, శిక్షణ కార్యక్రమాలు మరియు ప్రపంచ సేవా వేదికలు.'
-        : 'Connected outreach modules, training guides, and global gospel initiatives.',
-      image: CATEGORY_IMAGES['go-come'],
-      bgTop: 'bg-[#1E3A5F]',
-      url: '/category/go-come',
-    },
-  ];
-
-  // Band 5 Right Side: SNI Media Cast 4-card grid filtered cleanly per mediaTab
-  const getMediaCastCards = () => {
-    const tabMatches = (item) => {
-      const slug = `${item.categorySlug || ''} ${item.pageSlug || ''}`.toLowerCase();
-      if (mediaTab === 'recent') return true;
-      if (mediaTab === 'worship') return slug.includes('worship') || slug.includes('feast') || slug.includes('order');
-      if (mediaTab === 'sermons') return slug.includes('sermon') || slug.includes('vs-te') || slug.includes('mx') || slug.includes('lale') || slug.includes('scds');
-      if (mediaTab === 'bible') return slug.includes('bible') || slug.includes('truth') || slug.includes('sabbath-school');
-      return slug.includes(mediaTab);
-    };
-
-    const filtered = recentUpdates.filter(tabMatches);
-    const tabFallbacks = {
-      recent: [
-        { id: 'r1', title: 'Sabbath Service Orders & Readings', badge: 'WORSHIP', image: CATEGORY_IMAGES.worship, url: '/page/worship/orders' },
-        { id: 'r2', title: 'Sermons & Scripture Expositions', badge: 'SERMONS', image: CATEGORY_IMAGES['bible-truth'], url: '/page/worship/sermons' },
-        { id: 'r3', title: 'Annual Sacred Feasts Calendar', badge: 'FEASTS', image: CATEGORY_IMAGES.family, url: '/page/worship/yearly-feasts' },
-        { id: 'r4', title: 'Sabbath School Curriculum Archive', badge: 'STUDY', image: CATEGORY_IMAGES.grow, url: '/page/worship/sabbath-school' },
-      ],
-      worship: [
-        { id: 'w1', title: 'Weekly Sabbath Service Orders', badge: 'ORDERS', image: CATEGORY_IMAGES.worship, url: '/page/worship/orders' },
-        { id: 'w2', title: 'Morning & Sabbath Prayers', badge: 'PRAYERS', image: CATEGORY_IMAGES.family, url: '/page/worship/prayers' },
-        { id: 'w3', title: 'New Songs & Praise Lyrics', badge: 'NEW SONGS', image: CATEGORY_IMAGES.grow, url: '/page/worship/new-songs' },
-        { id: 'w4', title: 'Weekly & Annual Sacred Feasts', badge: 'FEASTS', image: CATEGORY_IMAGES.home, url: '/page/worship/yearly-feasts' },
-      ],
-      sermons: [
-        { id: 's1', title: 'Telugu & English Sermon Messages', badge: 'SERMONS', image: CATEGORY_IMAGES['bible-truth'], url: '/page/worship/sermons' },
-        { id: 's2', title: 'Worship Audio & Video Archive', badge: 'VIDEOS', image: CATEGORY_IMAGES.worship, url: '/videos.html' },
-        { id: 's3', title: 'Festival Prophetic Sermons', badge: 'FEASTS', image: CATEGORY_IMAGES.program, url: '/page/worship/yearly-feasts' },
-        { id: 's4', title: 'Sabbath Service Expositions', badge: 'SABBATH', image: CATEGORY_IMAGES.more, url: '/page/worship/weekly-feasts' },
-      ],
-      bible: [
-        { id: 'b1', title: 'Introduction to the Bible & Truth', badge: 'TRUTH', image: CATEGORY_IMAGES['bible-truth'], url: '/category/bible-truth' },
-        { id: 'b2', title: 'Sabbath School Curriculum Archive', badge: 'STUDY', image: CATEGORY_IMAGES.grow, url: '/page/worship/sabbath-school' },
-        { id: 'b3', title: 'Biblical Feasts & Covenant Prophecy', badge: 'PROPHECY', image: CATEGORY_IMAGES['go-come'], url: '/page/worship/yearly-feasts' },
-        { id: 'b4', title: 'Scripture Word Search Reference', badge: 'SEARCH', image: CATEGORY_IMAGES.home, url: '/category/bible-truth' },
-      ],
-    };
-
-    const cards = filtered.slice(0, 4).map((item, idx) => ({
-      id: item.id,
-      title: item.title || item.titleEn || item.titleTe || 'SNI Message',
-      badge: (item.pageSlug || 'Featured').toUpperCase(),
-      image: extractMediaThumb(item, idx),
-      url: `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`,
-    }));
-
-    const fallbacks = tabFallbacks[mediaTab] || tabFallbacks.recent;
-    for (const fb of fallbacks) {
-      if (cards.length >= 4) break;
-      cards.push(fb);
-    }
-    return cards.slice(0, 4);
-  };
-
-  const mediaCards = getMediaCastCards();
-
-  // Band 7: Minimalist 8-item Services Icon Matrix
-  const portalServices = [
-    { label: 'Sabbath Orders', icon: FileText, url: '/page/worship/orders' },
-    { label: 'Daily Prayers', icon: Flame, url: '/page/worship/prayers' },
-    { label: 'New Songs', icon: Music, url: '/page/worship/new-songs' },
-    { label: 'Sermons Library', icon: Tv, url: '/page/worship/sermons' },
-    { label: 'Annual Feasts', icon: Sparkles, url: '/page/worship/yearly-feasts' },
-    { label: 'Weekly Feasts', icon: Calendar, url: '/page/worship/weekly-feasts' },
-    { label: 'Sabbath School', icon: BookOpen, url: '/page/worship/sabbath-school' },
-    { label: 'Service Schedule', icon: Compass, url: '/page/worship/schedule' },
-  ];
-
-  // Band 8: Bottom 4 Light Feature Showcase Cards (WATV footer cards)
-  const bottomShowcase = [
-    {
-      title: isTelugu ? 'ఆరాధన కేంద్రం' : 'Worship Hub',
-      desc: 'Weekly Sabbath orders, songs of praise, prayers, and sacred feast guides.',
-      image: CATEGORY_IMAGES.worship,
-      url: '/category/worship',
-      tint: 'from-slate-50 to-slate-100',
-    },
-    {
-      title: isTelugu ? 'బైబిల్ & సత్యం' : 'Scripture & Truth',
-      desc: 'Explore prophecy books, gospel doctrine, and verse-by-verse teaching notes.',
-      image: CATEGORY_IMAGES['bible-truth'],
-      url: '/category/bible-truth',
-      tint: 'from-amber-50/50 to-stone-100',
-    },
-    {
-      title: isTelugu ? 'SNI వీడియో కాస్ట్' : 'SNI Media Cast',
-      desc: 'Watch worship broadcasts, sermons, and special events anytime online.',
-      image: CATEGORY_IMAGES.family,
-      url: '/videos.html',
-      external: true,
-      tint: 'from-sky-50/70 to-slate-100',
-    },
-    {
-      title: isTelugu ? 'అన్ని విభాగాలు' : 'All Portal Sections',
-      desc: 'Navigate every active category, year archive, and fellowship calendar.',
-      image: CATEGORY_IMAGES.program,
-      url: '/category/program',
-      tint: 'from-slate-50 to-sky-50/60',
-    },
+    { name: 'Star Galaxy', url: 'https://star.sni.org.in', icon: Sparkles, desc: 'Interactive workspace & stars' },
+    { name: 'Eva Portal', url: 'https://eva.sni.org.in', icon: Globe, desc: 'Ministry updates & links' },
+    { name: 'Gospel Diary', url: '/diary.html', icon: BookOpen, desc: 'Daily journal & notes' },
+    { name: 'Videos Archive', url: '/videos.html', icon: Tv, desc: 'Recorded sermons & sessions' },
   ];
 
   return (
-    <div id="portal-cards" className="bg-white font-sans text-slate-900">
+    <div id="portal-cards" className="w-full max-w-[1080px] mx-auto px-4 sm:px-8 pb-12 space-y-12 font-sans text-[#37352F]">
       {/* ================================================================ */}
-      {/* 1. RECENT UPDATES — 4-COLUMN PHOTO CARDS + 4-COLUMN INTRO ROW    */}
+      {/* 1. NOTION DATABASE: NOTES, SERMONS & PORTAL RECORDS              */}
       {/* ================================================================ */}
-      <section className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-10">
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-            {isTelugu ? 'తాజా అప్‌డేట్స్' : 'Recent Updates'}
-          </h2>
+      <section className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-base">🗂️</span>
+            <h2 className="text-sm font-semibold text-[#37352F]">
+              {isTelugu ? 'పోర్టల్ డేటాబేస్ & తాజా నోట్స్' : 'Portal Content Database'}
+            </h2>
+            <span className="text-[11px] font-medium text-[#787774] px-1.5 py-0.5 rounded bg-[rgba(55,53,47,0.06)]">
+              {totalPublishedCount || recentUpdates.length} records
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Inline Database Filter Input */}
+            <div className="relative flex items-center">
+              <Search className="w-3.5 h-3.5 text-[#9B9A97] absolute left-2.5 pointer-events-none" />
+              <input
+                type="text"
+                value={dbSearch}
+                onChange={(e) => setDbSearch(e.target.value)}
+                placeholder="Filter..."
+                className="pl-7 pr-2.5 py-1 rounded-md border border-[#E9E9E7] bg-white text-xs text-[#37352F] placeholder-[#9B9A97] focus:outline-none focus:border-[#2383E2] w-36 sm:w-44"
+              />
+            </div>
+
+            <Link
+              to="/notes"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#2383E2] hover:bg-[#0070D7] text-white text-xs font-medium transition shadow-2xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Notion Database View Tabs + Category Filter Pills */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E9E9E7] pb-1.5">
+          <div className="flex items-center gap-1">
+            {[
+              { id: 'table', label: 'Table', icon: Table2 },
+              { id: 'gallery', label: 'Gallery', icon: LayoutGrid },
+              { id: 'list', label: 'List', icon: ListIcon },
+            ].map((tab) => {
+              const TabIcon = tab.icon;
+              const active = viewMode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setViewMode(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
+                    active
+                      ? 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-semibold'
+                      : 'text-[#787774] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
+                  }`}
+                >
+                  <TabIcon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setActiveCatFilter('all')}
+              className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition ${
+                activeCatFilter === 'all'
+                  ? 'bg-[#37352F] text-white'
+                  : 'text-[#787774] hover:bg-[rgba(55,53,47,0.06)]'
+              }`}
+            >
+              All
+            </button>
+            {categories.slice(0, 5).map((c) => (
+              <button
+                key={c.slug}
+                type="button"
+                onClick={() => setActiveCatFilter(c.slug)}
+                className={`px-2 py-0.5 rounded text-[11px] font-medium cursor-pointer transition ${
+                  activeCatFilter === c.slug
+                    ? 'bg-[#37352F] text-white'
+                    : 'text-[#787774] hover:bg-[rgba(55,53,47,0.06)]'
+                }`}
+              >
+                {c.title}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* VIEW 1: AUTHENTIC NOTION TABLE VIEW */}
+        {viewMode === 'table' && (
+          <div className="overflow-x-auto rounded-lg border border-[#E9E9E7] bg-white">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-[#E9E9E7] text-[#787774] text-xs font-medium bg-[#FBFBFA]">
+                  <th className="py-2 px-3 border-r border-[#E9E9E7] w-[44%]">Aa Name</th>
+                  <th className="py-2 px-3 border-r border-[#E9E9E7]">⊞ Category</th>
+                  <th className="py-2 px-3 border-r border-[#E9E9E7] hidden sm:table-cell">≡ Section</th>
+                  <th className="py-2 px-3 border-r border-[#E9E9E7] hidden md:table-cell">📅 Updated</th>
+                  <th className="py-2 px-3 text-right w-16">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E9E9E7]">
+                {filteredRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-xs text-[#787774]">
+                      No matching Notion records found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRows.map((item) => {
+                    const catLow = (item.categorySlug || 'worship').toLowerCase();
+                    const tagClass = PASTEL_TAGS[catLow] || 'bg-slate-100 text-slate-700';
+                    const targetUrl = `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`;
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => navigate(targetUrl)}
+                        className="group hover:bg-[rgba(55,53,47,0.04)] cursor-pointer transition-colors"
+                      >
+                        <td className="py-2 px-3 border-r border-[#E9E9E7] font-medium text-[#37352F]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm shrink-0">{item.icon || '📄'}</span>
+                            <span className="truncate max-w-[260px] sm:max-w-[360px]">
+                              {item.title || item.titleEn || item.titleTe || 'Untitled Note'}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2 px-3 border-r border-[#E9E9E7]">
+                          <span className={`inline-block px-2 py-0.5 rounded text-[11px] font-medium capitalize ${tagClass}`}>
+                            {catLow.replace(/-/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 border-r border-[#E9E9E7] text-xs text-[#787774] uppercase hidden sm:table-cell">
+                          {item.pageSlug || '—'}
+                        </td>
+                        <td className="py-2 px-3 border-r border-[#E9E9E7] text-xs text-[#787774] hidden md:table-cell whitespace-nowrap">
+                          {formatPostDate(item)}
+                        </td>
+                        <td className="py-2 px-3 text-right">
+                          <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded border border-[#E9E9E7] bg-white text-[10px] font-semibold text-[#787774] group-hover:text-[#37352F] group-hover:border-[#37352F]/30 transition">
+                            Open ↗
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* VIEW 2: NOTION GALLERY VIEW */}
+        {viewMode === 'gallery' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-1">
+            {filteredRows.map((item, idx) => {
+              const catLow = (item.categorySlug || 'worship').toLowerCase();
+              const tagClass = PASTEL_TAGS[catLow] || 'bg-slate-100 text-slate-700';
+              const targetUrl = `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`;
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => navigate(targetUrl)}
+                  className="group rounded-lg border border-[#E9E9E7] bg-white overflow-hidden cursor-pointer hover:bg-[rgba(55,53,47,0.02)] hover:shadow-sm transition"
+                >
+                  <div className="aspect-[16/9] bg-[#F7F6F3] overflow-hidden border-b border-[#E9E9E7]">
+                    <img
+                      src={extractMediaThumb(item, idx)}
+                      alt={item.title || 'Note thumbnail'}
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="p-3 space-y-2">
+                    <div className="flex items-center gap-1.5 font-semibold text-[13.5px] text-[#37352F]">
+                      <span>{item.icon || '📄'}</span>
+                      <span className="truncate">{item.title || item.titleEn || item.titleTe || 'Untitled'}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className={`px-1.5 py-0.5 rounded font-medium capitalize ${tagClass}`}>
+                        {catLow.replace(/-/g, ' ')}
+                      </span>
+                      <span className="text-[#9B9A97]">{formatPostDate(item)}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* VIEW 3: NOTION CLEAN LIST VIEW */}
+        {viewMode === 'list' && (
+          <div className="rounded-lg border border-[#E9E9E7] bg-white divide-y divide-[#E9E9E7]">
+            {filteredRows.map((item) => {
+              const catLow = (item.categorySlug || 'worship').toLowerCase();
+              const tagClass = PASTEL_TAGS[catLow] || 'bg-slate-100 text-slate-700';
+              const targetUrl = `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`;
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => navigate(targetUrl)}
+                  className="px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-[rgba(55,53,47,0.04)] cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-3.5 h-3.5 text-[#9B9A97] shrink-0" />
+                    <span className="text-[13px] font-medium text-[#37352F] truncate">
+                      {item.title || item.titleEn || item.titleTe || 'Untitled'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 text-[11px]">
+                    <span className={`px-1.5 py-0.5 rounded font-medium capitalize ${tagClass}`}>
+                      {item.pageSlug || catLow}
+                    </span>
+                    <span className="text-[#9B9A97] hidden sm:inline">{formatPostDate(item)}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* ================================================================ */}
+      {/* 2. NOTION TEAMSPACES / PORTAL CATEGORIES WIKI DIRECTORY          */}
+      {/* ================================================================ */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-base">📚</span>
+            <h2 className="text-sm font-semibold text-[#37352F]">
+              {isTelugu ? 'టీమ్‌స్పేస్ విభాగాలు (Wiki)' : 'Workspace Sections & Wiki Pages'}
+            </h2>
+          </div>
           <Link
             to="/category/worship"
-            className="text-xs font-semibold text-slate-500 hover:text-[#0F294A] transition inline-flex items-center gap-1"
+            className="text-xs font-medium text-[#787774] hover:text-[#37352F] inline-flex items-center gap-1"
           >
-            <span>{isTelugu ? 'అన్నీ చూడండి' : 'More'}</span>
-            <span>›</span>
+            <span>Browse All</span>
+            <ArrowRight className="w-3 h-3" />
           </Link>
         </div>
 
-        {/* 4 Equal Photo Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {recentCards.map((card) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {categories.map((cat) => (
             <div
-              key={card.id}
-              onClick={() => navigate(card.url)}
-              className="group cursor-pointer flex flex-col"
+              key={cat.categorySlug}
+              onClick={() => navigate(cat.targetUrl)}
+              className="group cursor-pointer rounded-lg border border-[#E9E9E7] bg-white p-3.5 hover:bg-[rgba(55,53,47,0.025)] transition flex flex-col justify-between"
             >
-              <div className="rounded-lg overflow-hidden aspect-[16/10] bg-slate-100 mb-3 border border-slate-100">
-                <img
-                  src={card.image}
-                  alt={card.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  loading="lazy"
-                />
-              </div>
-              <span className="text-[11px] font-bold text-amber-700 capitalize truncate">
-                {card.category}
-              </span>
-              <h3 className="text-[15px] font-bold text-slate-900 leading-snug mt-0.5 line-clamp-2 group-hover:text-[#0F294A] transition-colors">
-                {card.title}
-              </h3>
-              <span className="text-[11px] text-slate-400 mt-1.5">{card.date}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* 4-Column Quick Intro Strip Directly Underneath (WATV Exact Pattern) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-10 pt-8 border-t border-slate-100">
-          {introStrip.map((item) => (
-            <div
-              key={item.title}
-              onClick={() => navigate(item.url)}
-              className="group cursor-pointer flex items-start justify-between gap-3"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#0F294A]">
-                  {item.title}
-                </h4>
-                <p className="text-xs font-semibold text-slate-800 leading-relaxed line-clamp-2">
-                  {item.desc}
-                </p>
-                <span className="inline-block text-[11px] font-semibold text-slate-500 group-hover:text-[#0F294A] pt-1">
-                  More ›
-                </span>
-              </div>
-              <span
-                className={`px-2 py-1 rounded-md text-[10px] font-extrabold shrink-0 mt-5 ${item.accent}`}
-              >
-                {item.badge}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ================================================================ */}
-      {/* 2. FEATURED PORTAL HIGHLIGHTS + OFFICIAL ECOSYSTEM STRIP         */}
-      {/* ================================================================ */}
-      <section className="bg-slate-50/70 border-y border-slate-100 py-14">
-        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold text-slate-500">
-                {isTelugu ? 'పోర్టల్ విభాగాలు' : 'Portal Directory'}
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight max-w-2xl">
-                {isTelugu
-                  ? 'SNI విభాగాలు, ఆరాధన మరియు సత్య బోధనల సమాచారం'
-                  : 'Delivering sacred worship resources and structured truth across every SNI section'}
-              </h2>
-            </div>
-            <Link
-              to="/category/worship"
-              className="text-xs font-bold text-slate-600 hover:text-[#0F294A] shrink-0"
-            >
-              More ›
-            </Link>
-          </div>
-
-          {/* 4-Column Portal News Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {featuredNewsCards.map((card) => (
-              <div
-                key={card.key}
-                onClick={() => navigate(card.url)}
-                className="group cursor-pointer bg-white rounded-xl border border-slate-200/70 overflow-hidden shadow-2xs hover:shadow-md transition"
-              >
-                <div className="aspect-[16/10] bg-slate-100 overflow-hidden">
-                  <img
-                    src={card.image}
-                    alt={card.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                  />
-                </div>
-                <div className="p-4 space-y-1.5">
-                  <span className="text-[11px] font-bold text-sky-700">{card.tag}</span>
-                  <h3 className="text-[15px] font-bold text-slate-900 leading-snug line-clamp-1 group-hover:text-[#0F294A]">
-                    {card.title}
-                  </h3>
-                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                    {card.desc}
-                  </p>
-                  <div className="pt-1 text-[11px] text-slate-400">{card.date}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* 4 Ecosystem Boxes ("Official Website ↗" WATV Pattern) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-8 pt-8 border-t border-slate-200/70">
-            {officialApps.map((app) => {
-              const IconComp = app.icon;
-              return (
-                <a
-                  key={app.title}
-                  href={app.url}
-                  target={app.url.startsWith('http') ? '_blank' : '_self'}
-                  rel={app.url.startsWith('http') ? 'noreferrer' : undefined}
-                  className="group flex flex-col justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-[#0F294A]/40 hover:shadow-sm transition"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#0F294A]">
-                        {app.title}
-                      </h4>
-                      <p className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-2">
-                        {app.desc}
-                      </p>
-                    </div>
-                    <span className="w-9 h-9 rounded-lg bg-slate-100 text-[#0F294A] flex items-center justify-center shrink-0">
-                      <IconComp className="w-4 h-4" />
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 rounded-md bg-[rgba(55,53,47,0.06)] text-[#37352F] flex items-center justify-center shrink-0">
+                      <PortalIcon name={cat.iconName || 'BookOpen'} className="w-3.5 h-3.5" />
                     </span>
-                  </div>
-                  <div className="mt-4 inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 group-hover:text-[#0F294A]">
-                    <span>Official Portal</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </div>
-                </a>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================ */}
-      {/* 3. FULL-WIDTH 4-COLUMN PILLARS (WATV Conferences/Ministries Band) */}
-      {/* ================================================================ */}
-      <section className="w-full overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-0">
-          {fourPillars.map((pillar) => (
-            <div
-              key={pillar.title}
-              onClick={() => navigate(pillar.url)}
-              className="group relative h-[350px] sm:h-[380px] overflow-hidden cursor-pointer flex flex-col"
-            >
-              {/* Solid Top Band + Seamless Image Below */}
-              <div className={`${pillar.bgTop} text-white px-6 pt-6 pb-5 relative z-10`}>
-                <h3 className="text-xl font-bold leading-tight">{pillar.title}</h3>
-                <p className="text-xs text-white/85 mt-2 leading-relaxed line-clamp-2">
-                  {pillar.desc}
-                </p>
-              </div>
-              <div className="relative flex-1 overflow-hidden bg-slate-900">
-                <img
-                  src={pillar.image}
-                  alt={pillar.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                  loading="lazy"
-                />
-                <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/25 pointer-events-none" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ================================================================ */}
-      {/* 4. SPLIT DASHBOARD: DIRECTORY REPORTS (LEFT) + MEDIA CAST (RIGHT)*/}
-      {/* ================================================================ */}
-      <section className="bg-white py-14 border-b border-slate-100">
-        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
-          {/* Left: SNI Portal Directory & Recent Activity Table */}
-          <div className="lg:col-span-6 space-y-5">
-            <div>
-              <span className="text-xs font-bold text-slate-500 block">
-                {isTelugu ? 'పోర్టల్ నివేదిక' : 'Portal Directory Overview'}
-              </span>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 mt-1 leading-snug">
-                {isTelugu
-                  ? 'ప్రతి విభాగంలో నిరంతర ఆత్మీయ వనరులు & అప్‌డేట్స్'
-                  : 'Unified repository of worship guides, study notes, and fellowship updates'}
-              </h3>
-            </div>
-
-            {/* 3 Clean Numeric Metrics (WATV Media Reports Style) */}
-            <div className="grid grid-cols-3 gap-4 py-3 border-y border-slate-100">
-              <div>
-                <div className="text-[11px] text-slate-500 font-medium">Categories</div>
-                <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-                  {categories.length}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 font-medium">Active Sections</div>
-                <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-                  {totalPagesCount}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-slate-500 font-medium">Published Notes</div>
-                <div className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">
-                  {totalPublishedCount || recentUpdates.length}
-                </div>
-              </div>
-            </div>
-
-            {/* Clean Compact Recent Notes Table */}
-            <div className="divide-y divide-slate-100 text-xs">
-              {(recentUpdates.length > 0 ? recentUpdates.slice(0, 6) : categories.slice(0, 6)).map(
-                (item, idx) => {
-                  const isPost = Boolean(item.id);
-                  const rowTitle = isPost
-                    ? item.title || item.titleEn || item.titleTe || 'Article'
-                    : item.title;
-                  const rowCat = isPost ? item.categorySlug || 'portal' : `${item.allPages.length} pages`;
-                  const rowDate = isPost ? formatPostDate(item) : 'Active';
-                  const rowUrl = isPost
-                    ? `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`
-                    : item.targetUrl;
-
-                  return (
-                    <div
-                      key={item.id || item.categorySlug || idx}
-                      onClick={() => navigate(rowUrl)}
-                      className="py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50 px-1.5 rounded transition"
-                    >
-                      <span className="font-medium text-slate-800 truncate flex-1">{rowTitle}</span>
-                      <span className="text-[11px] text-slate-400 uppercase tracking-wider shrink-0 hidden sm:inline">
-                        {rowCat}
-                      </span>
-                      <span className="text-[11px] text-slate-400 shrink-0 w-24 text-right">
-                        {rowDate}
-                      </span>
-                    </div>
-                  );
-                }
-              )}
-            </div>
-
-            <div className="flex items-center gap-4 pt-1 text-xs font-bold text-slate-600">
-              <Link to="/category/worship" className="hover:text-[#0F294A]">
-                More ›
-              </Link>
-              <a href="/gospel-diary" className="hover:text-[#0F294A] inline-flex items-center gap-1">
-                <span>Gospel Diary</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-          </div>
-
-          {/* Right: SNI Media Cast with Filter Tabs & 2x2 Grid */}
-          <div className="lg:col-span-6 space-y-4">
-            <div>
-              <span className="text-xs font-bold text-slate-500 block">SNI Media Cast</span>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 mt-1 leading-snug">
-                Explore sermons, study sessions, and worship messages across categories
-              </h3>
-            </div>
-
-            {/* Clean Underline Tabs */}
-            <div className="flex items-center gap-5 border-b border-slate-100 text-xs font-bold">
-              {[
-                { id: 'recent', label: 'Recent Notes' },
-                { id: 'worship', label: 'Worship' },
-                { id: 'sermons', label: 'Sermons' },
-                { id: 'bible', label: 'Scripture' },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setMediaTab(t.id)}
-                  className={`pb-2.5 -mb-px border-b-2 transition cursor-pointer ${
-                    mediaTab === t.id
-                      ? 'border-[#0F294A] text-[#0F294A]'
-                      : 'border-transparent text-slate-400 hover:text-slate-700'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            {/* 2x2 Thumbnail Video/Message Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              {mediaCards.map((mc) => (
-                <div
-                  key={mc.id}
-                  onClick={() => navigate(mc.url)}
-                  className="group cursor-pointer"
-                >
-                  <div className="relative rounded-lg overflow-hidden aspect-video bg-slate-900 mb-2">
-                    <img
-                      src={mc.image}
-                      alt={mc.title}
-                      className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform duration-500"
-                      loading="lazy"
-                    />
-                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-bold flex items-center gap-1">
-                      <Play className="w-2.5 h-2.5 fill-current" />
-                      <span>{mc.badge}</span>
-                    </span>
-                  </div>
-                  <h4 className="text-xs font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-[#0F294A]">
-                    {mc.title}
-                  </h4>
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-1">
-              <a
-                href="/videos.html"
-                className="text-xs font-bold text-slate-600 hover:text-[#0F294A] inline-flex items-center gap-1"
-              >
-                <span>View all ›</span>
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================ */}
-      {/* 5. PORTAL SECTIONS ARCHIVE GRID (WATV Major Collections Pattern) */}
-      {/* ================================================================ */}
-      <section className="bg-white py-14 border-b border-slate-100">
-        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold text-slate-500">All Portal Categories</span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight max-w-xl">
-                Organized departments spanning {categories.length} core categories across SNI
-              </h2>
-            </div>
-            <Link
-              to="/category/worship"
-              className="text-xs font-bold text-slate-600 hover:text-[#0F294A]"
-            >
-              More ›
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {categories.map((cat) => (
-              <div
-                key={cat.categorySlug}
-                onClick={() => navigate(cat.targetUrl)}
-                className="group cursor-pointer bg-slate-50/70 hover:bg-white rounded-xl border border-slate-200/80 p-5 flex flex-col justify-between transition hover:shadow-md"
-              >
-                <div className="space-y-2 mb-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-base font-bold text-slate-900 group-hover:text-[#0F294A]">
+                    <h3 className="text-[13.5px] font-semibold text-[#37352F] truncate">
                       {cat.title}
                     </h3>
-                    <span className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-[#0F294A] flex items-center justify-center shrink-0">
-                      <PortalIcon name={cat.iconName || 'BookOpen'} className="w-4 h-4" />
-                    </span>
                   </div>
-                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                    {cat.desc}
-                  </p>
-                </div>
-
-                {/* Clean Inner Subpages Preview Frame */}
-                <div>
-                  <div className="rounded-lg bg-white border border-slate-100 p-3 space-y-1.5 mb-3">
-                    {cat.rootPages.slice(0, 3).map((rp) => (
-                      <div
-                        key={rp.pageSlug}
-                        className="text-[11px] font-medium text-slate-600 flex items-center justify-between"
-                      >
-                        <span className="truncate">{rp.titleEn || rp.title || rp.pageSlug}</span>
-                        <ArrowRight className="w-3 h-3 text-slate-300 shrink-0" />
-                      </div>
-                    ))}
-                    {cat.rootPages.length === 0 && (
-                      <div className="text-[11px] text-slate-400">Open section overview</div>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 text-[11px] font-bold text-slate-600 group-hover:text-[#0F294A]">
-                    <span>Read more</span>
-                    <span className="text-slate-300">•</span>
-                    <span>{cat.allPages.length} Subpages</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ================================================================ */}
-      {/* 6. MINIMALIST 8-ICON PORTAL SERVICES MATRIX (WATV Services Style)*/}
-      {/* ================================================================ */}
-      <section className="bg-[#F8FAFC] py-14 border-b border-slate-100">
-        <div className="w-full max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <span className="text-xs font-bold text-slate-500 block">
-            {isTelugu ? 'సేవా వనరులు' : 'Portal Resources'}
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-1.5 leading-snug max-w-xl mx-auto">
-            {isTelugu
-              ? 'ప్రతి ఆరాధన మరియు అధ్యయనంలో సులభమైన మార్గదర్శనం'
-              : 'Dedicated resources serving every gathering, study plan, and fellowship milestone'}
-          </h2>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-10 gap-x-6 mt-12">
-            {portalServices.map((srv) => {
-              const IconComp = srv.icon;
-              return (
-                <button
-                  key={srv.label}
-                  type="button"
-                  onClick={() => navigate(srv.url)}
-                  className="group flex flex-col items-center gap-3 cursor-pointer"
-                >
-                  <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200/80 shadow-2xs group-hover:border-[#0F294A] group-hover:bg-[#0F294A] text-slate-700 group-hover:text-white flex items-center justify-center transition">
-                    <IconComp className="w-5 h-5 stroke-[1.6]" />
-                  </div>
-                  <span className="text-xs font-bold text-slate-700 group-hover:text-[#0F294A]">
-                    {srv.label}
+                  <span className="text-[10.5px] font-medium text-[#9B9A97] shrink-0">
+                    {cat.allPages.length}
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                </div>
+                <p className="text-xs text-[#787774] line-clamp-2 leading-relaxed">
+                  {cat.desc}
+                </p>
+              </div>
 
-          <p className="text-[11px] text-slate-400 mt-12">
-            Everything organized cleanly across all SNI modules for seamless daily reference.
-          </p>
+              {cat.rootPages.length > 0 && (
+                <div className="mt-3 pt-2.5 border-t border-[#E9E9E7] space-y-1">
+                  {cat.rootPages.slice(0, 3).map((rp) => (
+                    <div
+                      key={rp.pageSlug}
+                      className="text-[11.5px] text-[#5F5E5B] flex items-center gap-1.5 truncate"
+                    >
+                      <FileText className="w-3 h-3 text-[#9B9A97] shrink-0" />
+                      <span className="truncate">{rp.titleEn || rp.title || rp.pageSlug}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       </section>
 
       {/* ================================================================ */}
-      {/* 7. BOTTOM 4 SOFT-GRADIENT SHOWCASE CARDS (WATV Signature Footer) */}
+      {/* 3. CONNECTED APPS & QUICK TOOLS (Notion Link Blocks)             */}
       {/* ================================================================ */}
-      <section className="bg-white py-14">
-        <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {bottomShowcase.map((box) => {
-              const inner = (
-                <>
-                  <div className="p-6 text-center space-y-2">
-                    <h3 className="text-lg font-bold text-slate-900">{box.title}</h3>
-                    <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                      {box.desc}
-                    </p>
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 group-hover:text-[#0F294A] pt-1">
-                      <span>Read More</span>
-                      <span>↗</span>
-                    </span>
-                  </div>
-                  <div className="h-44 mt-auto overflow-hidden px-4 pb-0">
-                    <img
-                      src={box.image}
-                      alt={box.title}
-                      className="w-full h-full object-cover rounded-t-xl group-hover:scale-105 transition-transform duration-500"
-                      loading="lazy"
-                    />
-                  </div>
-                </>
-              );
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-[#787774]" />
+          <h2 className="text-sm font-semibold text-[#37352F]">
+            {isTelugu ? 'అనుసంధానిత పోర్టల్స్' : 'Connected SNI Portals'}
+          </h2>
+        </div>
 
-              return box.external ? (
-                <a
-                  key={box.title}
-                  href={box.url}
-                  className={`group rounded-2xl bg-gradient-to-b ${box.tint} border border-slate-200/70 overflow-hidden flex flex-col justify-between h-[340px] hover:shadow-md transition`}
-                >
-                  {inner}
-                </a>
-              ) : (
-                <div
-                  key={box.title}
-                  onClick={() => navigate(box.url)}
-                  className={`group cursor-pointer rounded-2xl bg-gradient-to-b ${box.tint} border border-slate-200/70 overflow-hidden flex flex-col justify-between h-[340px] hover:shadow-md transition`}
-                >
-                  {inner}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {officialApps.map((app) => {
+            const IconComp = app.icon;
+            return (
+              <a
+                key={app.name}
+                href={app.url}
+                target={app.url.startsWith('http') ? '_blank' : '_self'}
+                rel={app.url.startsWith('http') ? 'noreferrer' : undefined}
+                className="flex items-center justify-between gap-3 p-3 rounded-lg border border-[#E9E9E7] bg-white hover:bg-[rgba(55,53,47,0.03)] transition group"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-md bg-[rgba(55,53,47,0.06)] text-[#37352F] flex items-center justify-center shrink-0">
+                    <IconComp className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#37352F] truncate">{app.name}</div>
+                    <div className="text-[11px] text-[#787774] truncate">{app.desc}</div>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+                <ExternalLink className="w-3.5 h-3.5 text-[#9B9A97] group-hover:text-[#37352F] shrink-0" />
+              </a>
+            );
+          })}
         </div>
       </section>
     </div>

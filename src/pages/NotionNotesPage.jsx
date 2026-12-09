@@ -14,6 +14,7 @@ import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import NotionEditor from '../components/NotionEditor';
 import { cleanObjectReplacementChars } from '../utils/fontManager';
+import { useTheme } from '../context/ThemeContext';
 import { FileText, Moon, PanelLeft, Plus, Sun, Trash2 } from 'lucide-react';
 
 export default function NotionNotesPage() {
@@ -28,13 +29,7 @@ export default function NotionNotesPage() {
   const [content, setContent] = useState('');
   const [saveStatus, setSaveStatus] = useState('idle');
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [themeMode, setThemeMode] = useState(() => {
-    try {
-      return localStorage.getItem('sni_notion_theme') === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  });
+  const { isDark, theme: themeMode, setTheme, toggleTheme } = useTheme();
 
   const lastSyncedRef = useRef('');
   const activeNoteIdRef = useRef(null);
@@ -45,16 +40,9 @@ export default function NotionNotesPage() {
     activeNoteIdRef.current = activeNoteId;
   }, [activeNoteId]);
 
-  const isDark = themeMode === 'dark';
-
   const togglePageTheme = (nextMode) => {
-    const target = nextMode || (isDark ? 'light' : 'dark');
-    setThemeMode(target);
-    try {
-      localStorage.setItem('sni_notion_theme', target);
-    } catch {
-      // ignore storage errors
-    }
+    if (nextMode) setTheme(nextMode);
+    else toggleTheme();
   };
 
   // Load user's saved personal Notion notes from Firestore

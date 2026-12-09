@@ -45,6 +45,7 @@ import {
 import NotionEmbed from './notion/NotionEmbed';
 import NotionLinkPreview from './notion/NotionLinkPreview';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
+import { useTheme } from '../context/ThemeContext';
 
 function compressImageFile(file) {
   return new Promise((resolve) => {
@@ -743,23 +744,12 @@ const NotionEditor = forwardRef(function NotionEditor(
   const [inputUrl, setInputUrl] = useState('');
   const [isEmptyCanvas, setIsEmptyCanvas] = useState(false);
   const [dismissedTemplates, setDismissedTemplates] = useState(false);
-  const [internalDark, setInternalDark] = useState(() => {
-    try {
-      return localStorage.getItem('sni_notion_theme') === 'dark';
-    } catch {
-      return false;
-    }
-  });
-  const isDark = themeMode !== undefined ? themeMode === 'dark' : internalDark;
+  const { isDark: globalDark, toggleTheme: toggleGlobalTheme } = useTheme();
+  const isDark = themeMode !== undefined ? themeMode === 'dark' : globalDark;
 
   const toggleTheme = () => {
     const next = !isDark;
-    setInternalDark(next);
-    try {
-      localStorage.setItem('sni_notion_theme', next ? 'dark' : 'light');
-    } catch {
-      // ignore storage failure
-    }
+    toggleGlobalTheme();
     if (onThemeChange) onThemeChange(next ? 'dark' : 'light');
   };
 

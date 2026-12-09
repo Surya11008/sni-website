@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
+import { useTheme } from '../context/ThemeContext';
 import { useLongPressReorder } from '../hooks/useLongPressReorder';
 import { launchEcosystemApp } from '../utils/sso';
 import PortalIcon from './PortalIcon';
@@ -32,6 +33,9 @@ import {
   Pause,
   Play,
   FileText,
+  PanelLeft,
+  Moon,
+  Sun,
 } from 'lucide-react';
 
 /**
@@ -141,7 +145,7 @@ function HierarchicalDropdownItem({
   );
 }
 
-export default function Navbar() {
+export default function Navbar({ sidebarOpen = true, onToggleSidebar }) {
   const {
     currentUser,
     userProfile,
@@ -152,6 +156,7 @@ export default function Navbar() {
   } = useAuth();
   const { t, isTelugu, toggleLanguage } = useLanguage();
   const { portalStructure, saveCategoryOrder, getSubpages } = usePortal();
+  const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -204,6 +209,11 @@ export default function Navbar() {
       }
     }
     function handleKeyDown(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchModalOpen((prev) => !prev);
+        return;
+      }
       if (e.key === 'Escape') {
         setWholeServiceOpen(false);
         setSearchModalOpen(false);
@@ -211,13 +221,18 @@ export default function Navbar() {
         setActiveDropdown(null);
       }
     }
+    function handleOpenSearchEvent() {
+      setSearchModalOpen(true);
+    }
     document.addEventListener('mousedown', handleClickOutside);
     window.addEventListener('resize', handleResize);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('sni-open-search', handleOpenSearchEvent);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('sni-open-search', handleOpenSearchEvent);
     };
   }, []);
 
@@ -478,37 +493,130 @@ export default function Navbar() {
     };
   }, [wholeServiceSearch, ecosystemServices, visibleCategories, getSubpages, isPagePermitted, isTelugu]);
 
-  return (
-    <header className="sticky top-0 z-50 font-sans shadow-xs">
-      {/* ================================================================ */}
-      {/* TIER 1: WHITE UTILITY HEADER (Brand Left | Whole Service & Search)*/}
-      {/* ================================================================ */}
-      <div className="bg-white border-b border-slate-200/90">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="flex items-center justify-between h-11 gap-3">
-            {/* Left Brand */}
-            <Link
-              to="/"
-              onClick={(e) => handleNavClick(e, '/')}
-              className="flex items-center gap-2 group shrink-0 cursor-pointer"
-            >
-              <img
-                src="/logo.png"
-                alt="SNI"
-                className="w-6 h-6 object-contain"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = '/Images/sni-logo.png';
-                }}
-              />
-              <span className="text-[15px] font-black tracking-tight text-slate-950">
-                SNI
-              </span>
-            </Link>
+  // Build clean live Notion breadcrumbs from current route
+  const breadcrumbs = useMemo(() => {
+    const parts = location.pathname.split('/').filter(Boolean);
+    const items = [{ label: 'SNI Home', to: '/' }];
+    if (parts.length === 0) return items;
 
-            {/* Right Utility Controls */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-              {/* Whole Service Dropdown Trigger + Popover Card */}
+    if (parts[0] === 'notes') {
+      items.push({ label: 'My Notion Notes', to: '/notes' });
+      return items;
+    }
+    if (parts[0] === 'admin') {
+      items.push({ label: 'Admin Panel', to: '/admin' });
+      return items;
+    }
+    if (parts[0] === 'category' && parts[1]) {
+      const cat = (portalStructure || []).find((c) => c.categorySlug === parts[1]);
+      items.push({
+        label: cat ? (isTelugu ? cat.titleTe || cat.titleEn : cat.titleEn) : parts[1],
+        to: `/category/${parts[1]}`,
+      });
+      return items;
+    }
+    if ((parts[0] === 'page' || parts[0].toLowerCase() === 'home') && parts[1]) {
+      const cat = (portalStructure || []).find(
+        (c) => (c.categorySlug || '').toLowerCase() === parts[1].toLowerCase()
+      );
+      if (cat) {
+        items.push({
+          label: isTelugu ? cat.titleTe || cat.titleEn : cat.titleEn,
+          to: cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`,
+        });
+        if (parts[2]) {
+          const pg = (cat.pages || []).find(
+            (p) => (p.pageSlug || '').toLowerCase() === parts[2].toLowerCase()
+          );
+          items.push({
+            label: pg ? (isTelugu ? pg.titleTe || pg.titleEn : pg.titleEn) : parts[2],
+            to: `/page/${cat.categorySlug}/${parts[2]}`,
+          });
+        }
+      }
+    }
+    return items;
+  }, [location.pathname, portalStructure, isTelugu]);
+
+  return (
+    <header className="sticky top-0 z-40 font-sans">
+      {/* ================================================================ */}
+      {/* NOTION TOP BREADCRUMB HEADER (44px clean hairline chrome)       */}
+      {/* ================================================================ */}
+      <div className="bg-white border-b border-[#E9E9E7]">
+        <div className="w-full px-3 sm:px-5">
+          <div className="flex items-center justify-between h-11 gap-3">
+            {/* Left Sidebar Toggle + Live Notion Breadcrumbs */}
+            <div className="flex items-center gap-1.5 min-w-0">
+              {currentUser && onToggleSidebar && (
+                <button
+                  type="button"
+                  onClick={onToggleSidebar}
+                  className="p-1.5 rounded-md text-[#787774] hover:text-[#37352F] hover:bg-[rgba(55,53,47,0.06)] transition cursor-pointer shrink-0"
+                  title={sidebarOpen ? 'Hide Sidebar' : 'Open Sidebar'}
+                  aria-label="Toggle workspace sidebar"
+                >
+                  <PanelLeft className="w-4 h-4" />
+                </button>
+              )}
+
+              <nav className="flex items-center gap-1 text-[13px] min-w-0 overflow-hidden" aria-label="Breadcrumb">
+                {breadcrumbs.map((bc, idx) => {
+                  const isLast = idx === breadcrumbs.length - 1;
+                  return (
+                    <div key={`${bc.to}-${idx}`} className="flex items-center gap-1 min-w-0">
+                      {idx > 0 && <span className="text-[#9B9A97] text-xs px-0.5">/</span>}
+                      <Link
+                        to={bc.to}
+                        onClick={(e) => handleNavClick(e, bc.to)}
+                        className={`px-1.5 py-0.5 rounded truncate max-w-[140px] sm:max-w-[220px] transition ${
+                          isLast
+                            ? 'font-semibold text-[#37352F]'
+                            : 'text-[#787774] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F]'
+                        }`}
+                      >
+                        {idx === 0 && (
+                          <img
+                            src="/logo.png"
+                            alt=""
+                            className="w-4 h-4 object-contain inline-block mr-1.5 -mt-0.5"
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = '/Images/sni-logo.png';
+                            }}
+                          />
+                        )}
+                        <span>{bc.label}</span>
+                      </Link>
+                    </div>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* Right Notion Utility Controls */}
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={toggleLanguage}
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium text-[#5F5E5B] hover:text-[#37352F] hover:bg-[rgba(55,53,47,0.06)] transition cursor-pointer"
+                title="Switch Language"
+              >
+                <Globe className="w-3.5 h-3.5 text-[#787774]" />
+                <span>{isTelugu ? 'తెలుగు' : 'EN'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="p-1.5 rounded-md text-[#787774] hover:text-[#37352F] hover:bg-[rgba(55,53,47,0.06)] transition cursor-pointer"
+                title={isDark ? 'Switch to Notion Light Mode' : 'Switch to Notion Dark Mode'}
+                aria-label="Toggle workspace theme"
+              >
+                {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+              </button>
+
+              {/* Whole Service Directory Trigger */}
               <div className="relative" ref={wholeServiceRef}>
                 <button
                   type="button"
@@ -821,144 +929,136 @@ export default function Navbar() {
       </div>
 
       {/* ================================================================ */}
-      {/* TIER 2: DARK CHARCOAL NAVIGATION BAR (WATV Style)                */}
+      {/* COLLAPSED-SIDEBAR QUICK NOTION CATEGORY TABS (Desktop Only)      */}
       {/* ================================================================ */}
-      <div className="hidden xl:block bg-[#1B1D20] text-white border-b border-white/10">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 flex items-center justify-between h-11 gap-4">
-          <nav
-            ref={(el) => {
-              dropdownRef.current = el;
-              catNavContainerRef.current = el;
-            }}
-            className="flex items-center gap-1 h-full relative"
-            onMouseLeave={() => setActiveDropdown(null)}
-          >
-            {localCategories.map((cat, idx) => {
-              const catTitle = isTelugu ? cat.titleTe : cat.titleEn;
-              const isOpen = activeDropdown === cat.categorySlug;
-              const isCategoryActive =
-                location.pathname.startsWith(`/category/${cat.categorySlug}`) ||
-                location.pathname.startsWith(`/page/${cat.categorySlug}`) ||
-                location.pathname.toLowerCase().startsWith(`/home/${cat.categorySlug.toLowerCase()}`) ||
-                (cat.categorySlug === 'home' &&
-                  (location.pathname === '/' || location.pathname.toLowerCase() === '/home'));
-              const isDraggingThis = draggingCatIdx === idx;
+      {!sidebarOpen && (
+        <div className="hidden xl:block bg-white border-b border-[#E9E9E7] text-[#37352F]">
+          <div className="w-full px-5 flex items-center justify-between h-10 gap-4">
+            <nav
+              ref={(el) => {
+                dropdownRef.current = el;
+                catNavContainerRef.current = el;
+              }}
+              className="flex items-center gap-1 h-full relative"
+              onMouseLeave={() => setActiveDropdown(null)}
+            >
+              {localCategories.map((cat, idx) => {
+                const catTitle = isTelugu ? cat.titleTe : cat.titleEn;
+                const isOpen = activeDropdown === cat.categorySlug;
+                const isCategoryActive =
+                  location.pathname.startsWith(`/category/${cat.categorySlug}`) ||
+                  location.pathname.startsWith(`/page/${cat.categorySlug}`) ||
+                  location.pathname.toLowerCase().startsWith(`/home/${cat.categorySlug.toLowerCase()}`) ||
+                  (cat.categorySlug === 'home' &&
+                    (location.pathname === '/' || location.pathname.toLowerCase() === '/home'));
+                const isDraggingThis = draggingCatIdx === idx;
 
-              const catAllowedPages = (cat.pages || []).filter((page) =>
-                typeof isPagePermitted === 'function' ? isPagePermitted(cat.categorySlug, page) : true
-              );
-              const rootPages = catAllowedPages.filter((p) => !p.parentPageSlug);
-              const isLast = idx === localCategories.length - 1;
+                const catAllowedPages = (cat.pages || []).filter((page) =>
+                  typeof isPagePermitted === 'function' ? isPagePermitted(cat.categorySlug, page) : true
+                );
+                const rootPages = catAllowedPages.filter((p) => !p.parentPageSlug);
+                const isLast = idx === localCategories.length - 1;
 
-              return (
-                <div
-                  key={cat.categorySlug}
-                  {...getCatItemProps(idx)}
-                  className={`relative h-full flex items-center select-none transition-all duration-100 ${
-                    isDraggingThis ? 'opacity-60 scale-95 ring-2 ring-amber-400/80 rounded-md cursor-grabbing' : 'cursor-pointer'
-                  }`}
-                  onMouseEnter={() => {
-                    if (draggingCatIdx === null) setActiveDropdown(cat.categorySlug);
-                  }}
-                >
-                  <Link
-                    to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
-                    onClick={(e) =>
-                      handleNavClick(
-                        e,
-                        cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`
-                      )
-                    }
-                    className={`inline-flex items-center gap-1 px-3.5 h-full text-[13px] font-semibold whitespace-nowrap transition-colors border-b-2 ${
-                      isOpen || isCategoryActive
-                        ? 'text-white border-white bg-white/8'
-                        : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
-                    } ${isTelugu ? 'font-telugu' : ''}`}
+                return (
+                  <div
+                    key={cat.categorySlug}
+                    {...getCatItemProps(idx)}
+                    className={`relative h-full flex items-center select-none transition-all duration-100 ${
+                      isDraggingThis ? 'opacity-60 scale-95 ring-2 ring-[#2383E2] rounded-md cursor-grabbing' : 'cursor-pointer'
+                    }`}
+                    onMouseEnter={() => {
+                      if (draggingCatIdx === null) setActiveDropdown(cat.categorySlug);
+                    }}
                   >
-                    <span>{catTitle}</span>
-                    {isLast && <ArrowUpRight className="w-3.5 h-3.5 text-slate-400" />}
-                  </Link>
+                    <Link
+                      to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
+                      onClick={(e) =>
+                        handleNavClick(
+                          e,
+                          cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`
+                        )
+                      }
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12.5px] font-medium whitespace-nowrap transition-colors ${
+                        isOpen || isCategoryActive
+                          ? 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-semibold'
+                          : 'text-[#5F5E5B] hover:text-[#37352F] hover:bg-[rgba(55,53,47,0.05)]'
+                      } ${isTelugu ? 'font-telugu' : ''}`}
+                    >
+                      <span>{catTitle}</span>
+                      {isLast && <ArrowUpRight className="w-3 h-3 text-[#9B9A97]" />}
+                    </Link>
 
-                  {/* Category Hover Dropdown */}
-                  {isOpen && (
-                    <div className="absolute top-full left-0 pt-1.5 w-[290px] z-50 animate-in fade-in zoom-in-95 duration-150">
-                      <div className="absolute -top-2 inset-x-0 h-3 bg-transparent" />
-                      <div className="bg-white rounded-xl shadow-2xl border border-slate-200/95 p-2 text-slate-800">
-                        <Link
-                          to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
-                          onClick={(e) =>
-                            handleNavClick(
-                              e,
-                              cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`
-                            )
-                          }
-                          className="flex items-center justify-between px-2.5 py-2 mb-1.5 border-b border-slate-100 hover:bg-slate-50 rounded-lg group"
-                        >
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-md bg-[#1B1D20] text-white flex items-center justify-center">
-                              <PortalIcon name={cat.iconName} className="w-3.5 h-3.5" />
+                    {/* Category Hover Dropdown */}
+                    {isOpen && (
+                      <div className="absolute top-full left-0 pt-1.5 w-[290px] z-50 animate-in fade-in zoom-in-95 duration-150">
+                        <div className="absolute -top-2 inset-x-0 h-3 bg-transparent" />
+                        <div className="bg-white rounded-xl shadow-2xl border border-[#E9E9E7] p-2 text-[#37352F]">
+                          <Link
+                            to={cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`}
+                            onClick={(e) =>
+                              handleNavClick(
+                                e,
+                                cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`
+                              )
+                            }
+                            className="flex items-center justify-between px-2.5 py-2 mb-1.5 border-b border-[#E9E9E7] hover:bg-[rgba(55,53,47,0.04)] rounded-lg group"
+                          >
+                            <div className="flex items-center gap-2">
+                              <div className="w-6 h-6 rounded-md bg-[#37352F] text-white flex items-center justify-center">
+                                <PortalIcon name={cat.iconName} className="w-3.5 h-3.5" />
+                              </div>
+                              <span
+                                className={`text-xs font-bold text-[#37352F] truncate ${
+                                  isTelugu ? 'font-telugu' : ''
+                                }`}
+                              >
+                                {catTitle}
+                              </span>
                             </div>
-                            <span
-                              className={`text-xs font-bold text-slate-900 truncate ${
-                                isTelugu ? 'font-telugu' : ''
-                              }`}
-                            >
-                              {catTitle}
+                            <span className="text-[10px] font-bold text-[#787774] group-hover:text-[#37352F] flex items-center gap-0.5">
+                              <span>All</span>
+                              <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
                             </span>
-                          </div>
-                          <span className="text-[10px] font-bold text-slate-600 group-hover:text-slate-950 flex items-center gap-0.5">
-                            <span>All</span>
-                            <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-                          </span>
-                        </Link>
+                          </Link>
 
-                        <div className="flex flex-col gap-0.5 max-h-[380px] overflow-y-auto pr-0.5">
-                          {rootPages.map((page) => (
-                            <HierarchicalDropdownItem
-                              key={page.pageSlug}
-                              page={page}
-                              allPages={catAllowedPages}
-                              categorySlug={cat.categorySlug}
-                              isTelugu={isTelugu}
-                              onNavigate={() => setTimeout(() => setActiveDropdown(null), 0)}
-                            />
-                          ))}
+                          <div className="flex flex-col gap-0.5 max-h-[380px] overflow-y-auto pr-0.5">
+                            {rootPages.map((page) => (
+                              <HierarchicalDropdownItem
+                                key={page.pageSlug}
+                                page={page}
+                                allPages={catAllowedPages}
+                                categorySlug={cat.categorySlug}
+                                isTelugu={isTelugu}
+                                onNavigate={() => setTimeout(() => setActiveDropdown(null), 0)}
+                              />
+                            ))}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </nav>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
 
-          {/* Right Quick Links on Dark Nav Bar (matching WATV: New Song | Videos | Language) */}
-          <div className="flex items-center gap-4 text-xs font-medium text-slate-300 shrink-0">
-            <Link
-              to="/page/worship/new-songs"
-              onClick={(e) => handleNavClick(e, '/page/worship/new-songs')}
-              className="hover:text-white transition whitespace-nowrap"
-            >
-              {isTelugu ? 'నూతన కీర్తనలు' : 'New Song'}
-            </Link>
-            <a
-              href="/videos.html"
-              className="hover:text-white transition whitespace-nowrap"
-            >
-              {isTelugu ? 'వీడియోలు' : 'Videos'}
-            </a>
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition cursor-pointer whitespace-nowrap"
-              title="Switch Language"
-            >
-              <Globe className="w-3.5 h-3.5 text-slate-400" />
-              <span>{isTelugu ? 'తెలుగు' : 'English'}</span>
-            </button>
+            <div className="flex items-center gap-3 text-xs font-medium text-[#787774] shrink-0">
+              <Link
+                to="/notes"
+                onClick={(e) => handleNavClick(e, '/notes')}
+                className="hover:text-[#37352F] transition whitespace-nowrap"
+              >
+                {isTelugu ? 'నోషన్ నోట్స్' : 'My Notes'}
+              </Link>
+              <a
+                href="/videos.html"
+                className="hover:text-[#37352F] transition whitespace-nowrap"
+              >
+                {isTelugu ? 'వీడియోలు' : 'Videos'}
+              </a>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* ================================================================ */}
       {/* MOBILE DRAWER MENU                                               */}

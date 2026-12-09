@@ -17,6 +17,8 @@ import {
   Play,
   FileText,
   Loader2,
+  LayoutGrid,
+  Table2,
 } from 'lucide-react';
 
 export default function CategoryPage() {
@@ -29,6 +31,7 @@ export default function CategoryPage() {
   const [categoryContents, setCategoryContents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [collapsedSections, setCollapsedSections] = useState({});
+  const [catViewMode, setCatViewMode] = useState('gallery'); // 'gallery' | 'table'
 
   const getDescendantSlugs = (rootSlug) => {
     if (!rootSlug) return [];
@@ -173,28 +176,134 @@ export default function CategoryPage() {
   }
 
   return (
-    <div className="bg-white font-sans pb-16 selection:bg-amber-200 selection:text-[#0F294A]">
-      {/* 1. Minimal WATV Subpage Navigation Bar */}
+    <div className="bg-white font-sans pb-16 text-[#37352F] selection:bg-[#2383E2]/20">
+      {/* 1. Minimal Notion Subpage Navigation Bar */}
       <WATVSubNav categorySlug={categorySlug} activePageSlug="all" />
 
-      {/* Main Editorial Container */}
-      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8 pt-6 pb-8">
+      {/* Main Notion Workspace Container */}
+      <div className="w-full max-w-[1080px] mx-auto px-4 sm:px-8 pt-7 pb-8 space-y-6">
+        {/* Clean Notion Wiki Title & View Switcher */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#E9E9E7]">
+          <div className="space-y-1">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#787774]">
+              {isTelugu ? 'టీమ్‌స్పేస్ విభాగం' : 'Notion Wiki Section'}
+            </div>
+            <h1 className={`text-2xl sm:text-3xl font-bold text-[#37352F] tracking-tight ${isTelugu ? 'font-krishna' : ''}`}>
+              {isTelugu ? currentCategory.titleTe || currentCategory.titleEn : currentCategory.titleEn}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-1 p-0.5 rounded-lg border border-[#E9E9E7] bg-[#FBFBFA] self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setCatViewMode('gallery')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition ${
+                catViewMode === 'gallery'
+                  ? 'bg-white text-[#37352F] shadow-2xs font-semibold'
+                  : 'text-[#787774] hover:text-[#37352F]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>Gallery</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCatViewMode('table')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition ${
+                catViewMode === 'table'
+                  ? 'bg-white text-[#37352F] shadow-2xs font-semibold'
+                  : 'text-[#787774] hover:text-[#37352F]'
+              }`}
+            >
+              <Table2 className="w-3.5 h-3.5" />
+              <span>Table</span>
+            </button>
+          </div>
+        </div>
+
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-slate-400">
             <Loader2 className="w-8 h-8 animate-spin text-slate-500 mb-3" />
             <p className="text-xs font-medium tracking-wide">Loading sections...</p>
           </div>
         ) : visibleSubPages.length === 0 ? (
-          <div className="py-14 text-center border-t border-slate-200 text-slate-500 space-y-3">
+          <div className="py-14 text-center border-t border-[#E9E9E7] text-[#787774] space-y-3">
             <p className="text-sm font-medium">No permitted sub-pages found in this category.</p>
             {isAdmin && (
               <Link
                 to="/admin"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-semibold"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#2383E2] hover:bg-[#0070D7] text-white text-xs font-semibold"
               >
                 Add Sub-Page in Admin Panel
               </Link>
             )}
+          </div>
+        ) : catViewMode === 'table' ? (
+          <div className="overflow-x-auto rounded-lg border border-[#E9E9E7] bg-white">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-[#E9E9E7] bg-[#FBFBFA] text-xs font-medium text-[#787774]">
+                  <th className="py-2.5 px-3 border-r border-[#E9E9E7] w-[42%]">Aa Section / Page</th>
+                  <th className="py-2.5 px-3 border-r border-[#E9E9E7]">≡ Subpages</th>
+                  <th className="py-2.5 px-3 border-r border-[#E9E9E7]">📄 Articles</th>
+                  <th className="py-2.5 px-3 text-right w-20">Open</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E9E9E7]">
+                {visibleSubPages.map((subPage) => {
+                  const subTitle = isTelugu ? subPage.titleTe : subPage.titleEn;
+                  const childSubpages = getSubpages
+                    ? getSubpages(categorySlug, subPage.pageSlug)
+                    : (currentCategory.pages || []).filter(
+                        (p) => (p.parentPageSlug || '').toLowerCase() === (subPage.pageSlug || '').toLowerCase()
+                      );
+                  const descSlugs = new Set(getDescendantSlugs(subPage.pageSlug).map((s) => s.toLowerCase()));
+                  const matchingCount = categoryContents.filter(
+                    (item) =>
+                      (item.pageSlug && descSlugs.has(item.pageSlug.toLowerCase())) ||
+                      (Array.isArray(item.targetPages) && item.targetPages.some((tp) => tp && descSlugs.has(tp.toLowerCase())))
+                  ).length;
+                  return (
+                    <tr
+                      key={subPage.pageSlug}
+                      onClick={() => navigate(`/page/${categorySlug}/${subPage.pageSlug}`)}
+                      className="group hover:bg-[rgba(55,53,47,0.04)] cursor-pointer transition"
+                    >
+                      <td className="py-2.5 px-3 border-r border-[#E9E9E7] font-semibold text-[#37352F]">
+                        <div className="flex items-center gap-2">
+                          <FileText className="w-3.5 h-3.5 text-[#787774] shrink-0" />
+                          <span>{subTitle}</span>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-[#E9E9E7] text-xs text-[#787774]">
+                        {childSubpages.length > 0 ? (
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {childSubpages.slice(0, 4).map((cp) => (
+                              <span key={cp.pageSlug} className="px-1.5 py-0.5 rounded bg-[rgba(55,53,47,0.06)] text-[#37352F] text-[11px]">
+                                {cp.title || (isTelugu ? cp.titleTe : cp.titleEn)}
+                              </span>
+                            ))}
+                            {childSubpages.length > 4 && (
+                              <span className="text-[11px] text-[#9B9A97]">+{childSubpages.length - 4}</span>
+                            )}
+                          </div>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 border-r border-[#E9E9E7] text-xs font-medium text-[#37352F]">
+                        {matchingCount}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <span className="inline-block px-2 py-0.5 rounded border border-[#E9E9E7] bg-white text-[10px] font-semibold text-[#787774] group-hover:text-[#37352F] group-hover:border-[#37352F]/30 transition">
+                          Open ↗
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         ) : (
           <div className="space-y-8">

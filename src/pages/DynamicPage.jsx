@@ -2487,10 +2487,10 @@ export default function DynamicPage() {
                     <button
                       type="button"
                       onClick={handleOpenAddForm}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2383E2] hover:bg-[#0070D7] text-white text-xs font-semibold transition shadow-2xs cursor-pointer shrink-0"
                     >
-                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                      <span>Add Content</span>
+                      <Plus className="w-3.5 h-3.5 stroke-[2.2]" />
+                      <span>New</span>
                     </button>
                   )}
                 </div>
@@ -2771,19 +2771,19 @@ export default function DynamicPage() {
 
             {/* NOTION DATABASE TABLE VIEW */}
             {viewMode === 'table' && (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-                <table className="w-full text-left border-collapse text-xs">
+              <div className="overflow-x-auto rounded-lg border border-[#E9E9E7] bg-white">
+                <table className="w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="bg-slate-50/90 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[11px] select-none">
-                      <th className="py-3 px-3 w-10 text-center">Pin</th>
-                      <th className="py-3 px-4 min-w-[260px]">Title & Note</th>
-                      <th className="py-3 px-3 w-44">Media / Embed</th>
-                      <th className="py-3 px-3 w-36">Page</th>
-                      <th className="py-3 px-3 w-28">Created</th>
-                      {isAdmin && <th className="py-3 px-4 w-24 text-right">Actions</th>}
+                    <tr className="bg-[#FBFBFA] border-b border-[#E9E9E7] text-[#787774] font-medium text-xs select-none">
+                      <th className="py-2 px-3 w-10 text-center border-r border-[#E9E9E7]">Pin</th>
+                      <th className="py-2 px-3 min-w-[260px] border-r border-[#E9E9E7]">Aa Title &amp; Note</th>
+                      <th className="py-2 px-3 w-44 border-r border-[#E9E9E7]">🎬 Media / Embed</th>
+                      <th className="py-2 px-3 w-36 border-r border-[#E9E9E7]">⊞ Page</th>
+                      <th className="py-2 px-3 w-28 border-r border-[#E9E9E7]">📅 Created</th>
+                      {isAdmin && <th className="py-2 px-3 w-24 text-right">Actions</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#E9E9E7]">
                     {displayContents.map((item) => {
                       const itemTitle = getText(item, 'title');
                       const itemDesc = getDesc(item);

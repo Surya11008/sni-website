@@ -240,7 +240,7 @@ export default function WATVSubNav({
   const isAllActive = !activePageSlug || activePageSlug === 'all';
 
   return (
-    <div className={`bg-white border-b border-slate-200 sticky top-[44px] xl:top-[88px] z-30 font-sans ${className}`}>
+    <div className={`bg-white border-b border-[#E9E9E7] sticky top-[44px] z-30 font-sans ${className}`}>
       {/* ════════════════════════════════════════════════════════════════════
           TIER 1: Root / Parent Pages Bar
           ════════════════════════════════════════════════════════════════════ */}

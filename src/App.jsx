@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { PortalProvider } from './context/PortalContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/Navbar';
+import NotionSidebar from './components/NotionSidebar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTopButton from './components/ScrollToTopButton';
@@ -49,11 +51,24 @@ function RedirectToAuthJoin() {
 
 function AppRoutes() {
   const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    return window.innerWidth >= 1024;
+  });
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans text-slate-900 antialiased selection:bg-amber-200 selection:text-[#0F294A]">
-      <Navbar />
-      <main className="flex-1">
+    <div className="min-h-screen flex bg-white text-[#37352F] font-sans antialiased selection:bg-[#2383E2]/20 selection:text-[#37352F]">
+      <NotionSidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onToggleDesktop={() => setSidebarOpen((prev) => !prev)}
+      />
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        <Navbar
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+        />
+        <main className="flex-1 min-w-0">
         <Routes location={location} key={location.pathname}>
           {/* Authentication Routes */}
           <Route path="/signin" element={<RedirectToAuthSignIn />} />
@@ -157,6 +172,7 @@ function AppRoutes() {
       </main>
       <ScrollToTopButton />
       <Footer />
+      </div>
     </div>
   );
 }
@@ -175,14 +191,16 @@ export default function App() {
   }, []);
 
   return (
-    <LanguageProvider>
-      <AuthProvider>
-        <PortalProvider>
-          <BrowserRouter useTransitions={false}>
-            <AppRoutes />
-          </BrowserRouter>
-        </PortalProvider>
-      </AuthProvider>
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <PortalProvider>
+            <BrowserRouter useTransitions={false}>
+              <AppRoutes />
+            </BrowserRouter>
+          </PortalProvider>
+        </AuthProvider>
+      </LanguageProvider>
+    </ThemeProvider>
   );
 }
