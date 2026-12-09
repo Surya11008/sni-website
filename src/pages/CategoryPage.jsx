@@ -159,66 +159,7 @@ export default function CategoryPage() {
       <WATVSubNav categorySlug={categorySlug} activePageSlug="all" />
 
       {/* Main Editorial Container */}
-      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8 pt-8 sm:pt-10 pb-8">
-        {/* Clean Editorial Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8">
-          <div className="space-y-2 max-w-2xl">
-            <h1
-              className={`text-3xl sm:text-4xl font-bold text-slate-950 tracking-tight leading-tight ${
-                isTelugu ? 'font-telugu' : ''
-              }`}
-            >
-              {categoryTitle}
-            </h1>
-            <p className="text-sm sm:text-[15px] text-slate-500 leading-relaxed">
-              {isTelugu
-                ? (currentCategory.descriptionTe || 'ఈ విభాగంలో సిద్ధాంత గ్రంథములు, ప్రసంగాలు మరియు సమాచారాన్ని పరిశీలించండి.')
-                : (currentCategory.descriptionEn || 'Explore resources, teachings, and updates across this section.')}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-            {visibleSubPages.length > 1 && (
-              <button
-                type="button"
-                onClick={toggleAllSections}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-950 text-xs font-medium transition cursor-pointer"
-              >
-                {areAllCollapsed ? (
-                  <>
-                    <ChevronDown className="w-3.5 h-3.5" />
-                    <span>{isTelugu ? 'అన్నీ విస్తరించండి' : 'Expand all'}</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronUp className="w-3.5 h-3.5" />
-                    <span>{isTelugu ? 'అన్నీ కుదించండి' : 'Collapse all'}</span>
-                  </>
-                )}
-              </button>
-            )}
-
-            {isAdmin && (
-              <>
-                <Link
-                  to={`/admin?tab=pages&category=${categorySlug}&new=true`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Sub-Page</span>
-                </Link>
-                <Link
-                  to={currentCategory.pages?.length > 0 ? `/page/${categorySlug}/${currentCategory.pages[0].pageSlug}?new=true` : `/admin`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-semibold transition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Write Note</span>
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-
+      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8 pt-6 pb-8">
         {loading ? (
           <div className="py-20 flex flex-col items-center justify-center text-slate-400">
             <Loader2 className="w-8 h-8 animate-spin text-slate-500 mb-3" />
@@ -310,19 +251,40 @@ export default function CategoryPage() {
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => toggleSection(subPage.pageSlug)}
-                      className="p-1.5 text-slate-500 hover:text-slate-950 rounded hover:bg-slate-100 transition shrink-0 cursor-pointer"
-                      aria-label={isCollapsed ? 'Expand section' : 'Collapse section'}
-                      title={isCollapsed ? 'Expand section' : 'Collapse section'}
-                    >
-                      {isCollapsed ? (
-                        <ChevronDown className="w-5 h-5 stroke-[1.75]" />
-                      ) : (
-                        <ChevronUp className="w-5 h-5 stroke-[1.75]" />
+                    <div className="flex items-center gap-2 shrink-0">
+                      {idx === 0 && visibleSubPages.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={toggleAllSections}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-950 text-xs font-medium transition cursor-pointer"
+                        >
+                          {areAllCollapsed ? (
+                            <>
+                              <ChevronDown className="w-3.5 h-3.5" />
+                              <span>{isTelugu ? 'అన్నీ విస్తరించండి' : 'Expand all'}</span>
+                            </>
+                          ) : (
+                            <>
+                              <ChevronUp className="w-3.5 h-3.5" />
+                              <span>{isTelugu ? 'అన్నీ కుదించండి' : 'Collapse all'}</span>
+                            </>
+                          )}
+                        </button>
                       )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleSection(subPage.pageSlug)}
+                        className="p-1.5 text-slate-500 hover:text-slate-950 rounded hover:bg-slate-100 transition cursor-pointer"
+                        aria-label={isCollapsed ? 'Expand section' : 'Collapse section'}
+                        title={isCollapsed ? 'Expand section' : 'Collapse section'}
+                      >
+                        {isCollapsed ? (
+                          <ChevronDown className="w-5 h-5 stroke-[1.75]" />
+                        ) : (
+                          <ChevronUp className="w-5 h-5 stroke-[1.75]" />
+                        )}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Section Content Body */}
