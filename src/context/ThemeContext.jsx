@@ -21,10 +21,10 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     const root = document.documentElement;
     if (isDark) {
-      root.classList.add('notion-dark');
+      root.classList.add('notion-dark', 'dark');
       root.setAttribute('data-theme', 'dark');
     } else {
-      root.classList.remove('notion-dark');
+      root.classList.remove('notion-dark', 'dark');
       root.setAttribute('data-theme', 'light');
     }
     try {

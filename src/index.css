@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.notion-dark, .notion-dark *, .dark, .dark *));
 
 :root {
   --notion-bg: #ffffff;

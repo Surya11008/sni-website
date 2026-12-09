@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
-import { Clock, ShieldAlert, LogOut, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { Clock, LogOut, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 
 export default function PendingApprovalView() {
   const { currentUser, userProfile, logout } = useAuth();
-  const { isTelugu } = useLanguage();
+  const isTelugu = false;
   const [checking, setChecking] = useState(false);
   const [approvedMessage, setApprovedMessage] = useState(false);
 

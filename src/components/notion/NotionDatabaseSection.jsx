@@ -271,7 +271,13 @@ export function NotionDatabaseSection({
 
                       <div className="hidden sm:flex items-center min-w-0 pr-2">
                         <span className="px-1.5 py-0.5 rounded bg-[rgba(55,53,47,0.06)] dark:bg-white/[0.08] text-[11px] font-medium text-[#37352F] dark:text-neutral-300 truncate max-w-[115px]">
-                          {item.eventType || item.pageSlug || pageSlug || title}
+                          {(Array.isArray(item.properties)
+                            ? item.properties.find((p) => p.id === 'type')?.value
+                            : '') ||
+                            item.eventType ||
+                            item.pageSlug ||
+                            pageSlug ||
+                            'Page'}
                         </span>
                       </div>
 

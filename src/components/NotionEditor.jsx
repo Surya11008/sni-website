@@ -744,6 +744,7 @@ const NotionEditor = forwardRef(function NotionEditor(
     saveStatus = 'idle', // 'idle' | 'saving' | 'saved' | 'draft'
     themeMode, // optional controlled 'light' | 'dark'
     onThemeChange,
+    showTopBar = false,
   },
   ref
 ) {
@@ -1317,14 +1318,14 @@ const NotionEditor = forwardRef(function NotionEditor(
           text-rendering: optimizeLegibility;
         }
 
-        #${editorId} .ProseMirror h1 { font-size: calc(${activeFontSize} * 1.95) !important; font-weight: 800; color: ${isDark ? '#f8fafc' : '#071B3B'}; }
-        #${editorId} .ProseMirror h2 { font-size: calc(${activeFontSize} * 1.45) !important; font-weight: 800; color: ${isDark ? '#f8fafc' : '#071B3B'}; }
-        #${editorId} .ProseMirror h3 { font-size: calc(${activeFontSize} * 1.2) !important; font-weight: 700; color: ${isDark ? '#e2e8f0' : '#071B3B'}; }
+        #${editorId} .ProseMirror h1 { font-size: calc(${activeFontSize} * 1.95) !important; font-weight: 700; color: ${isDark ? '#ededec' : '#37352f'}; }
+        #${editorId} .ProseMirror h2 { font-size: calc(${activeFontSize} * 1.45) !important; font-weight: 700; color: ${isDark ? '#ededec' : '#37352f'}; }
+        #${editorId} .ProseMirror h3 { font-size: calc(${activeFontSize} * 1.2) !important; font-weight: 600; color: ${isDark ? '#ededec' : '#37352f'}; }
         #${editorId} .bn-editor { background: transparent !important; }
       `}</style>
 
-      {/* Whisper-quiet Notion Inline Block Bar (Clean minimal chrome) */}
-      {editable && (
+      {/* Whisper-quiet Notion Inline Block Bar (Only when explicitly enabled) */}
+      {editable && showTopBar && (
         <div className="mb-2">
           <div className={`flex flex-wrap items-center justify-between gap-1.5 py-1.5 px-1 border-b transition-colors ${
             isDark

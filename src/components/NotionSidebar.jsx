@@ -1,123 +1,216 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useLanguage } from '../context/LanguageContext';
-import { usePortal } from '../context/PortalContext';
-import { useTheme } from '../context/ThemeContext';
-import { launchEcosystemApp } from '../utils/sso';
-import PortalIcon from './PortalIcon';
+import { useState, useEffect, useMemo } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Award,
-  BookOpen,
-  ChevronDown,
   ChevronRight,
-  ClipboardCheck,
+  ChevronDown,
   FileText,
-  Home as HomeIcon,
-  Moon,
-  PanelLeftClose,
+  Home,
   Search,
-  Shield,
+  Plus,
+  ChevronsLeft,
   SquarePen,
+  Trash2,
+  RotateCcw,
+  Star,
+  MoreHorizontal,
+  Copy,
+  Database,
+  Moon,
   Sun,
-  Video,
+  LogOut,
+  Users,
   X,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { useNotionWorkspace } from '../context/NotionWorkspaceContext';
 
-function SidebarPageTree({
+function SidebarPageTreeItem({
   page,
-  allPages,
-  categorySlug,
-  isTelugu,
-  currentPath,
-  onNavigateMobile,
   depth = 0,
+  activePageId,
+  pagesByParent,
+  onSelectPage,
+  onCreateSubpage,
+  onDuplicate,
+  onMoveToTrash,
+  onToggleFavorite,
+  isDark,
 }) {
-  const lowSlug = (page.pageSlug || '').toLowerCase();
-  const children = allPages.filter(
-    (p) => (p.parentPageSlug || '').toLowerCase() === lowSlug
-  );
-  const targetUrl = page.externalUrl || `/page/${categorySlug}/${page.pageSlug}`;
-  const isActive =
-    !page.externalUrl && currentPath.toLowerCase() === targetUrl.toLowerCase();
-  const hasActiveDescendant = children.some((c) =>
-    currentPath.toLowerCase().includes(`/${(c.pageSlug || '').toLowerCase()}`)
-  );
-  const [expanded, setExpanded] = useState(isActive || hasActiveDescendant);
+  const [expanded, setExpanded] = useState(depth < 1);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const label =
-    page.title ||
-    (isTelugu ? page.titleTe || page.titleEn : page.titleEn || page.titleTe) ||
-    page.pageSlug;
+  const children = pagesByParent.get(page.id) || [];
+  const isActive = activePageId === page.id;
+
+  const handleAddSub = async (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setExpanded(true);
+    await onCreateSubpage(page.id);
+  };
 
   return (
     <div>
       <div
-        className={`group flex items-center gap-1 pr-2 py-1 rounded-md text-[13px] transition-colors cursor-pointer ${
-          isActive
-            ? 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-semibold'
-            : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
-        }`}
         style={{ paddingLeft: `${8 + depth * 14}px` }}
+        onClick={() => onSelectPage(page.id)}
+        className={`group relative flex items-center justify-between gap-1 pr-1.5 py-1 rounded-md text-[13.5px] cursor-pointer transition select-none ${
+          isActive
+            ? isDark
+              ? 'bg-white/[0.08] text-white font-medium'
+              : 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-medium'
+            : isDark
+              ? 'text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-200'
+              : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
+        }`}
       >
-        {children.length > 0 ? (
+        <div className="flex items-center gap-1 min-w-0 flex-1">
           <button
             type="button"
             onClick={(e) => {
-              e.preventDefault();
               e.stopPropagation();
-              setExpanded((prev) => !prev);
+              setExpanded((v) => !v);
             }}
-            className="w-4 h-4 rounded flex items-center justify-center text-[#9B9A97] hover:bg-[rgba(55,53,47,0.08)] shrink-0 cursor-pointer"
-            aria-label={expanded ? 'Collapse page' : 'Expand page'}
+            className={`w-4 h-4 flex items-center justify-center rounded shrink-0 transition ${
+              isDark ? 'hover:bg-white/[0.1]' : 'hover:bg-black/[0.06]'
+            }`}
+            title={expanded ? 'Collapse' : 'Expand'}
           >
             {expanded ? (
-              <ChevronDown className="w-3 h-3" />
+              <ChevronDown className="w-3 h-3 opacity-60" />
             ) : (
-              <ChevronRight className="w-3 h-3" />
+              <ChevronRight className="w-3 h-3 opacity-60" />
             )}
           </button>
-        ) : (
-          <span className="w-4 shrink-0" />
-        )}
 
-        <FileText className="w-3.5 h-3.5 text-[#9B9A97] shrink-0" />
+          {page.icon ? (
+            <span className="text-sm leading-none shrink-0">{page.icon}</span>
+          ) : page.isDatabase ? (
+            <Database className="w-3.5 h-3.5 shrink-0 opacity-65" />
+          ) : (
+            <FileText className="w-3.5 h-3.5 shrink-0 opacity-65" />
+          )}
 
-        {page.externalUrl ? (
-          <a
-            href={page.externalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onNavigateMobile}
-            className="flex-1 truncate py-0.5"
+          <span className="truncate">{page.title || 'Untitled'}</span>
+        </div>
+
+        {/* Hover Actions: Add Subpage (+) and Page Menu (•••) */}
+        <div
+          className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            className={`p-0.5 rounded transition cursor-pointer ${
+              isDark ? 'hover:bg-white/[0.1]' : 'hover:bg-black/[0.06]'
+            }`}
+            title="Page options"
           >
-            {label}
-          </a>
-        ) : (
-          <Link
-            to={targetUrl}
-            onClick={onNavigateMobile}
-            className="flex-1 truncate py-0.5"
+            <MoreHorizontal className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleAddSub}
+            className={`p-0.5 rounded transition cursor-pointer ${
+              isDark ? 'hover:bg-white/[0.1]' : 'hover:bg-black/[0.06]'
+            }`}
+            title="Add a page inside"
           >
-            {label}
-          </Link>
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Floating Context Dropdown */}
+        {menuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40"
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenuOpen(false);
+              }}
+            />
+            <div
+              className={`absolute right-1 top-full mt-1 w-44 rounded-lg border shadow-xl py-1 z-50 text-[12.5px] ${
+                isDark
+                  ? 'bg-[#252525] border-white/[0.1] text-neutral-200'
+                  : 'bg-white border-[#E9E9E7] text-[#37352F]'
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={async () => {
+                  setMenuOpen(false);
+                  await onToggleFavorite(page.id);
+                }}
+                className={`w-full flex items-center gap-2 px-3 py-1.5 text-left cursor-pointer ${
+                  isDark ? 'hover:bg-white/[0.06]' : 'hover:bg-[rgba(55,53,47,0.05)]'
+                }`}
+              >
+                <Star className="w-3.5 h-3.5 opacity-70" />
+                <span>{page.isFavorite ? 'Remove favorite' : 'Add to Favorites'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setMenuOpen(false);
+                  await onDuplicate(page.id);
+                }}
+                className={`w-full flex items-center gap-2 px-3 py-1.5 text-left cursor-pointer ${
+                  isDark ? 'hover:bg-white/[0.06]' : 'hover:bg-[rgba(55,53,47,0.05)]'
+                }`}
+              >
+                <Copy className="w-3.5 h-3.5 opacity-70" />
+                <span>Duplicate</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setMenuOpen(false);
+                  await onMoveToTrash(page.id);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-1.5 text-left text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Move to Trash</span>
+              </button>
+            </div>
+          </>
         )}
       </div>
 
-      {children.length > 0 && expanded && (
-        <div className="space-y-0.5">
-          {children.map((child) => (
-            <SidebarPageTree
-              key={child.pageSlug}
-              page={child}
-              allPages={allPages}
-              categorySlug={categorySlug}
-              isTelugu={isTelugu}
-              currentPath={currentPath}
-              onNavigateMobile={onNavigateMobile}
-              depth={depth + 1}
-            />
-          ))}
+      {/* Nested Children */}
+      {expanded && (
+        <div>
+          {children.length > 0 ? (
+            children.map((child) => (
+              <SidebarPageTreeItem
+                key={child.id}
+                page={child}
+                depth={depth + 1}
+                activePageId={activePageId}
+                pagesByParent={pagesByParent}
+                onSelectPage={onSelectPage}
+                onCreateSubpage={onCreateSubpage}
+                onDuplicate={onDuplicate}
+                onMoveToTrash={onMoveToTrash}
+                onToggleFavorite={onToggleFavorite}
+                isDark={isDark}
+              />
+            ))
+          ) : (
+            <div
+              style={{ paddingLeft: `${28 + depth * 14}px` }}
+              className={`py-1 text-[12px] ${
+                isDark ? 'text-neutral-600' : 'text-[#9B9A97]'
+              }`}
+            >
+              No pages inside
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -125,313 +218,510 @@ function SidebarPageTree({
 }
 
 export default function NotionSidebar({ isOpen, onClose, onToggleDesktop }) {
-  const { currentUser, userProfile, isCategoryPermitted, isPagePermitted } = useAuth();
-  const { isTelugu } = useLanguage();
-  const { portalStructure } = usePortal();
+  const { currentUser, userProfile, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const {
+    pages,
+    trashedPages,
+    createPage,
+    duplicatePage,
+    moveToTrash,
+    restorePage,
+    deleteForever,
+    toggleFavorite,
+  } = useNotionWorkspace();
   const location = useLocation();
+  const navigate = useNavigate();
 
-  const [expandedCats, setExpandedCats] = useState({});
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [trashOpen, setTrashOpen] = useState(false);
 
   const isAdmin =
-    (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&
-    (String(currentUser?.uid || userProfile?.uid || '').toLowerCase() === 'surya11008' ||
-      currentUser?.email === 'surya11008@sni.org.in' ||
-      currentUser?.email === 'admin@sni.org.in' ||
-      userProfile?.email === 'surya11008@sni.org.in' ||
-      userProfile?.email === 'admin@sni.org.in');
+    userProfile?.role === 'admin' ||
+    currentUser?.email === 'surya11008@sni.org.in' ||
+    currentUser?.email === 'admin@sni.org.in';
 
-  const visibleCategories = (portalStructure || []).filter(isCategoryPermitted);
+  const activePageId = location.pathname.startsWith('/page/')
+    ? location.pathname.replace('/page/', '').split('/')[0]
+    : null;
 
-  const toggleCat = (slug) => {
-    setExpandedCats((prev) => ({
-      ...prev,
-      [slug]: prev[slug] === undefined ? false : !prev[slug],
-    }));
-  };
+  // Cmd/Ctrl + K quick search switcher
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setSearchOpen(false);
+        setTrashOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
-  const openSearch = () => {
-    window.dispatchEvent(new CustomEvent('sni-open-search'));
-  };
+  const pagesByParent = useMemo(() => {
+    const map = new Map();
+    pages.forEach((p) => {
+      const key = p.parentId || '__root__';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(p);
+    });
+    return map;
+  }, [pages]);
 
-  const handleMobileClose = () => {
+  const rootPages = pagesByParent.get('__root__') || [];
+  const favoritePages = useMemo(() => pages.filter((p) => p.isFavorite), [pages]);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return pages.slice(0, 12);
+    return pages.filter((p) =>
+      (p.title || 'Untitled').toLowerCase().includes(q)
+    );
+  }, [pages, searchQuery]);
+
+  const handleSelectPage = (id) => {
+    navigate(`/page/${id}`);
     if (window.innerWidth < 1024 && onClose) {
       onClose();
     }
   };
 
-  const apps = [
-    { name: 'Star Galaxy', url: 'https://star.sni.org.in', external: true, icon: Award },
-    { name: 'Eva Portal', url: 'https://eva.sni.org.in', external: true, icon: ClipboardCheck },
-    { name: 'Gospel Diary', url: '/diary.html', external: false, icon: BookOpen },
-    { name: 'Videos Library', url: '/videos.html', external: false, icon: Video },
-  ];
+  const handleCreatePage = async (parentId = null) => {
+    const newId = await createPage({ parentId, title: '' });
+    if (newId) {
+      navigate(`/page/${newId}`);
+      if (window.innerWidth < 1024 && onClose) {
+        onClose();
+      }
+    }
+  };
 
-  if (!currentUser) return null;
+  const handleDuplicate = async (id) => {
+    const newId = await duplicatePage(id);
+    if (newId) navigate(`/page/${newId}`);
+  };
+
+  const handleMoveToTrash = async (id) => {
+    await moveToTrash(id);
+    if (activePageId === id) {
+      navigate('/');
+    }
+  };
 
   return (
     <>
-      {/* Mobile Drawer Backdrop */}
       {isOpen && (
         <div
+          className="fixed inset-0 bg-black/30 z-40 lg:hidden"
           onClick={onClose}
-          className="fixed inset-0 bg-black/35 z-40 lg:hidden backdrop-blur-[1px]"
         />
       )}
 
-      {/* Notion Sidebar Panel */}
       <aside
-        aria-label="Workspace Sidebar"
-        className={`fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen shrink-0 transition-all duration-200 border-r select-none flex flex-col justify-between overflow-hidden ${
+        className={`fixed lg:sticky top-0 left-0 z-50 h-screen flex flex-col shrink-0 transition-all duration-200 overflow-hidden select-none border-r ${
           isDark
-            ? 'bg-[#202020] border-white/10 text-slate-200'
+            ? 'bg-[#202020] border-white/[0.07] text-[#D4D4D4]'
             : 'bg-[#FBFBFA] border-[#E9E9E7] text-[#37352F]'
         } ${
           isOpen
-            ? 'w-[252px] translate-x-0'
-            : 'w-[252px] -translate-x-full lg:w-0 lg:border-r-0 lg:translate-x-0'
+            ? 'w-[244px] translate-x-0'
+            : 'w-[244px] -translate-x-full lg:w-0 lg:border-r-0'
         }`}
       >
-        <div className="flex flex-col flex-1 min-h-0">
-          {/* 1. Workspace Header Row */}
-          <div className="h-11 px-3 flex items-center justify-between gap-2 shrink-0">
-            <Link
-              to="/"
-              onClick={handleMobileClose}
-              className="flex items-center gap-2 px-1.5 py-1 rounded-md hover:bg-[rgba(55,53,47,0.06)] transition min-w-0"
-            >
-              <img
-                src="/logo.png"
-                alt="SNI"
-                className="w-5 h-5 object-contain shrink-0 rounded"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = '/Images/sni-logo.png';
-                }}
-              />
-              <span className="text-[13.5px] font-bold tracking-tight truncate">
-                SNI Workspace
-              </span>
-            </Link>
+        {/* 1. Notion Workspace Header */}
+        <div className="h-11 px-3 flex items-center justify-between gap-2 shrink-0">
+          <Link
+            to="/"
+            className="flex items-center gap-2 min-w-0 py-1 px-1.5 rounded-md hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition"
+          >
+            <div className="w-5 h-5 rounded-[4px] bg-[#37352F] dark:bg-white/90 text-white dark:text-[#191919] flex items-center justify-center text-[11px] font-bold shrink-0">
+              S
+            </div>
+            <span className="text-[13.5px] font-semibold truncate">SNI</span>
+          </Link>
 
-            <div className="flex items-center gap-0.5 shrink-0">
-              <Link
-                to="/notes"
-                onClick={handleMobileClose}
-                title="New Notion Note"
-                className="p-1.5 rounded-md text-[#787774] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition"
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleDesktop || onClose}
+              className={`p-1 rounded transition cursor-pointer ${
+                isDark
+                  ? 'text-neutral-500 hover:bg-white/[0.06] hover:text-neutral-200'
+                  : 'text-[#9B9A97] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F]'
+              }`}
+              title="Close sidebar"
+            >
+              <ChevronsLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCreatePage(null)}
+              className={`p-1 rounded transition cursor-pointer ${
+                isDark
+                  ? 'text-neutral-400 hover:bg-white/[0.06] hover:text-neutral-100'
+                  : 'text-[#787774] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F]'
+              }`}
+              title="New page"
+            >
+              <SquarePen className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Top Actions: Search & Home */}
+        <div className="px-2 pb-2 space-y-0.5">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-[13.5px] cursor-pointer transition ${
+              isDark
+                ? 'text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-100'
+                : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <Search className="w-4 h-4 opacity-75" />
+              <span>Search</span>
+            </span>
+            <kbd
+              className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
+                isDark ? 'bg-white/[0.08] text-neutral-400' : 'bg-black/[0.05] text-[#9B9A97]'
+              }`}
+            >
+              Ctrl+K
+            </kbd>
+          </button>
+
+          <Link
+            to="/"
+            onClick={() => {
+              if (window.innerWidth < 1024 && onClose) onClose();
+            }}
+            className={`flex items-center gap-2 px-2 py-1.5 rounded-md text-[13.5px] transition ${
+              location.pathname === '/'
+                ? isDark
+                  ? 'bg-white/[0.08] text-white font-medium'
+                  : 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-medium'
+                : isDark
+                  ? 'text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-100'
+                  : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
+            }`}
+          >
+            <Home className="w-4 h-4 opacity-75" />
+            <span>Home</span>
+          </Link>
+        </div>
+
+        {/* 3. Scrollable Favorites + Workspace Tree */}
+        <div className="flex-1 overflow-y-auto px-2 py-1 space-y-4">
+          {favoritePages.length > 0 && (
+            <div className="space-y-0.5">
+              <div
+                className={`px-2 py-1 text-[11px] font-semibold ${
+                  isDark ? 'text-neutral-500' : 'text-[#9B9A97]'
+                }`}
               >
-                <SquarePen className="w-4 h-4" />
-              </Link>
+                Favorites
+              </div>
+              {favoritePages.map((fav) => (
+                <button
+                  key={fav.id}
+                  type="button"
+                  onClick={() => handleSelectPage(fav.id)}
+                  className={`w-full flex items-center gap-2 px-2 py-1 rounded-md text-[13.5px] text-left cursor-pointer transition ${
+                    activePageId === fav.id
+                      ? isDark
+                        ? 'bg-white/[0.08] text-white font-medium'
+                        : 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-medium'
+                      : isDark
+                        ? 'text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-200'
+                        : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
+                  }`}
+                >
+                  {fav.icon ? (
+                    <span className="text-sm leading-none shrink-0">{fav.icon}</span>
+                  ) : (
+                    <FileText className="w-3.5 h-3.5 opacity-65 shrink-0" />
+                  )}
+                  <span className="truncate">{fav.title || 'Untitled'}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Workspace Pages */}
+          <div className="space-y-0.5">
+            <div className="group flex items-center justify-between px-2 py-1">
+              <span
+                className={`text-[11px] font-semibold ${
+                  isDark ? 'text-neutral-500' : 'text-[#9B9A97]'
+                }`}
+              >
+                Workspace
+              </span>
               <button
                 type="button"
-                onClick={onToggleDesktop}
-                title="Collapse sidebar"
-                className="hidden lg:flex p-1.5 rounded-md text-[#787774] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
+                onClick={() => handleCreatePage(null)}
+                className={`p-0.5 rounded opacity-70 hover:opacity-100 cursor-pointer transition ${
+                  isDark ? 'hover:bg-white/[0.08]' : 'hover:bg-black/[0.06]'
+                }`}
+                title="Add a page"
               >
-                <PanelLeftClose className="w-4 h-4" />
+                <Plus className="w-3.5 h-3.5" />
               </button>
+            </div>
+
+            {rootPages.map((page) => (
+              <SidebarPageTreeItem
+                key={page.id}
+                page={page}
+                depth={0}
+                activePageId={activePageId}
+                pagesByParent={pagesByParent}
+                onSelectPage={handleSelectPage}
+                onCreateSubpage={handleCreatePage}
+                onDuplicate={handleDuplicate}
+                onMoveToTrash={handleMoveToTrash}
+                onToggleFavorite={toggleFavorite}
+                isDark={isDark}
+              />
+            ))}
+
+            <button
+              type="button"
+              onClick={() => handleCreatePage(null)}
+              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-[13px] cursor-pointer transition mt-1 ${
+                isDark
+                  ? 'text-neutral-500 hover:bg-white/[0.05] hover:text-neutral-200'
+                  : 'text-[#787774] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add a page</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4. Bottom Footer Actions */}
+        <div
+          className={`p-2 border-t space-y-0.5 ${
+            isDark ? 'border-white/[0.07]' : 'border-[#E9E9E7]'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => setTrashOpen(true)}
+            className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md text-[13px] cursor-pointer transition ${
+              isDark
+                ? 'text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-100'
+                : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <Trash2 className="w-3.5 h-3.5 opacity-75" />
+              <span>Trash</span>
+            </span>
+            {trashedPages.length > 0 && (
+              <span className="text-[11px] opacity-60">{trashedPages.length}</span>
+            )}
+          </button>
+
+          {isAdmin && (
+            <Link
+              to="/admin"
+              className={`flex items-center gap-2 px-2 py-1.5 rounded-md text-[13px] transition ${
+                location.pathname === '/admin'
+                  ? isDark
+                    ? 'bg-white/[0.08] text-white font-medium'
+                    : 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-medium'
+                  : isDark
+                    ? 'text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-100'
+                    : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 opacity-75" />
+              <span>Members</span>
+            </Link>
+          )}
+
+          <div className="flex items-center justify-between gap-1 pt-1">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={`flex-1 flex items-center gap-2 px-2 py-1.5 rounded-md text-[12.5px] cursor-pointer transition ${
+                isDark
+                  ? 'text-amber-300 hover:bg-white/[0.05]'
+                  : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)]'
+              }`}
+            >
+              {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <span>{isDark ? 'Light' : 'Dark'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={logout}
+              className={`p-1.5 rounded-md cursor-pointer transition ${
+                isDark
+                  ? 'text-neutral-500 hover:bg-white/[0.05] hover:text-rose-400'
+                  : 'text-[#9B9A97] hover:bg-[rgba(55,53,47,0.05)] hover:text-rose-600'
+              }`}
+              title={`Sign out (${userProfile?.displayName || currentUser?.email || 'Member'})`}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Quick Search Modal (Ctrl + K) */}
+      {searchOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-start justify-center pt-[14vh] px-4"
+          onClick={() => setSearchOpen(false)}
+        >
+          <div
+            className={`w-full max-w-lg rounded-xl border shadow-2xl overflow-hidden ${
+              isDark
+                ? 'bg-[#202020] border-white/[0.1] text-neutral-100'
+                : 'bg-white border-[#E9E9E7] text-[#37352F]'
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className={`flex items-center gap-2.5 px-4 py-3 border-b ${
+                isDark ? 'border-white/[0.08]' : 'border-[#E9E9E7]'
+              }`}
+            >
+              <Search className="w-4 h-4 opacity-50 shrink-0" />
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search pages in SNI..."
+                className="flex-1 bg-transparent border-none outline-none text-sm"
+              />
               <button
                 type="button"
-                onClick={onClose}
-                title="Close menu"
-                className="lg:hidden p-1.5 rounded-md text-[#787774] hover:bg-[rgba(55,53,47,0.06)] cursor-pointer"
+                onClick={() => setSearchOpen(false)}
+                className="p-1 opacity-50 hover:opacity-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-          </div>
-
-          {/* 2. Quick Actions (Search, Home, My Notes, Admin) */}
-          <div className="px-2 pb-2 space-y-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={openSearch}
-              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[13px] font-medium text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5">
-                <Search className="w-4 h-4 text-[#787774]" />
-                <span>{isTelugu ? 'వెతకండి' : 'Search'}</span>
-              </span>
-              <kbd className="text-[10px] font-mono text-[#9B9A97] px-1 rounded border border-[#E9E9E7]">
-                ⌘K
-              </kbd>
-            </button>
-
-            <Link
-              to="/"
-              onClick={handleMobileClose}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] font-medium transition ${
-                location.pathname === '/'
-                  ? 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-semibold'
-                  : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F]'
-              }`}
-            >
-              <HomeIcon className="w-4 h-4 text-[#787774]" />
-              <span>{isTelugu ? 'హోమ్' : 'Home'}</span>
-            </Link>
-
-            <Link
-              to="/notes"
-              onClick={handleMobileClose}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] font-medium transition ${
-                location.pathname === '/notes'
-                  ? 'bg-[rgba(55,53,47,0.08)] text-[#37352F] font-semibold'
-                  : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F]'
-              }`}
-            >
-              <FileText className="w-4 h-4 text-[#787774]" />
-              <span>{isTelugu ? 'నా నోషన్ నోట్స్' : 'My Notion Notes'}</span>
-            </Link>
-          </div>
-
-          {/* 3. Scrollable Teamspaces Tree (Live Categories -> Pages -> Subpages) */}
-          <div className="flex-1 overflow-y-auto px-2 py-2 space-y-4">
-            <div>
-              <div className="px-2.5 pb-1 text-[11px] font-semibold text-[#9B9A97] tracking-wide">
-                {isTelugu ? 'టీమ్‌స్పేస్ విభాగాలు' : 'Teamspaces'}
-              </div>
-              <div className="space-y-0.5">
-                {visibleCategories.map((cat) => {
-                  const catTitle = isTelugu ? cat.titleTe || cat.titleEn : cat.titleEn || cat.titleTe;
-                  const allowedPages = (cat.pages || []).filter((p) =>
-                    typeof isPagePermitted === 'function' ? isPagePermitted(cat.categorySlug, p) : true
-                  );
-                  const rootPages = allowedPages.filter((p) => !p.parentPageSlug);
-                  const catUrl =
-                    cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`;
-                  const routeInCategory =
-                    location.pathname.startsWith(`/category/${cat.categorySlug}`) ||
-                    location.pathname.startsWith(`/page/${cat.categorySlug}`);
-                  const isExpanded =
-                    expandedCats[cat.categorySlug] !== undefined
-                      ? expandedCats[cat.categorySlug]
-                      : routeInCategory;
-
-                  return (
-                    <div key={cat.categorySlug}>
-                      <div
-                        className={`group flex items-center gap-1 pr-2 py-1 rounded-md text-[13px] transition ${
-                          location.pathname === catUrl
-                            ? 'bg-[rgba(55,53,47,0.08)] font-semibold text-[#37352F]'
-                            : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.05)] hover:text-[#37352F]'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleCat(cat.categorySlug)}
-                          className="w-5 h-5 rounded flex items-center justify-center text-[#9B9A97] hover:bg-[rgba(55,53,47,0.08)] shrink-0 cursor-pointer"
-                          aria-label={`Toggle ${catTitle}`}
-                        >
-                          {isExpanded ? (
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          ) : (
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-
-                        <PortalIcon name={cat.iconName || 'Folder'} className="w-3.5 h-3.5 text-[#787774] shrink-0" />
-
-                        <Link
-                          to={catUrl}
-                          onClick={handleMobileClose}
-                          className="flex-1 truncate py-0.5 ml-1 font-medium"
-                        >
-                          {catTitle}
-                        </Link>
-                      </div>
-
-                      {isExpanded && rootPages.length > 0 && (
-                        <div className="space-y-0.5 mt-0.5">
-                          {rootPages.map((rp) => (
-                            <SidebarPageTree
-                              key={rp.pageSlug}
-                              page={rp}
-                              allPages={allowedPages}
-                              categorySlug={cat.categorySlug}
-                              isTelugu={isTelugu}
-                              currentPath={location.pathname}
-                              onNavigateMobile={handleMobileClose}
-                              depth={1}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 4. Connected Ecosystem Apps */}
-            <div>
-              <div className="px-2.5 pb-1 text-[11px] font-semibold text-[#9B9A97] tracking-wide">
-                {isTelugu ? 'అనుసంధానిత యాప్‌లు' : 'Connected Apps'}
-              </div>
-              <div className="space-y-0.5">
-                {apps.map((app) => {
-                  const IconComp = app.icon;
-                  if (app.external) {
-                    return (
-                      <button
-                        key={app.name}
-                        type="button"
-                        onClick={() => launchEcosystemApp(app.url, currentUser, userProfile)}
-                        className="w-full flex items-center gap-2.5 px-2.5 py-1 rounded-md text-[13px] text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition cursor-pointer text-left"
-                      >
-                        <IconComp className="w-3.5 h-3.5 text-[#787774] shrink-0" />
-                        <span className="truncate">{app.name}</span>
-                      </button>
-                    );
-                  }
-                  return (
-                    <a
-                      key={app.name}
-                      href={app.url}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-1 rounded-md text-[13px] text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.06)] hover:text-[#37352F] transition"
-                    >
-                      <IconComp className="w-3.5 h-3.5 text-[#787774] shrink-0" />
-                      <span className="truncate">{app.name}</span>
-                    </a>
-                  );
-                })}
-              </div>
+            <div className="max-h-80 overflow-y-auto p-1.5">
+              {searchResults.length === 0 ? (
+                <div className="py-8 text-center text-xs opacity-60">
+                  No pages match "{searchQuery}"
+                </div>
+              ) : (
+                searchResults.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setSearchOpen(false);
+                      setSearchQuery('');
+                      handleSelectPage(p.id);
+                    }}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-left cursor-pointer transition ${
+                      isDark ? 'hover:bg-white/[0.06]' : 'hover:bg-[rgba(55,53,47,0.05)]'
+                    }`}
+                  >
+                    {p.icon ? (
+                      <span className="text-base leading-none shrink-0">{p.icon}</span>
+                    ) : (
+                      <FileText className="w-4 h-4 opacity-60 shrink-0" />
+                    )}
+                    <span className="truncate font-medium">{p.title || 'Untitled'}</span>
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>
+      )}
 
-        {/* 5. Bottom Sidebar Footer: Admin + Theme Toggle */}
-        <div className={`px-2 py-2.5 border-t space-y-1 shrink-0 ${isDark ? 'border-white/10' : 'border-[#E9E9E7]'}`}>
-          {isAdmin && (
-            <Link
-              to="/admin"
-              onClick={handleMobileClose}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] font-medium transition ${
-                location.pathname === '/admin'
-                  ? 'bg-[rgba(55,53,47,0.08)] font-semibold'
-                  : 'text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.06)]'
-              }`}
-            >
-              <Shield className="w-4 h-4 text-[#2383E2]" />
-              <span>Admin Panel</span>
-            </Link>
-          )}
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[13px] font-medium text-[#5F5E5B] hover:bg-[rgba(55,53,47,0.06)] transition cursor-pointer"
+      {/* Trash Modal */}
+      {trashOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] flex items-start justify-center pt-[14vh] px-4"
+          onClick={() => setTrashOpen(false)}
+        >
+          <div
+            className={`w-full max-w-md rounded-xl border shadow-2xl overflow-hidden ${
+              isDark
+                ? 'bg-[#202020] border-white/[0.1] text-neutral-100'
+                : 'bg-white border-[#E9E9E7] text-[#37352F]'
+            }`}
+            onClick={(e) => e.stopPropagation()}
           >
-            <span className="flex items-center gap-2.5">
-              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#787774]" />}
-              <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
-            </span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded border border-[#E9E9E7] text-[#9B9A97]">
-              {isDark ? 'Dark' : 'Light'}
-            </span>
-          </button>
+            <div
+              className={`flex items-center justify-between px-4 py-3 border-b ${
+                isDark ? 'border-white/[0.08]' : 'border-[#E9E9E7]'
+              }`}
+            >
+              <span className="text-sm font-semibold">Trash ({trashedPages.length})</span>
+              <button
+                type="button"
+                onClick={() => setTrashOpen(false)}
+                className="p-1 opacity-50 hover:opacity-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+              {trashedPages.length === 0 ? (
+                <div className="py-8 text-center text-xs opacity-60">Trash is empty</div>
+              ) : (
+                trashedPages.map((tp) => (
+                  <div
+                    key={tp.id}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm ${
+                      isDark ? 'hover:bg-white/[0.04]' : 'hover:bg-[rgba(55,53,47,0.04)]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {tp.icon ? (
+                        <span className="text-sm shrink-0">{tp.icon}</span>
+                      ) : (
+                        <FileText className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                      )}
+                      <span className="truncate">{tp.title || 'Untitled'}</span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await restorePage(tp.id);
+                          setTrashOpen(false);
+                          navigate(`/page/${tp.id}`);
+                        }}
+                        className="p-1.5 rounded hover:bg-black/[0.06] dark:hover:bg-white/[0.08] cursor-pointer"
+                        title="Restore page"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteForever(tp.id)}
+                        className="p-1.5 rounded text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        title="Delete permanently"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </div>
-      </aside>
+      )}
     </>
   );
 }
