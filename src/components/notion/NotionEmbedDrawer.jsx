@@ -3,15 +3,49 @@ import {
   X,
   Link as LinkIcon,
   Play,
-  Music,
+  Image as ImageIcon,
   FileText,
   Globe,
   Sparkles,
   Check,
+  Upload,
 } from 'lucide-react';
 import { getEmbedInfo } from './NotionEmbed';
 import NotionLinkPreview from './NotionLinkPreview';
 import NotionEmbed from './NotionEmbed';
+
+function readAndCompressImage(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target?.result;
+      if (!dataUrl || typeof dataUrl !== 'string' || file.type === 'image/svg+xml' || dataUrl.length < 220000) {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        const maxW = 1280;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export default function NotionEmbedDrawer({
   isOpen = false,
@@ -19,13 +53,29 @@ export default function NotionEmbedDrawer({
   onInsert,
 }) {
   const [url, setUrl] = useState('');
-  const [embedType, setEmbedType] = useState('auto'); // 'auto', 'bookmark', 'video', 'audio', 'pdf', 'webpage'
+  const [embedType, setEmbedType] = useState('auto'); // 'auto', 'image', 'bookmark', 'video', 'audio', 'pdf', 'webpage'
   const [previewMode, setPreviewMode] = useState(false);
 
   if (!isOpen) return null;
 
   const detectedInfo = getEmbedInfo(url);
-  const activeType = embedType === 'auto' ? detectedInfo.type : embedType;
+  const mappedDetectedType =
+    detectedInfo.type === 'youtube' || detectedInfo.type === 'vimeo' || detectedInfo.type === 'video-file'
+      ? 'video'
+      : detectedInfo.type;
+  const activeType = embedType === 'auto' ? mappedDetectedType : embedType;
+
+  const handleImageFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const compressed = await readAndCompressImage(file);
+    if (compressed) {
+      setUrl(compressed);
+      setEmbedType('image');
+      setPreviewMode(true);
+    }
+    e.target.value = '';
+  };
 
   const handleApply = (e) => {
     e.preventDefault();
@@ -40,6 +90,7 @@ export default function NotionEmbedDrawer({
     }
 
     setUrl('');
+    setEmbedType('auto');
     setPreviewMode(false);
     if (onClose) onClose();
   };
@@ -73,18 +124,30 @@ export default function NotionEmbedDrawer({
 
         {/* Input */}
         <div className="space-y-2">
-          <label className="text-xs font-bold text-slate-600 block">
-            URL / Web Address
-          </label>
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-bold text-slate-600">
+              URL / Web Address
+            </label>
+            <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-amber-50 text-slate-700 hover:text-[#071B3B] text-[11px] font-semibold cursor-pointer transition border border-slate-200">
+              <Upload className="w-3 h-3 text-[#C59B27]" />
+              <span>Upload Image</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageFileUpload}
+                className="hidden"
+              />
+            </label>
+          </div>
           <div className="relative">
             <input
               type="url"
-              value={url}
+              value={url.startsWith('data:image/') ? 'Uploaded Image Ready' : url}
               onChange={(e) => {
                 setUrl(e.target.value);
                 setPreviewMode(Boolean(e.target.value.trim()));
               }}
-              placeholder="https://youtube.com/..., https://drive.google.com/..., or any link"
+              placeholder="Paste Image URL, YouTube/Video link, or any website link..."
               className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C59B27] focus:border-transparent"
               autoFocus
             />
@@ -113,15 +176,15 @@ export default function NotionEmbedDrawer({
 
             <button
               type="button"
-              onClick={() => setEmbedType('bookmark')}
+              onClick={() => setEmbedType('image')}
               className={`p-2 rounded-xl border font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                embedType === 'bookmark'
+                embedType === 'image'
                   ? 'bg-amber-50 text-[#071B3B] border-[#C59B27] shadow-xs'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              <LinkIcon className="w-3.5 h-3.5" />
-              <span>Bookmark</span>
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>Image</span>
             </button>
 
             <button
@@ -139,28 +202,15 @@ export default function NotionEmbedDrawer({
 
             <button
               type="button"
-              onClick={() => setEmbedType('audio')}
+              onClick={() => setEmbedType('bookmark')}
               className={`p-2 rounded-xl border font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                embedType === 'audio'
+                embedType === 'bookmark'
                   ? 'bg-amber-50 text-[#071B3B] border-[#C59B27] shadow-xs'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              <Music className="w-3.5 h-3.5" />
-              <span>Audio</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setEmbedType('pdf')}
-              className={`p-2 rounded-xl border font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                embedType === 'pdf'
-                  ? 'bg-amber-50 text-[#071B3B] border-[#C59B27] shadow-xs'
-                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>PDF/Doc</span>
+              <LinkIcon className="w-3.5 h-3.5" />
+              <span>Bookmark</span>
             </button>
 
             <button
@@ -173,7 +223,20 @@ export default function NotionEmbedDrawer({
               }`}
             >
               <Globe className="w-3.5 h-3.5" />
-              <span>Live Embed</span>
+              <span>Link Embed</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEmbedType('pdf')}
+              className={`p-2 rounded-xl border font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                embedType === 'pdf'
+                  ? 'bg-amber-50 text-[#071B3B] border-[#C59B27] shadow-xs'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>PDF / Audio</span>
             </button>
           </div>
         </div>

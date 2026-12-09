@@ -258,6 +258,7 @@ export default function DynamicPage() {
   const [filterType, setFilterType] = useState('all'); // 'all' | 'pinned' | 'video' | 'audio' | 'file' | 'link'
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'oldest' | 'title'
   const [showEmbedDrawer, setShowEmbedDrawer] = useState(false);
+  const notionEditorRef = useRef(null);
 
   // In-Page Article View state (NO popup)
   const [activeArticle, setActiveArticle] = useState(null);
@@ -673,24 +674,29 @@ export default function DynamicPage() {
     }
   };
 
-  // Handle Embed & Link Preview Insertion from NotionEmbedDrawer
+  // Handle Embed & Link Preview Insertion from NotionEmbedDrawer directly into BlockNote cursor
   const handleInsertEmbed = (embed) => {
-    if (embed.type === 'video') {
-      setVideoUrl(embed.url);
-      setShowMediaAttachments(true);
-    } else if (embed.type === 'audio') {
-      setAudioUrl(embed.url);
-      setShowMediaAttachments(true);
-    } else if (embed.type === 'pdf') {
-      setFileUrl(embed.url);
-      setShowMediaAttachments(true);
-    } else {
-      setWebsiteUrl(embed.url);
-      setShowMediaAttachments(true);
+    if (embed.type === 'image') {
+      if (notionEditorRef.current?.insertImage) {
+        notionEditorRef.current.insertImage(embed.url);
+      } else {
+        setImageUrl(embed.url);
+      }
+      return;
     }
-    // Also append token into description so it renders inside the body
-    const token = embed.type === 'bookmark' ? `\n\n[bookmark](${embed.url})\n\n` : `\n\n[embed](${embed.url})\n\n`;
-    setDesc((prev) => (prev ? prev + token : embed.url));
+
+    if (notionEditorRef.current?.insertEmbed) {
+      notionEditorRef.current.insertEmbed(embed.url, embed.type);
+    } else {
+      const token = embed.type === 'bookmark' ? `\n\n[bookmark](${embed.url})\n\n` : `\n\n[embed](${embed.url})\n\n`;
+      setDesc((prev) => (prev ? prev + token : embed.url));
+    }
+
+    if (embed.type === 'audio' && !audioUrl) {
+      setAudioUrl(embed.url);
+    } else if (embed.type === 'pdf' && !fileUrl) {
+      setFileUrl(embed.url);
+    }
   };
 
   // Shift file directly to a new target page (changes primary page + targetPages)
@@ -1590,6 +1596,7 @@ export default function DynamicPage() {
               {/* 4. BlockNote Notion Block Editor (Snippet 2 & 3) */}
               <div className="px-6 md:px-12 py-2">
                 <NotionEditor
+                  ref={notionEditorRef}
                   initialContent={desc}
                   onChange={setDesc}
                   editable={true}

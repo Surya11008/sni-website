@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   doc,
@@ -89,6 +89,7 @@ export default function ContentDetailPage() {
   const [desc, setDesc] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
+  const notionEditorRef = useRef(null);
   const [audioUrl, setAudioUrl] = useState('');
   const [fileUrl, setFileUrl] = useState('');
   const [downloadUrl, setDownloadUrl] = useState('');
@@ -379,23 +380,29 @@ export default function ContentDetailPage() {
     );
   };
 
-  // Handle Embed & Link Preview Insertion from NotionEmbedDrawer
+  // Handle Embed & Link Preview Insertion from NotionEmbedDrawer directly into BlockNote cursor
   const handleInsertEmbed = (embed) => {
-    if (embed.type === 'video') {
-      setVideoUrl(embed.url);
-      setShowMediaAttachments(true);
-    } else if (embed.type === 'audio') {
-      setAudioUrl(embed.url);
-      setShowMediaAttachments(true);
-    } else if (embed.type === 'pdf') {
-      setFileUrl(embed.url);
-      setShowMediaAttachments(true);
-    } else {
-      setWebsiteUrl(embed.url);
-      setShowMediaAttachments(true);
+    if (embed.type === 'image') {
+      if (notionEditorRef.current?.insertImage) {
+        notionEditorRef.current.insertImage(embed.url);
+      } else {
+        setImageUrl(embed.url);
+      }
+      return;
     }
-    const token = embed.type === 'bookmark' ? `\n\n[bookmark](${embed.url})\n\n` : `\n\n[embed](${embed.url})\n\n`;
-    setDesc((prev) => (prev ? prev + token : embed.url));
+
+    if (notionEditorRef.current?.insertEmbed) {
+      notionEditorRef.current.insertEmbed(embed.url, embed.type);
+    } else {
+      const token = embed.type === 'bookmark' ? `\n\n[bookmark](${embed.url})\n\n` : `\n\n[embed](${embed.url})\n\n`;
+      setDesc((prev) => (prev ? prev + token : embed.url));
+    }
+
+    if (embed.type === 'audio' && !audioUrl) {
+      setAudioUrl(embed.url);
+    } else if (embed.type === 'pdf' && !fileUrl) {
+      setFileUrl(embed.url);
+    }
   };
 
   const handleUpdate = async (e) => {
@@ -936,6 +943,7 @@ export default function ContentDetailPage() {
               {/* 4. BlockNote Notion Block Editor */}
               <div className="px-6 md:px-12 py-2">
                 <NotionEditor
+                  ref={notionEditorRef}
                   initialContent={desc}
                   onChange={setDesc}
                   editable={true}

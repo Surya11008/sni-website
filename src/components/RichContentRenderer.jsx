@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { ExternalLink, Play } from 'lucide-react';
+import { useEffect, useId } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { NotionLinkPreview, NotionEmbed, getEmbedInfo } from './notion';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 
@@ -25,8 +25,8 @@ export default function RichContentRenderer({
   contentFontFamily = '',
 }) {
   const activeFont = contentFontFamily || fontFamily || '';
-  const rendererIdRef = useRef(`rich-renderer-${Math.random().toString(36).substr(2, 9)}`);
-  const rendererId = rendererIdRef.current;
+  const rawId = useId();
+  const rendererId = `rich-renderer-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   useEffect(() => {
     if (activeFont) {
@@ -59,6 +59,74 @@ export default function RichContentRenderer({
   // Check if content is HTML (from BlockNote or Google Docs)
   const isHtml = /<[a-z][\s\S]*>/i.test(sanitizedContent);
   if (isHtml) {
+    // Parse HTML into clean segments so inline images, videos, embeds, and bookmarks render richly
+    const segments = [];
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(sanitizedContent, 'text/html');
+      let htmlBuffer = '';
+
+      const flushBuffer = (key) => {
+        if (htmlBuffer.trim()) {
+          segments.push({ type: 'html', html: htmlBuffer, key });
+          htmlBuffer = '';
+        }
+      };
+
+      Array.from(doc.body.childNodes).forEach((node, idx) => {
+        if (node.nodeType === 1) {
+          const el = node;
+          const tag = el.tagName?.toLowerCase();
+          const trimmedText = (el.textContent || '').trim();
+
+          // 1. Direct <video> or BlockNote video block container
+          const videoEl = tag === 'video' ? el : el.querySelector?.('video');
+          if (videoEl) {
+            const vSrc = videoEl.getAttribute('src') || videoEl.querySelector?.('source')?.getAttribute('src') || '';
+            if (vSrc) {
+              flushBuffer(`html-${idx}`);
+              segments.push({ type: 'embed', url: vSrc, key: `vid-${idx}` });
+              return;
+            }
+          }
+
+          // 2. Explicit inline [embed](url), [video](url), or [bookmark](url) paragraph
+          const embedTokenMatch = trimmedText.match(/^\[(?:embed|video)\]\((https?:\/\/[^\s)]+)\)$/i);
+          if (embedTokenMatch) {
+            flushBuffer(`html-${idx}`);
+            segments.push({ type: 'embed', url: embedTokenMatch[1], key: `emb-${idx}` });
+            return;
+          }
+
+          const bookmarkTokenMatch = trimmedText.match(/^\[(?:bookmark|link)\]\((https?:\/\/[^\s)]+)\)$/i);
+          if (bookmarkTokenMatch) {
+            flushBuffer(`html-${idx}`);
+            segments.push({ type: 'bookmark', url: bookmarkTokenMatch[1], key: `bmk-${idx}` });
+            return;
+          }
+
+          // 3. Standalone YouTube / Vimeo URL inside its own <p>
+          if (
+            tag === 'p' &&
+            /^https?:\/\/[^\s]+$/i.test(trimmedText) &&
+            (/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=))/i.test(trimmedText) ||
+              /vimeo\.com\/\d+/i.test(trimmedText))
+          ) {
+            flushBuffer(`html-${idx}`);
+            segments.push({ type: 'embed', url: trimmedText, key: `yt-${idx}` });
+            return;
+          }
+
+          htmlBuffer += el.outerHTML;
+        } else if (node.nodeType === 3 && (node.textContent || '').trim()) {
+          htmlBuffer += `<p>${node.textContent}</p>`;
+        }
+      });
+      flushBuffer('html-end');
+    } catch {
+      segments.push({ type: 'html', html: sanitizedContent, key: 'fallback' });
+    }
+
     return (
       <div
         id={rendererId}
@@ -66,77 +134,101 @@ export default function RichContentRenderer({
         style={fontStyle}
       >
         <style>{`
-          #${rendererId} {
+          #${rendererId} .rich-html-chunk {
             color: #050b14 !important;
-            font-weight: 550;
+            font-weight: 500;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
             text-rendering: optimizeLegibility;
           }
-          #${rendererId} p,
-          #${rendererId} li,
-          #${rendererId} td,
-          #${rendererId} blockquote {
-            color: #050b14 !important;
-            font-weight: 550 !important;
-            line-height: 1.9 !important;
-            font-size: 1.125rem !important;
+          #${rendererId} .rich-html-chunk p,
+          #${rendererId} .rich-html-chunk li,
+          #${rendererId} .rich-html-chunk td {
+            color: #0f172a !important;
+            line-height: 1.85 !important;
+            font-size: 1.08rem !important;
+            margin-bottom: 0.9rem;
           }
-          #${rendererId} span:not([style*="color: rgb(2"]):not([style*="color: #e"]):not([style*="color: #d"]):not([style*="color: #c"]):not([style*="color: red"]):not([style*="color: rgb(22"]):not([style*="color: rgb(23"]):not([style*="color: rgb(20"]) {
-            color: #050b14 !important;
-            font-weight: 550;
+          #${rendererId} .rich-html-chunk h1,
+          #${rendererId} .rich-html-chunk h2,
+          #${rendererId} .rich-html-chunk h3 {
+            color: #0f172a !important;
+            font-weight: 800 !important;
+            margin-top: 1.85rem;
+            margin-bottom: 0.75rem;
+            line-height: 1.3;
           }
-          #${rendererId} [style*="color: rgb(2"],
-          #${rendererId} [style*="color: #e"],
-          #${rendererId} [style*="color: #d"],
-          #${rendererId} [style*="color: #c"],
-          #${rendererId} [style*="color: red"],
-          #${rendererId} [style*="color: rgb(22"],
-          #${rendererId} [style*="color: rgb(23"],
-          #${rendererId} [style*="color: rgb(20"] {
-            color: #b91c1c !important;
-            font-weight: 700 !important;
+          #${rendererId} .rich-html-chunk h1 { font-size: 1.75rem !important; }
+          #${rendererId} .rich-html-chunk h2 { font-size: 1.4rem !important; }
+          #${rendererId} .rich-html-chunk h3 { font-size: 1.2rem !important; }
+          #${rendererId} .rich-html-chunk blockquote {
+            border-left: 3px solid #cbd5e1;
+            padding: 0.35rem 0 0.35rem 1.25rem;
+            margin: 1.4rem 0;
+            color: #334155 !important;
+            font-style: italic;
           }
-          #${rendererId} mark,
-          #${rendererId} [style*="background"],
-          #${rendererId} [style*="yellow"],
-          #${rendererId} [style*="rgb(255, 255"],
-          #${rendererId} [style*="rgb(255,255"],
-          #${rendererId} [style*="#ffff"],
-          #${rendererId} [style*="#FFFF"],
-          #${rendererId} span,
-          #${rendererId} div {
+          #${rendererId} .rich-html-chunk img {
+            border-radius: 0.75rem;
+            max-width: 100%;
+            height: auto;
+            max-height: 560px;
+            margin: 1.75rem auto;
+            display: block;
+            object-fit: contain;
+          }
+          #${rendererId} .rich-html-chunk a {
+            color: #0F294A;
+            text-decoration: underline;
+            font-weight: 600;
+          }
+          #${rendererId} .rich-html-chunk mark,
+          #${rendererId} .rich-html-chunk [style*="background"],
+          #${rendererId} .rich-html-chunk [style*="yellow"],
+          #${rendererId} .rich-html-chunk [style*="rgb(255, 255"],
+          #${rendererId} .rich-html-chunk [style*="rgb(255,255"],
+          #${rendererId} .rich-html-chunk [style*="#ffff"],
+          #${rendererId} .rich-html-chunk [style*="#FFFF"],
+          #${rendererId} .rich-html-chunk span {
             background-color: transparent !important;
             background: transparent !important;
             -webkit-highlight: none !important;
           }
-          #${rendererId} strong,
-          #${rendererId} b {
-            font-weight: 800 !important;
-            color: #000000 !important;
+          #${rendererId} .rich-html-chunk strong,
+          #${rendererId} .rich-html-chunk b {
+            font-weight: 700 !important;
+            color: #020617 !important;
           }
           ${activeFont ? `
-            #${rendererId},
-            #${rendererId} *,
-            #${rendererId} p,
-            #${rendererId} span,
-            #${rendererId} div,
-            #${rendererId} h1,
-            #${rendererId} h2,
-            #${rendererId} h3,
-            #${rendererId} h4,
-            #${rendererId} h5,
-            #${rendererId} h6,
-            #${rendererId} li,
-            #${rendererId} blockquote,
-            #${rendererId} table,
-            #${rendererId} td,
-            #${rendererId} th {
+            #${rendererId} .rich-html-chunk,
+            #${rendererId} .rich-html-chunk * {
               font-family: '${activeFont}', sans-serif !important;
             }
           ` : ''}
         `}</style>
-        <div dangerouslySetInnerHTML={{ __html: sanitizedContent }} />
+        {segments.map((seg) => {
+          if (seg.type === 'embed') {
+            return (
+              <div key={seg.key} className="my-5">
+                <NotionEmbed url={seg.url} />
+              </div>
+            );
+          }
+          if (seg.type === 'bookmark') {
+            return (
+              <div key={seg.key} className="my-5">
+                <NotionLinkPreview url={seg.url} />
+              </div>
+            );
+          }
+          return (
+            <div
+              key={seg.key}
+              className="rich-html-chunk"
+              dangerouslySetInnerHTML={{ __html: seg.html }}
+            />
+          );
+        })}
       </div>
     );
   }
@@ -151,7 +243,7 @@ export default function RichContentRenderer({
   // Helper to extract Vimeo video ID
   const getVimeoId = (url) => {
     if (!url) return null;
-    const match = url.match(/vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^\/]*)\/videos\/|album\/(\d+)\/video\/|video\/|)(\d+)(?:$|\/|\?)/);
+    const match = url.match(/vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^/]*)\/videos\/|album\/(\d+)\/video\/|video\/|)(\d+)(?:$|\/|\?)/);
     return match ? match[3] : null;
   };
 
@@ -282,8 +374,8 @@ export default function RichContentRenderer({
       return;
     }
 
-    // Explicit [embed](url)
-    if (line.toLowerCase().startsWith('[embed](') && line.endsWith(')')) {
+    // Explicit [embed](url) or [video](url)
+    if ((line.toLowerCase().startsWith('[embed](') || line.toLowerCase().startsWith('[video](')) && line.endsWith(')')) {
       if (currentList) { blocks.push(currentList); currentList = null; }
       const url = line.slice(8, -1).trim();
       blocks.push({ type: 'embed', url });

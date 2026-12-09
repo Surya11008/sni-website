@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Play,
   Music,
   FileText,
   Globe,
@@ -19,9 +18,9 @@ export function getEmbedInfo(url = '') {
 
   const trimmed = url.trim();
 
-  // 1. YouTube
+  // 1. YouTube (watch, youtu.be, embed, shorts, live)
   const ytMatch = trimmed.match(
-    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([\w-]{11})/
   );
   if (ytMatch) {
     return {
@@ -34,13 +33,31 @@ export function getEmbedInfo(url = '') {
 
   // 2. Vimeo
   const vimeoMatch = trimmed.match(
-    /vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^\/]*)\/videos\/|album\/(\d+)\/video\/|video\/|)(\d+)/
+    /vimeo\.com\/(?:channels\/(?:\w+\/)?|groups\/([^/]*)\/videos\/|album\/(\d+)\/video\/|video\/|)(\d+)/
   );
   if (vimeoMatch) {
     return {
       type: 'vimeo',
       embedUrl: `https://player.vimeo.com/video/${vimeoMatch[3]}`,
       id: vimeoMatch[3],
+    };
+  }
+
+  // 2b. Direct Image / Data Image
+  if (trimmed.startsWith('data:image/') || /\.(png|jpe?g|gif|webp|svg|bmp|avif)(\?.*)?$/i.test(trimmed)) {
+    return {
+      type: 'image',
+      embedUrl: trimmed,
+      rawUrl: trimmed,
+    };
+  }
+
+  // 2c. Direct Video File / Data Video
+  if (trimmed.startsWith('data:video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi)(\?.*)?$/i.test(trimmed)) {
+    return {
+      type: 'video-file',
+      embedUrl: trimmed,
+      rawUrl: trimmed,
     };
   }
 
@@ -116,7 +133,35 @@ export default function NotionEmbed({
 
   const info = getEmbedInfo(url);
 
-  // 1. YouTube & Vimeo Video Embed
+  // 1. Image Embed
+  if (info.type === 'image') {
+    return (
+      <figure className={`my-5 rounded-xl overflow-hidden border border-slate-200/80 bg-slate-50 ${className}`}>
+        <img
+          src={info.embedUrl}
+          alt={title || 'Embedded Image'}
+          className="w-full max-h-[75vh] object-contain mx-auto"
+          loading="lazy"
+        />
+      </figure>
+    );
+  }
+
+  // 1b. Direct Video File Player
+  if (info.type === 'video-file') {
+    return (
+      <div className={`my-5 rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${className}`}>
+        <video
+          src={info.embedUrl}
+          controls
+          playsInline
+          className="w-full max-h-[75vh] mx-auto"
+        />
+      </div>
+    );
+  }
+
+  // 1c. YouTube & Vimeo Video Embed
   if (info.type === 'youtube' || info.type === 'vimeo') {
     return (
       <div className={`my-4 rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${className}`}>
