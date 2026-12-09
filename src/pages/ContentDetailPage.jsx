@@ -477,7 +477,7 @@ export default function ContentDetailPage() {
   if (loading) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-500">
-        <Loader2 className="w-10 h-10 animate-spin text-[#C59B27] mb-3" />
+        <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />
         <p className="text-xs uppercase tracking-wider font-semibold">Loading content page...</p>
       </div>
     );
@@ -493,7 +493,7 @@ export default function ContentDetailPage() {
         <p className="text-xs text-slate-600">{error || 'This article may have been moved or removed.'}</p>
         <Link
           to="/"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F294A] text-[#F4B942] font-bold text-xs uppercase tracking-wider shadow-sm"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider shadow-xs transition"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Return to Welcome</span>
@@ -531,7 +531,7 @@ export default function ContentDetailPage() {
     : '/';
 
   return (
-    <div className="min-h-screen bg-white font-sans pb-24 selection:bg-[#C59B27] selection:text-[#0F294A]">
+    <div className="bg-white font-sans pb-16 selection:bg-amber-200 selection:text-[#0F294A]">
       {/* 1. Subpage Navigation Bar (As seen in Image 1 & 5) */}
       <WATVSubNav
         categorySlug={currentCategorySlug}
@@ -1050,13 +1050,13 @@ export default function ContentDetailPage() {
 
         {/* File Attachment / Direct Download */}
         {(article.fileUrl || article.downloadUrl) && (
-          <div className="p-4 rounded-2xl bg-amber-50/70 border border-[#C59B27]/40 flex items-center justify-between gap-4 my-4">
+          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-4 my-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#071B3B] text-[#F4B942] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[#0F294A] text-white flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs sm:text-sm font-bold text-[#071B3B]">
+                <h4 className="text-xs sm:text-sm font-bold text-[#0F294A]">
                   Official Study Document / Attachment
                 </h4>
                 <p className="text-[10px] text-slate-500 truncate max-w-xs">
@@ -1069,7 +1069,7 @@ export default function ContentDetailPage() {
               download
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2 rounded-xl bg-[#071B3B] text-[#F4B942] text-xs font-bold hover:bg-[#0F294A] transition shrink-0 inline-flex items-center gap-1.5 shadow-xs"
+              className="px-4 py-2 rounded-xl bg-[#0F294A] text-white text-xs font-bold hover:bg-[#173B6B] transition shrink-0 inline-flex items-center gap-1.5 shadow-xs"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download</span>
@@ -1198,7 +1198,7 @@ export default function ContentDetailPage() {
               <button
                 type="submit"
                 disabled={submittingComment || !commentText.trim()}
-                className="px-5 py-2 rounded-xl bg-[#071B3B] text-[#F4B942] text-xs font-bold uppercase disabled:opacity-50"
+                className="px-5 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase disabled:opacity-50 cursor-pointer"
               >
                 {submittingComment ? 'Posting...' : 'Post Comment'}
               </button>

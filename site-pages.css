@@ -1,7 +1,8 @@
 :root {
-    --navy: #071b3b;
-    --blue: #124b91;
-    --gold: #f5c75e;
+    --navy: #0f294a;
+    --blue: #1d4ed8;
+    --gold: #c59b27;
+    --gold-text: #9a6b16;
     --white: #ffffff;
 }
 
@@ -15,9 +16,9 @@ html {
 
 body {
     margin: 0;
-    background: #f5f8ff;
-    color: #172b4d;
-    font-family: Arial, sans-serif;
+    background: #f8fafc;
+    color: #0f294a;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     line-height: 1.6;
 }
 
@@ -31,40 +32,43 @@ body {
     justify-content: space-between;
     gap: 12px 24px;
     padding: 10px 5%;
-    background: var(--navy);
-    box-shadow: 0 4px 15px #0002;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 3px rgba(15, 41, 74, 0.05);
 }
 
 .site-logo {
     display: flex;
     align-items: center;
     gap: 10px;
-    color: var(--gold);
+    color: var(--navy);
     text-decoration: none;
     transition: transform 0.25s ease;
 }
 
 .site-logo:hover {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
 }
 
 .site-logo img {
     display: block;
-    width: 58px;
-    height: 58px;
+    width: 48px;
+    height: 48px;
     object-fit: contain;
 }
 
 .site-logo strong {
     display: block;
-    font-size: 22px;
+    font-size: 20px;
     letter-spacing: 3px;
     line-height: 1.2;
+    color: var(--navy);
 }
 
 .site-logo small {
     display: block;
-    color: #d5e1f2;
+    color: #64748b;
     font-size: 9px;
     letter-spacing: 1px;
 }
@@ -77,21 +81,18 @@ body {
 
 .site-nav a {
     padding: 7px 10px;
-    border-radius: 6px;
-    color: var(--white);
+    border-radius: 8px;
+    color: #475569;
     font-size: 14px;
+    font-weight: 600;
     text-decoration: none;
-    transition: color 0.25s ease, background-color 0.25s ease, transform 0.25s ease;
+    transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .site-nav a:hover,
 .site-nav a[aria-current="page"] {
-    background: #ffffff15;
-    color: var(--gold);
-}
-
-.site-nav a:hover {
-    transform: translateY(-2px);
+    background: #fffbeb;
+    color: var(--navy);
 }
 
 .site-nav .site-search-link,
@@ -103,17 +104,16 @@ body {
     place-items: center;
     background: transparent;
     border: 0;
-    color: var(--white);
+    color: #475569;
     cursor: pointer;
-    border-radius: 6px;
+    border-radius: 8px;
     font: inherit;
-    transition: color 0.25s ease, background-color 0.25s ease, transform 0.25s ease;
+    transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .site-search-link:hover {
-    color: var(--gold);
-    background: #ffffff15;
-    transform: translateY(-2px);
+    color: var(--navy);
+    background: #f1f5f9;
 }
 
 .site-search-link svg,
@@ -132,21 +132,21 @@ body {
     align-items: center;
     justify-content: center;
     gap: 7px;
-    padding: 7px 11px;
-    border: 1px solid var(--gold);
+    padding: 7px 12px;
+    border: 1px solid var(--navy);
     border-radius: 999px;
-    background: var(--gold);
-    color: var(--navy);
+    background: var(--navy);
+    color: #ffffff;
     cursor: pointer;
     font: inherit;
     font-size: 13px;
-    font-weight: bold;
+    font-weight: 700;
     transition: transform 0.2s ease, background-color 0.2s ease;
 }
 
 .site-install-button:hover {
-    transform: translateY(-2px);
-    background: white;
+    transform: translateY(-1px);
+    background: #173b6b;
 }
 
 .site-install-button[hidden] {
@@ -221,14 +221,16 @@ body {
 
 .site-footer {
     padding: 22px 16px;
-    background: #041127;
-    color: #c5d2e6;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+    color: #475569;
     font-size: 14px;
     text-align: center;
 }
 
 .site-footer a {
-    color: var(--gold);
+    color: var(--gold-text);
+    font-weight: 600;
     text-decoration: none;
 }
 

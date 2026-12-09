@@ -33,7 +33,7 @@ import {
 export default function CategoryPage() {
   const { categorySlug } = useParams();
   const { currentUser, userProfile, isCategoryPermitted, isPagePermitted } = useAuth();
-  const { isTelugu, getText, getDesc } = useLanguage();
+  const { isTelugu, getText, getPlainDesc } = useLanguage();
   const navigate = useNavigate();
 
   const { portalStructure, getSubpages } = usePortal();
@@ -143,14 +143,14 @@ export default function CategoryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans pb-24 selection:bg-[#C59B27] selection:text-[#0F294A]">
+    <div className="bg-[#F8FAFC] font-sans pb-16 selection:bg-amber-200 selection:text-[#0F294A]">
       {/* 1. WATV Subpage Navigation Bar (Image 5) */}
       <WATVSubNav categorySlug={categorySlug} activePageSlug="all" />
 
       {/* Main Sub-Pages Content Feeds (Last 3 Added Contents with "All ->" button) */}
-      <main className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 pt-3 sm:pt-4 pb-8 space-y-6">
+      <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 pt-4 sm:pt-5 pb-8 space-y-6">
         {/* Clean, Lightweight Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
           <div>
             {/* Breadcrumb */}
             <nav className="flex items-center gap-2 text-xs text-slate-500 mb-1 flex-wrap">
@@ -158,22 +158,22 @@ export default function CategoryPage() {
                 <span>Home</span>
               </Link>
               <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-[#C59B27] font-bold uppercase">{categoryTitle}</span>
+              <span className="text-[#9A6B16] font-bold uppercase">{categoryTitle}</span>
             </nav>
 
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-[#C59B27] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-[#9A6B16] flex items-center justify-center shrink-0">
                 <PortalIcon name={currentCategory.iconName || 'BookOpen'} className="w-5 h-5" />
               </div>
               <div className="space-y-1">
                 <h1
-                  className={`text-3xl sm:text-5xl font-black text-[#071B3B] tracking-tight ${
+                  className={`text-3xl sm:text-5xl font-black text-[#0F294A] tracking-tight ${
                     isTelugu ? 'font-krishna text-3xl sm:text-4xl' : 'font-serif'
                   }`}
                 >
                   {categoryTitle}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-500 italic max-w-xl">
+                <p className="text-xs sm:text-sm text-slate-600 italic max-w-xl">
                   "{currentCategory.descriptionEn || 'The family that serves God.'}"
                 </p>
               </div>
@@ -184,24 +184,24 @@ export default function CategoryPage() {
             <div className="flex items-center gap-2 flex-wrap shrink-0">
               <Link
                 to={`/admin?tab=pages&category=${categorySlug}&new=true`}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#F4B942] text-xs font-bold uppercase tracking-wider transition shadow-sm"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-[#0F294A] border border-slate-200 text-xs font-bold uppercase tracking-wider transition shadow-2xs"
               >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>+ Add Sub-Page</span>
+                <Plus className="w-4 h-4 text-[#9A6B16]" />
+                <span>Add Sub-Page</span>
               </Link>
               <Link
                 to={currentCategory.pages?.length > 0 ? `/page/${categorySlug}/${currentCategory.pages[0].pageSlug}?new=true` : `/admin`}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#F4B942] hover:bg-amber-400 text-[#071B3B] text-xs font-bold uppercase tracking-wider transition shadow-sm"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs"
               >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>+ Write Note in this Category</span>
+                <Plus className="w-4 h-4" />
+                <span>Write Note in this Category</span>
               </Link>
             </div>
           )}
         </div>
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center text-slate-400">
-            <Loader2 className="w-10 h-10 animate-spin text-[#C59B27] mb-3" />
+          <div className="py-20 flex flex-col items-center justify-center text-slate-500">
+            <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />
             <p className="text-xs font-semibold uppercase tracking-wider">Loading category sections...</p>
           </div>
         ) : visibleSubPages.length === 0 ? (
@@ -210,9 +210,9 @@ export default function CategoryPage() {
             {isAdmin && (
               <Link
                 to="/admin"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0F294A] text-[#F4B942] text-xs font-bold"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold"
               >
-                + Add Sub-Page in Admin Panel
+                Add Sub-Page in Admin Panel
               </Link>
             )}
           </div>
@@ -242,7 +242,7 @@ export default function CategoryPage() {
                 {/* Section Header with View Switcher (Options only, no extra text) and "All ->" */}
                 <div className="flex items-center justify-between pb-4 border-b border-slate-100 flex-wrap gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#0F294A] text-[#C59B27] flex items-center justify-center shadow-xs">
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-[#9A6B16] flex items-center justify-center shadow-2xs">
                       <PortalIcon name={subPage.iconName} className="w-5 h-5" />
                     </div>
                     <div>
@@ -331,24 +331,24 @@ export default function CategoryPage() {
                     {/* Top Right "All ->" Button */}
                     <Link
                       to={`/page/${categorySlug}/${subPage.pageSlug}`}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 hover:bg-[#0F294A] hover:text-[#F4B942] text-[#0F294A] border border-[#C59B27]/40 text-xs font-bold transition shadow-xs group"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-50 hover:bg-[#0F294A] hover:text-white text-[#0F294A] border border-slate-200 hover:border-[#0F294A] text-xs font-bold transition shadow-2xs group"
                     >
                       <span>All</span>
-                      <ArrowRight className="w-4 h-4 text-[#C59B27] group-hover:translate-x-1 transition-transform" />
+                      <ArrowRight className="w-4 h-4 text-[#9A6B16] group-hover:text-white group-hover:translate-x-1 transition-all" />
                     </Link>
                   </div>
                 </div>
 
                 {/* Content Cards */}
                 {subPageContents.length === 0 ? (
-                  <div className="py-8 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center flex flex-col items-center justify-center gap-2">
-                    <p className="text-xs text-slate-400 font-medium">
+                  <div className="py-8 px-4 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 text-center flex flex-col items-center justify-center gap-2">
+                    <p className="text-xs text-slate-500 font-medium">
                       No articles published in {subTitle} yet.
                     </p>
                     {isAdmin && (
                       <Link
                         to={`/page/${categorySlug}/${subPage.pageSlug}?new=true`}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C59B27] hover:underline"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9A6B16] hover:text-[#0F294A] hover:underline"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Write Note in this Sub-Page</span>
@@ -360,7 +360,7 @@ export default function CategoryPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 gap-6">
                     {subPageContents.map((item) => {
                       const itemTitle = getText(item, 'title');
-                      const itemDesc = getDesc(item);
+                      const itemDesc = getPlainDesc(item);
 
                       return (
                         <article
@@ -388,13 +388,13 @@ export default function CategoryPage() {
 
                             {/* Card Body */}
                             <div className="p-5">
-                              <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
-                                <span className="font-bold text-[#C59B27] uppercase text-[10px] tracking-wider">
+                              <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
+                                <span className="font-bold text-[#9A6B16] uppercase text-[10px] tracking-wider">
                                   {subTitle}
                                 </span>
                                 {item.createdAt && (
                                   <span className="flex items-center gap-1">
-                                    <Calendar className="w-3 h-3 text-[#C59B27]" />
+                                    <Calendar className="w-3 h-3 text-[#9A6B16]" />
                                     <span>
                                       {item.createdAt?.toDate
                                         ? item.createdAt.toDate().toLocaleDateString()
@@ -405,7 +405,7 @@ export default function CategoryPage() {
                               </div>
 
                               <h3
-                                className={`text-base font-bold text-[#0F294A] group-hover:text-[#C59B27] transition-colors line-clamp-2 leading-snug mb-2 ${
+                                className={`text-base font-bold text-[#0F294A] group-hover:text-[#9A6B16] transition-colors line-clamp-2 leading-snug mb-2 ${
                                   isTelugu ? 'font-telugu' : 'font-serif'
                                 }`}
                               >
@@ -432,7 +432,7 @@ export default function CategoryPage() {
                                 </span>
                               )}
                               {item.audioUrl && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px]">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-[10px]">
                                   <Music className="w-2.5 h-2.5" />
                                 </span>
                               )}
@@ -455,7 +455,7 @@ export default function CategoryPage() {
                               )}
                             </div>
 
-                            <span className="text-[11px] font-bold text-[#C59B27] group-hover:underline flex items-center gap-1">
+                            <span className="text-[11px] font-bold text-[#9A6B16] group-hover:text-[#0F294A] group-hover:underline flex items-center gap-1">
                               <span>Read Page</span>
                               <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
                             </span>
@@ -469,13 +469,13 @@ export default function CategoryPage() {
                   <div className="space-y-4">
                     {subPageContents.map((item) => {
                       const itemTitle = getText(item, 'title');
-                      const itemDesc = getDesc(item);
+                      const itemDesc = getPlainDesc(item);
 
                       return (
                         <article
                           key={item.id}
                           onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${subPage.pageSlug || item.pageSlug || 'content'}/${item.id}`)}
-                          className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 group cursor-pointer hover:border-amber-400"
+                          className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-lg transition p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 group cursor-pointer hover:border-[#C59B27]/60"
                         >
                           {item.imageUrl && (
                             <div className="w-full sm:w-44 sm:h-28 aspect-video sm:aspect-auto rounded-xl overflow-hidden shrink-0 bg-slate-100">
@@ -488,13 +488,13 @@ export default function CategoryPage() {
                           )}
 
                           <div className="flex-1 min-w-0 space-y-1.5">
-                            <div className="flex items-center gap-3 text-xs text-slate-400">
-                              <span className="font-bold text-[#C59B27] uppercase text-[10px]">
+                            <div className="flex items-center gap-3 text-xs text-slate-500">
+                              <span className="font-bold text-[#9A6B16] uppercase text-[10px]">
                                 {subTitle}
                               </span>
                               {item.createdAt && (
                                 <span className="flex items-center gap-1 text-[11px]">
-                                  <Calendar className="w-3 h-3 text-[#C59B27]" />
+                                  <Calendar className="w-3 h-3 text-[#9A6B16]" />
                                   <span>
                                     {item.createdAt?.toDate
                                       ? item.createdAt.toDate().toLocaleDateString()
@@ -504,7 +504,7 @@ export default function CategoryPage() {
                               )}
                             </div>
 
-                            <h3 className="text-base font-bold text-[#0F294A] group-hover:text-[#C59B27] transition-colors truncate">
+                            <h3 className="text-base font-bold text-[#0F294A] group-hover:text-[#9A6B16] transition-colors truncate">
                               {itemTitle}
                             </h3>
 
@@ -530,19 +530,18 @@ export default function CategoryPage() {
                   <div className="space-y-1.5">
                     {subPageContents.map((item) => {
                       const itemTitle = getText(item, 'title');
-                      const itemDesc = getDesc(item);
 
                       return (
                         <div
                           key={item.id}
                           onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${subPage.pageSlug || item.pageSlug || 'content'}/${item.id}`)}
-                          className="flex items-center justify-between px-4 py-2.5 bg-slate-50 hover:bg-amber-50/30 rounded-xl border border-slate-200 hover:border-amber-400 transition group cursor-pointer gap-3"
+                          className="flex items-center justify-between px-4 py-2.5 bg-slate-50 hover:bg-amber-50/40 rounded-xl border border-slate-200 hover:border-[#C59B27]/60 transition group cursor-pointer gap-3"
                         >
                           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <div className="w-7 h-7 rounded-lg bg-amber-100/60 text-[#C59B27] flex items-center justify-center shrink-0">
+                            <div className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/70 text-[#9A6B16] flex items-center justify-center shrink-0">
                               <FileText className="w-3.5 h-3.5" />
                             </div>
-                            <h4 className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#071B3B] truncate">
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#0F294A] truncate">
                               {itemTitle}
                             </h4>
                           </div>
@@ -554,7 +553,7 @@ export default function CategoryPage() {
                                 <span>{item.likesCount || item.likedBy?.length}</span>
                               </span>
                             )}
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#C59B27] group-hover:translate-x-0.5 transition-transform" />
+                            <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#9A6B16] group-hover:translate-x-0.5 transition-transform" />
                           </div>
                         </div>
                       );
@@ -574,7 +573,7 @@ export default function CategoryPage() {
             sectionTitleTe={`${categoryTitle} ఛాయాచిత్రాలు`}
           />
         </div>
-      </main>
+      </div>
     </div>
   );
 }

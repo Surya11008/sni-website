@@ -10,7 +10,7 @@ export default function ProtectedRoute({ children, requiredRole }) {
   if (loading) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-600">
-        <Loader2 className="w-10 h-10 animate-spin text-[#C59B27] mb-3" />
+        <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />
         <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
           Verifying security access...
         </p>
@@ -23,7 +23,7 @@ export default function ProtectedRoute({ children, requiredRole }) {
     window.location.replace('/signin');
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-600">
-        <Loader2 className="w-10 h-10 animate-spin text-[#C59B27] mb-3" />
+        <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />
         <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
           Redirecting to Sign In...
         </p>
@@ -65,7 +65,7 @@ export default function ProtectedRoute({ children, requiredRole }) {
           <div className="flex items-center justify-center gap-3 pt-2">
             <Link
               to="/"
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] font-bold text-xs uppercase tracking-wider transition shadow-sm"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs"
             >
               <ArrowLeft className="w-4 h-4" />
               Return to Welcome

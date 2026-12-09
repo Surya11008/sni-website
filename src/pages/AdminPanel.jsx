@@ -1638,19 +1638,19 @@ export default function AdminPanel() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-100 font-sans text-slate-800 pb-24 selection:bg-[#C59B27] selection:text-[#0F294A]">
+    <div className="bg-[#F8FAFC] font-sans text-slate-800 pb-20 selection:bg-amber-200 selection:text-[#0F294A]">
       {/* 1. Top Header Banner */}
-      <section className="bg-gradient-to-r from-[#071B3B] via-[#0F294A] to-[#122847] text-white pt-10 pb-16 px-4 sm:px-6 lg:px-8 border-b border-[#1A3860]">
+      <section className="bg-white text-slate-900 pt-8 pb-14 px-4 sm:px-6 lg:px-8 border-b border-slate-200">
         <div className="w-full max-w-[1720px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 text-[#F4B942] border border-[#F4B942]/40 text-xs font-semibold uppercase tracking-wider">
-              <ShieldCheck className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-50 text-[#92400E] border border-amber-200 text-xs font-semibold uppercase tracking-wider">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#9A6B16]" />
               <span>Administrative Central Console</span>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight font-serif">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-[#0F294A] tracking-tight font-serif">
               Administration & Governance
             </h1>
-            <p className="text-slate-300 text-xs sm:text-sm max-w-2xl">
+            <p className="text-slate-600 text-xs sm:text-sm max-w-2xl">
               Approve new users, assign ministerial roles, manage website navigation, publish rich articles, manage photo galleries, and post announcements.
             </p>
           </div>
@@ -1658,9 +1658,9 @@ export default function AdminPanel() {
           <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition border border-white/20"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-[#0F294A] text-xs font-bold transition border border-slate-200 shadow-2xs"
             >
-              <Eye className="w-4 h-4 text-[#F4B942]" />
+              <Eye className="w-4 h-4 text-[#9A6B16]" />
               <span>View Public Website</span>
             </Link>
           </div>
@@ -1668,15 +1668,15 @@ export default function AdminPanel() {
       </section>
 
       {/* 2. Main Navigation Tabs */}
-      <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 -mt-8">
-        <div className="bg-[#040E1E] border border-[#132A4A] rounded-2xl p-2 shadow-2xl flex items-center gap-2 overflow-x-auto">
+      <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 -mt-7">
+        <div className="bg-white border border-slate-200 rounded-2xl p-1.5 shadow-sm flex flex-wrap items-center gap-1.5">
           {/* Tab 1: Users & Approvals */}
           <button
             onClick={() => handleTabChange('users')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
               activeTab === 'users'
-                ? 'bg-[#F4B942] text-[#071B3B] shadow-md'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-[#0F294A] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
             }`}
           >
             <Users className="w-4 h-4" />
@@ -1691,15 +1691,17 @@ export default function AdminPanel() {
           {/* Tab 2: Pages & Menus */}
           <button
             onClick={() => handleTabChange('pages')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
               activeTab === 'pages'
-                ? 'bg-[#F4B942] text-[#071B3B] shadow-md'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-[#0F294A] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
             }`}
           >
             <FolderTree className="w-4 h-4" />
             <span>Categories & Pages</span>
-            <span className="px-1.5 py-0.5 rounded bg-black/20 text-[10px] font-mono">
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+              activeTab === 'pages' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            }`}>
               {customPagesList.length}
             </span>
           </button>
@@ -1707,15 +1709,17 @@ export default function AdminPanel() {
           {/* Tab 3: Articles & Contents */}
           <button
             onClick={() => handleTabChange('contents')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
               activeTab === 'contents'
-                ? 'bg-[#F4B942] text-[#071B3B] shadow-md'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-[#0F294A] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
             }`}
           >
             <FileText className="w-4 h-4" />
             <span>Articles & Content</span>
-            <span className="px-1.5 py-0.5 rounded bg-black/20 text-[10px] font-mono">
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+              activeTab === 'contents' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            }`}>
               {contentsList.length}
             </span>
           </button>
@@ -1723,10 +1727,10 @@ export default function AdminPanel() {
           {/* Tab 4: Photo Gallery & Banners */}
           <button
             onClick={() => handleTabChange('photos')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
               activeTab === 'photos'
-                ? 'bg-[#F4B942] text-[#071B3B] shadow-md'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-[#0F294A] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
             }`}
           >
             <ImageIcon className="w-4 h-4" />
@@ -1736,15 +1740,17 @@ export default function AdminPanel() {
           {/* Tab 5: Announcements */}
           <button
             onClick={() => handleTabChange('announcements')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
               activeTab === 'announcements'
-                ? 'bg-[#F4B942] text-[#071B3B] shadow-md'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-[#0F294A] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
             }`}
           >
             <Megaphone className="w-4 h-4" />
             <span>Announcements</span>
-            <span className="px-1.5 py-0.5 rounded bg-black/20 text-[10px] font-mono">
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+              activeTab === 'announcements' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            }`}>
               {announcements.length}
             </span>
           </button>
@@ -1752,15 +1758,19 @@ export default function AdminPanel() {
           {/* Tab 6: SNI Studio */}
           <button
             onClick={() => handleTabChange('studio')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
               activeTab === 'studio'
-                ? 'bg-[#F4B942] text-[#071B3B] shadow-md'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-[#0F294A] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
             }`}
           >
             <Sliders className="w-4 h-4" />
             <span>Studio</span>
-            <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-[#F4B942] text-[10px] font-mono font-bold border border-amber-400/30">
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${
+              activeTab === 'studio'
+                ? 'bg-[#F4B942]/20 text-[#F4B942] border-[#F4B942]/40'
+                : 'bg-amber-50 text-[#92400E] border-amber-200'
+            }`}>
               PRO
             </span>
           </button>
@@ -1768,15 +1778,17 @@ export default function AdminPanel() {
           {/* Tab 7: Role Management */}
           <button
             onClick={() => handleTabChange('roles')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
               activeTab === 'roles'
-                ? 'bg-[#F4B942] text-[#071B3B] shadow-md'
-                : 'text-slate-300 hover:bg-white/10'
+                ? 'bg-[#0F294A] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
             }`}
           >
             <KeyRound className="w-4 h-4" />
             <span>Role</span>
-            <span className="px-1.5 py-0.5 rounded bg-black/20 text-[10px] font-mono">
+            <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+              activeTab === 'roles' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+            }`}>
               {rolesList.length}
             </span>
           </button>
@@ -2405,22 +2417,22 @@ export default function AdminPanel() {
                                     [cat.categorySlug]: !prev[cat.categorySlug],
                                   }))
                                 }
-                                className="px-4 py-3 bg-gradient-to-r from-[#071B3B] to-[#0F294A] text-white hover:from-[#0a2244] transition flex items-center justify-between cursor-pointer"
+                                className="px-4 py-3 bg-slate-50 hover:bg-slate-100/80 border-b border-slate-200 text-[#0F294A] transition flex items-center justify-between cursor-pointer"
                               >
                                 <div className="flex items-center gap-2.5">
-                                  <div className="w-7 h-7 rounded-lg bg-[#F4B942]/20 text-[#F4B942] flex items-center justify-center font-bold text-xs shadow-xs">
+                                  <div className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/80 text-[#9A6B16] flex items-center justify-center font-bold text-xs shadow-2xs">
                                     <PortalIcon name={cat.iconName || 'Folder'} className="w-3.5 h-3.5" />
                                   </div>
                                   <div>
                                     <div className="flex items-center gap-2">
-                                      <h4 className="text-xs font-bold text-white">
+                                      <h4 className="text-xs font-bold text-[#0F294A]">
                                         {cat.titleEn}
                                       </h4>
-                                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white/10 text-white/70 font-semibold font-mono">
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 font-semibold font-mono">
                                         /{cat.categorySlug}
                                       </span>
                                     </div>
-                                    <p className="text-[10px] text-white/50 mt-0.5">
+                                    <p className="text-[10px] text-slate-500 mt-0.5">
                                       {rootPages.length} root pages · {allCatPages.length - rootPages.length} subpages
                                     </p>
                                   </div>
@@ -2433,24 +2445,24 @@ export default function AdminPanel() {
                                       e.stopPropagation();
                                       handleOpenAddSubPageModal(cat.categorySlug);
                                     }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F4B942] hover:bg-[#e0a42e] text-[#071B3B] text-[11px] font-bold shadow-xs transition cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
                                     title={`Add new page under ${cat.titleEn}`}
                                   >
-                                    <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                                    <span>+ Add Page</span>
+                                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                                    <span>Add Page</span>
                                   </button>
                                   <Link
                                     to={`/category/${cat.categorySlug}`}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="text-[11px] font-bold text-[#F4B942] hover:underline flex items-center gap-1 opacity-80 hover:opacity-100"
+                                    className="text-[11px] font-bold text-[#9A6B16] hover:text-[#0F294A] flex items-center gap-1"
                                     title="Open Category Overview"
                                   >
                                     <ExternalLink className="w-3.5 h-3.5" />
                                   </Link>
                                   {isCollapsed ? (
-                                    <ChevronRight className="w-4 h-4 text-white/50" />
+                                    <ChevronRight className="w-4 h-4 text-slate-400" />
                                   ) : (
-                                    <ChevronDown className="w-4 h-4 text-white/50" />
+                                    <ChevronDown className="w-4 h-4 text-slate-400" />
                                   )}
                                 </div>
                               </div>
@@ -2721,12 +2733,12 @@ export default function AdminPanel() {
                                   <button
                                     type="button"
                                     onClick={() => handleOpenAddSubPageModal(cat.categorySlug)}
-                                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-slate-500 hover:text-[#0F294A] hover:bg-amber-50/60 border-t border-slate-100 transition group cursor-pointer"
+                                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-slate-600 hover:text-[#0F294A] hover:bg-amber-50/60 border-t border-slate-100 transition group cursor-pointer"
                                   >
-                                    <div className="w-5 h-5 rounded-md bg-amber-100 text-amber-700 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                      <Plus className="w-3 h-3 stroke-[3]" />
+                                    <div className="w-5 h-5 rounded-md bg-amber-50 border border-amber-200 text-[#9A6B16] flex items-center justify-center group-hover:scale-110 transition-transform">
+                                      <Plus className="w-3 h-3 stroke-[2.5]" />
                                     </div>
-                                    <span>+ Add New Page in {cat.titleEn}</span>
+                                    <span>Add New Page in {cat.titleEn}</span>
                                   </button>
                                 </div>
                               )}
@@ -2777,7 +2789,7 @@ export default function AdminPanel() {
                             <div className="flex items-center justify-between pt-3 mt-3 border-t border-slate-100">
                               <Link
                                 to={`/page/${p.categorySlug}/${p.pageSlug}`}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#C59B27] hover:underline"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A6B16] hover:text-[#0F294A] hover:underline"
                               >
                                 <span>Open</span>
                                 <ExternalLink className="w-3 h-3" />
@@ -3251,19 +3263,19 @@ export default function AdminPanel() {
                   setAdminShowMedia(false);
                   setIsContentFormOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] text-xs font-bold uppercase tracking-wider transition shadow-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>+ Write New Article</span>
+                <span>Write New Article</span>
               </button>
             </div>
 
             {/* Notion Document Editor Launcher */}
             {isContentFormOpen && (
-              <div className="bg-gradient-to-br from-white via-amber-50/20 to-slate-50 rounded-3xl border border-[#C59B27]/60 p-6 sm:p-8 shadow-xl animate-in fade-in duration-200">
+              <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm animate-in fade-in duration-200">
                 <div className="flex items-center justify-between pb-4 mb-5 border-b border-slate-200/80">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[#0F294A] text-[#F4B942] flex items-center justify-center font-black text-lg shadow-sm">
+                    <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 text-[#9A6B16] flex items-center justify-center font-black text-lg shadow-2xs">
                       📝
                     </div>
                     <div>
@@ -3287,7 +3299,7 @@ export default function AdminPanel() {
                   <div className="p-5 rounded-2xl bg-white border border-amber-200 shadow-xs space-y-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#C59B27]">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#9A6B16]">
                           {editingContent.categorySlug} / {editingContent.pageSlug}
                         </span>
                         <h4 className="text-sm font-bold text-slate-900 mt-0.5">
@@ -3636,7 +3648,7 @@ export default function AdminPanel() {
             {/* Studio Header Toolbar */}
             <div className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-[#060a14] border border-[#18233f] flex items-center justify-center text-[#F4B942] shadow-sm">
+                <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-[#9A6B16] shadow-2xs">
                   <Sliders className="w-5 h-5" />
                 </div>
                 <div>

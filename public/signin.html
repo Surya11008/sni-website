@@ -9,7 +9,7 @@
 
     <title>Sign In &amp; Join | SNI - S Natural Intelligence</title>
     <meta name="description" content="Sign In or Join SNI to access all apps, preaching counters, study portals, and resources with one unified account.">
-    <meta name="theme-color" content="#071b3b">
+    <meta name="theme-color" content="#ffffff">
     <link rel="manifest" href="manifest.webmanifest">
 
     <link rel="icon" type="image/png" sizes="32x32" href="Images/favicon-32.png">
@@ -19,15 +19,16 @@
 
     <style>
         :root {
-            --navy: #071b3b;
-            --blue: #124b91;
-            --gold: #f5c75e;
-            --gold-dark: #d97706;
+            --navy: #0f294a;
+            --navy-hover: #173b6b;
+            --blue: #1d4ed8;
+            --gold: #c59b27;
+            --gold-text: #9a6b16;
             --white: #ffffff;
-            --bg: #f5f8ff;
-            --text: #172b4d;
-            --text-muted: #64748b;
-            --border: #cbd5e1;
+            --bg: #f8fafc;
+            --text: #0f294a;
+            --text-muted: #475569;
+            --border: #e2e8f0;
             --card-bg: #ffffff;
             --radius: 16px;
         }
@@ -36,11 +37,11 @@
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         }
 
         body {
-            background: linear-gradient(135deg, #071b3b 0%, #0d2959 50%, #124b91 100%);
+            background: linear-gradient(135deg, #f8fafc 0%, #eff4fb 50%, #f8fafc 100%);
             color: var(--text);
             min-height: 100vh;
             display: flex;
@@ -50,14 +51,14 @@
 
         /* HEADER */
         header {
-            padding: 16px 6%;
+            padding: 14px 6%;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: rgba(7, 27, 59, 0.65);
+            background: rgba(255, 255, 255, 0.94);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
-            border-bottom: 1px solid rgba(245, 199, 94, 0.2);
+            border-bottom: 1px solid var(--border);
         }
 
         .logo {
@@ -65,12 +66,12 @@
             align-items: center;
             gap: 12px;
             text-decoration: none;
-            color: var(--gold);
+            color: var(--navy);
         }
 
         .logo img {
-            width: 44px;
-            height: 44px;
+            width: 42px;
+            height: 42px;
             object-fit: contain;
         }
 
@@ -78,34 +79,35 @@
             display: block;
             font-size: 20px;
             letter-spacing: 2px;
-            color: var(--gold);
+            color: var(--navy);
             line-height: 1.1;
         }
 
         .logo-text small {
             display: block;
-            color: #d5e1f2;
+            color: var(--text-muted);
             font-size: 8.5px;
             letter-spacing: 1px;
         }
 
         .nav-home-link {
-            color: white;
+            color: var(--navy);
             text-decoration: none;
             font-size: 13.5px;
+            font-weight: 600;
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: rgba(255, 255, 255, 0.1);
+            background: #f1f5f9;
             padding: 8px 16px;
             border-radius: 20px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            transition: all 0.25s ease;
+            border: 1px solid var(--border);
+            transition: all 0.2s ease;
         }
 
         .nav-home-link:hover {
-            background: rgba(255, 255, 255, 0.2);
-            color: var(--gold);
+            background: #e2e8f0;
+            color: var(--navy);
             transform: translateY(-1px);
         }
 
@@ -123,16 +125,16 @@
         }
 
         .auth-card {
-            background: rgba(255, 255, 255, 0.98);
-            border-radius: clamp(18px, 3vw, 26px);
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32), 0 0 25px rgba(245, 199, 94, 0.15);
+            background: #ffffff;
+            border-radius: clamp(18px, 3vw, 24px);
+            box-shadow: 0 20px 50px rgba(15, 41, 74, 0.08), 0 4px 14px rgba(15, 41, 74, 0.04);
             width: 100%;
-            max-width: min(480px, 100%);
+            max-width: min(460px, 100%);
             margin: auto;
-            padding: clamp(20px, 4.5vw, 38px) clamp(16px, 4vw, 34px);
+            padding: clamp(22px, 4.5vw, 38px) clamp(18px, 4vw, 34px);
             position: relative;
             overflow: hidden;
-            border: 1px solid rgba(245, 199, 94, 0.45);
+            border: 1px solid var(--border);
             transition: padding 0.2s ease, border-radius 0.2s ease;
         }
 
@@ -142,8 +144,8 @@
             top: 0;
             left: 0;
             right: 0;
-            height: clamp(4px, 0.8vw, 6px);
-            background: linear-gradient(90deg, #071b3b, var(--gold), #124b91);
+            height: 3px;
+            background: linear-gradient(90deg, #e2e8f0, var(--gold), #e2e8f0);
         }
 
         .auth-header {
@@ -152,18 +154,18 @@
         }
 
         .auth-badge-icon {
-            width: clamp(46px, 6.5vw, 58px);
-            height: clamp(46px, 6.5vw, 58px);
+            width: clamp(46px, 6.5vw, 56px);
+            height: clamp(46px, 6.5vw, 56px);
             border-radius: 50%;
-            background: linear-gradient(135deg, #071b3b, #124b91);
-            color: var(--gold);
+            background: #fffbeb;
+            color: var(--gold-text);
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: clamp(20px, 3.2vw, 26px);
+            font-size: clamp(20px, 3.2vw, 24px);
             margin-bottom: clamp(6px, 1.5vh, 12px);
-            box-shadow: 0 6px 16px rgba(7, 27, 59, 0.25);
-            border: 2px solid rgba(245, 199, 94, 0.6);
+            box-shadow: 0 4px 12px rgba(15, 41, 74, 0.06);
+            border: 1.5px solid rgba(197, 155, 39, 0.35);
         }
 
         .auth-header h1 {
@@ -339,25 +341,25 @@
             padding: 13px 18px;
             border-radius: 12px;
             border: none;
-            background: linear-gradient(135deg, var(--navy), var(--blue));
+            background: var(--navy);
             color: white;
             font-size: 15px;
             font-weight: 700;
             cursor: pointer;
-            transition: transform 0.18s, box-shadow 0.18s, opacity 0.18s;
+            transition: transform 0.18s, box-shadow 0.18s, background-color 0.18s;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            box-shadow: 0 4px 14px rgba(7, 27, 59, 0.25);
+            box-shadow: 0 4px 12px rgba(15, 41, 74, 0.16);
             -webkit-tap-highlight-color: transparent;
             touch-action: manipulation;
         }
 
         .btn-submit:hover {
+            background: var(--navy-hover);
             transform: translateY(-1px);
-            box-shadow: 0 6px 20px rgba(7, 27, 59, 0.35);
-            opacity: 0.98;
+            box-shadow: 0 6px 18px rgba(15, 41, 74, 0.24);
         }
 
         .btn-submit:active {
@@ -365,14 +367,15 @@
         }
 
         .btn-join-special {
-            background: linear-gradient(135deg, #071b3b 0%, #124b91 60%, #0d2959 100%);
-            border: 1px solid var(--gold);
-            color: var(--gold);
+            background: var(--navy);
+            border: 1px solid var(--navy);
+            color: #ffffff;
         }
 
         .btn-join-special:hover {
-            color: white;
-            border-color: #ffffff;
+            background: var(--navy-hover);
+            color: #ffffff;
+            border-color: var(--navy-hover);
         }
 
         .auth-switch-prompt {
@@ -383,15 +386,15 @@
         }
 
         .auth-switch-prompt a {
-            color: var(--blue);
+            color: var(--navy);
             font-weight: 700;
-            text-decoration: none;
+            text-decoration: underline;
+            text-underline-offset: 2px;
             cursor: pointer;
         }
 
         .auth-switch-prompt a:hover {
-            text-decoration: underline;
-            color: var(--navy);
+            color: var(--gold-text);
         }
 
         /* ALERTS */
@@ -434,8 +437,8 @@
             width: 76px;
             height: 76px;
             border-radius: 50%;
-            background: linear-gradient(135deg, var(--navy), var(--blue));
-            color: var(--gold);
+            background: var(--navy);
+            color: #ffffff;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -443,7 +446,7 @@
             font-weight: bold;
             margin-bottom: 12px;
             border: 3px solid var(--gold);
-            box-shadow: 0 6px 18px rgba(7, 27, 59, 0.2);
+            box-shadow: 0 6px 18px rgba(15, 41, 74, 0.16);
         }
 
         .profile-name {
@@ -454,9 +457,9 @@
 
         .profile-tag {
             display: inline-block;
-            background: rgba(245, 199, 94, 0.2);
-            color: #b45309;
-            border: 1px solid var(--gold);
+            background: #fffbeb;
+            color: #92400e;
+            border: 1px solid rgba(197, 155, 39, 0.45);
             padding: 3px 10px;
             border-radius: 20px;
             font-size: 11.5px;

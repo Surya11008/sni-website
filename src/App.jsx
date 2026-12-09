@@ -50,7 +50,7 @@ function AppRoutes() {
   const location = useLocation();
 
   return (
-    <div className="min-h-screen flex flex-col bg-white font-sans text-slate-900 antialiased selection:bg-[#C59B27] selection:text-[#0F294A]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans text-slate-900 antialiased selection:bg-amber-200 selection:text-[#0F294A]">
       <Navbar />
       <main className="flex-1">
         <Routes location={location} key={location.pathname}>

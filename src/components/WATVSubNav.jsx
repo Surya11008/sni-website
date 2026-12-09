@@ -256,8 +256,8 @@ export default function WATVSubNav({
             onClick={(e) => handleItemClick(e, `/category/${categorySlug}`)}
             className={`px-3 py-1.5 whitespace-nowrap transition-all font-semibold rounded-md shrink-0 ${
               isAllActive
-                ? 'text-[#071B3B] font-extrabold border-b-2 border-[#071B3B] bg-slate-100/60'
-                : 'text-slate-600 hover:text-[#071B3B] hover:bg-slate-50'
+                ? 'text-[#0F294A] font-extrabold border-b-2 border-[#C59B27] bg-amber-50/70'
+                : 'text-slate-600 hover:text-[#0F294A] hover:bg-slate-100/70'
             }`}
           >
             {isTelugu ? 'అన్ని' : 'All'}
@@ -323,20 +323,20 @@ export default function WATVSubNav({
                   onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
                   className={`px-3 py-1.5 whitespace-nowrap transition-all font-medium rounded-md flex items-center gap-1 cursor-pointer select-none ${
                     isActive
-                      ? 'text-[#071B3B] font-extrabold border-b-2 border-[#071B3B] bg-slate-100/60 shadow-2xs'
-                      : 'text-slate-600 hover:text-[#071B3B] hover:bg-slate-50'
+                      ? 'text-[#0F294A] font-extrabold border-b-2 border-[#C59B27] bg-amber-50/70 shadow-2xs'
+                      : 'text-slate-600 hover:text-[#0F294A] hover:bg-slate-100/70'
                   }`}
                 >
                   <span>{title}</span>
                   {hasSubpages && (
-                    <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isHovered ? 'rotate-180 text-amber-600' : ''}`} />
+                    <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isHovered ? 'rotate-180 text-[#9A6B16]' : ''}`} />
                   )}
                 </Link>
               </div>
             );
           })}
 
-          {/* In-place Quick + Add Page button for Admin */}
+          {/* In-place Quick Add Page button for Admin */}
           {isAdmin && (
             <button
               type="button"
@@ -345,11 +345,11 @@ export default function WATVSubNav({
                 setModalParentTitle('');
                 setIsAddModalOpen(true);
               }}
-              className="px-2.5 py-1 whitespace-nowrap text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-300 transition flex items-center gap-1 shrink-0 ml-1 shadow-2xs cursor-pointer"
+              className="px-2.5 py-1 whitespace-nowrap text-xs font-bold text-[#92400E] bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-200 transition flex items-center gap-1 shrink-0 ml-1 shadow-2xs cursor-pointer"
               title={`Add new page under ${category.titleEn || categorySlug}`}
             >
-              <Plus className="w-3.5 h-3.5 stroke-[3] text-amber-600" />
-              <span>+ Add Page</span>
+              <Plus className="w-3.5 h-3.5 stroke-[2.5] text-[#9A6B16]" />
+              <span>Add Page</span>
             </button>
           )}
         </nav>
@@ -464,11 +464,11 @@ export default function WATVSubNav({
                   setModalParentTitle(pObj?.title || pObj?.titleEn || targetParent);
                   setIsAddModalOpen(true);
                 }}
-                className="px-2 py-0.5 whitespace-nowrap text-[11px] font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-300 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer shadow-2xs"
+                className="px-2 py-0.5 whitespace-nowrap text-[11px] font-bold text-[#92400E] bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer shadow-2xs"
                 title={`Add new subpage under ${tier2ParentSlug}`}
               >
-                <Plus className="w-3 h-3 stroke-[3] text-amber-700" />
-                <span>+ Add Subpage</span>
+                <Plus className="w-3 h-3 stroke-[2.5] text-[#9A6B16]" />
+                <span>Add Subpage</span>
               </button>
             )}
           </div>
@@ -553,11 +553,11 @@ export default function WATVSubNav({
                   setModalParentTitle(pObj?.title || pObj?.titleEn || targetParent);
                   setIsAddModalOpen(true);
                 }}
-                className="px-2 py-0.5 whitespace-nowrap text-[10.5px] font-bold text-amber-900 bg-white hover:bg-amber-100 rounded-md border border-amber-300 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer shadow-2xs"
+                className="px-2 py-0.5 whitespace-nowrap text-[10.5px] font-bold text-[#92400E] bg-white hover:bg-amber-100 rounded-md border border-amber-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer shadow-2xs"
                 title={`Add new child page under ${tier3ParentSlug}`}
               >
-                <Plus className="w-3 h-3 stroke-[3] text-amber-700" />
-                <span>+ Add Child Page</span>
+                <Plus className="w-3 h-3 stroke-[2.5] text-[#9A6B16]" />
+                <span>Add Child Page</span>
               </button>
             )}
           </div>

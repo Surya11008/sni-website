@@ -233,6 +233,22 @@ export const LanguageProvider = ({ children }) => {
     return docItem.descEn || docItem.descTe || docItem.description || '';
   };
 
+  // Strip rich HTML tags & entities for clean card excerpts
+  const getPlainDesc = (docItem) => {
+    const raw = getDesc(docItem);
+    if (!raw || typeof raw !== 'string') return '';
+    return raw
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
+
   return (
     <LanguageContext.Provider
       value={{
@@ -242,6 +258,7 @@ export const LanguageProvider = ({ children }) => {
         t,
         getText,
         getDesc,
+        getPlainDesc,
         isTelugu: language === 'te',
       }}
     >

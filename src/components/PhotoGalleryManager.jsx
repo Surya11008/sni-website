@@ -653,14 +653,14 @@ export default function PhotoGalleryManager({
       {/* ============================================================== */}
       {/* 1. MAIN SECTION HEADER BAR                                     */}
       {/* ============================================================== */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-4 pb-4 border-b border-slate-200 gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-5 pb-4 border-b border-slate-200 gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#C59B27] text-xs font-bold uppercase tracking-widest mb-1">
-            <ImageIcon className="w-4 h-4 text-[#C59B27]" />
+          <div className="flex items-center gap-2 text-[#9A6B16] text-xs font-bold uppercase tracking-widest mb-1">
+            <ImageIcon className="w-4 h-4 text-[#9A6B16]" />
             <span>{isTelugu ? 'ఫొటోలు & విశేషాలు' : 'Visual Gallery'}</span>
           </div>
           <h2
-            className={`text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#071B3B] tracking-tight ${
+            className={`text-2xl sm:text-3xl md:text-4xl font-extrabold text-[#0F294A] tracking-tight ${
               isTelugu ? 'font-krishna' : 'font-serif'
             }`}
           >
@@ -672,13 +672,13 @@ export default function PhotoGalleryManager({
         <div className="flex items-center gap-2.5 flex-wrap">
           {/* Slider vs Grid Toggle */}
           {displayedPhotos.length > 0 && (
-            <div className="inline-flex items-center rounded-2xl bg-slate-100 p-1 border border-slate-200 text-xs">
+            <div className="inline-flex items-center rounded-2xl bg-white p-1 border border-slate-200 text-xs shadow-2xs">
               <button
                 type="button"
                 onClick={() => setViewMode('slider')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
                   viewMode === 'slider'
-                    ? 'bg-[#071B3B] text-[#F4B942] shadow-xs'
+                    ? 'bg-[#0F294A] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
                 title="Sliding Carousel View"
@@ -691,7 +691,7 @@ export default function PhotoGalleryManager({
                 onClick={() => setViewMode('grid')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
                   viewMode === 'grid'
-                    ? 'bg-[#071B3B] text-[#F4B942] shadow-xs'
+                    ? 'bg-[#0F294A] text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
                 title="Grid View"
@@ -706,11 +706,11 @@ export default function PhotoGalleryManager({
           {isAdmin && (
             <button
               onClick={() => handleOpenAdd('album')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F4B942] hover:bg-[#e0a42e] text-[#071B3B] font-black text-xs uppercase tracking-wider transition shadow-sm cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-amber-50 text-[#0F294A] border border-slate-200 hover:border-amber-300 font-bold text-xs uppercase tracking-wider transition shadow-2xs cursor-pointer shrink-0"
               title="Upload an entire event photo album at once"
             >
-              <FolderPlus className="w-4 h-4 stroke-[2.5]" />
-              <span>{isTelugu ? '+ ఈవెంట్ ఆల్బమ్' : '+ Event Album'}</span>
+              <FolderPlus className="w-4 h-4 text-[#9A6B16]" />
+              <span>{isTelugu ? 'ఈవెంట్ ఆల్బమ్' : 'Event Album'}</span>
             </button>
           )}
 
@@ -718,10 +718,10 @@ export default function PhotoGalleryManager({
           {isAdmin && (
             <button
               onClick={() => handleOpenAdd('single')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-xs uppercase tracking-wider transition shadow-sm cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>{isTelugu ? '+ ఫొటో' : '+ Add Photo'}</span>
+              <span>{isTelugu ? 'ఫొటో' : 'Add Photo'}</span>
             </button>
           )}
         </div>
@@ -734,30 +734,30 @@ export default function PhotoGalleryManager({
 
       {/* A. DEDICATED ACTIVE ALBUM HEADER BANNER */}
       {activeAlbum && (
-        <div className="mb-6 p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-[#071B3B] via-[#0F294A] to-[#132A4A] text-white border border-[#C59B27]/40 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in fade-in duration-200">
+        <div className="mb-6 p-5 sm:p-6 rounded-3xl bg-white text-slate-900 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in fade-in duration-200">
           <div className="space-y-1.5 flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#F4B942] text-[#071B3B] font-black text-[10px] uppercase tracking-wider flex items-center gap-1">
-                <FolderOpen className="w-3 h-3" />
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-[#92400E] border border-amber-200 font-bold text-[10px] uppercase tracking-wider flex items-center gap-1">
+                <FolderOpen className="w-3 h-3 text-[#9A6B16]" />
                 <span>Event Album</span>
               </span>
               {activeAlbum.date && (
-                <span className="text-xs text-amber-200 flex items-center gap-1 font-semibold">
-                  <Calendar className="w-3 h-3 text-[#F4B942]" />
+                <span className="text-xs text-slate-600 flex items-center gap-1 font-semibold">
+                  <Calendar className="w-3 h-3 text-[#9A6B16]" />
                   <span>{activeAlbum.date}</span>
                 </span>
               )}
-              <span className="text-xs text-slate-300 font-semibold bg-white/10 px-2.5 py-0.5 rounded-full">
-                📸 {activeAlbum.photos.length} {activeAlbum.photos.length === 1 ? 'Photo' : 'Photos'}
+              <span className="text-xs text-slate-600 font-semibold bg-slate-100 px-2.5 py-0.5 rounded-full">
+                {activeAlbum.photos.length} {activeAlbum.photos.length === 1 ? 'Photo' : 'Photos'}
               </span>
             </div>
 
-            <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight font-serif truncate">
+            <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-[#0F294A] tracking-tight font-serif truncate">
               {activeAlbum.title}
             </h3>
 
             {activeAlbum.desc && (
-              <p className="text-xs sm:text-sm text-slate-300 line-clamp-2 max-w-3xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 max-w-3xl leading-relaxed">
                 {activeAlbum.desc}
               </p>
             )}
@@ -767,16 +767,16 @@ export default function PhotoGalleryManager({
             <button
               type="button"
               onClick={() => setViewingAlbum(activeAlbum)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F4B942] hover:bg-[#e0a42e] text-[#071B3B] font-black text-xs uppercase tracking-wider transition shadow-md cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer"
             >
-              <Maximize2 className="w-3.5 h-3.5 stroke-[2.5]" />
+              <Maximize2 className="w-3.5 h-3.5" />
               <span>{isTelugu ? 'ఆల్బమ్ తెరవండి' : 'Open Album View'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSelectedAlbumId('all')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs border border-white/20 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs border border-slate-200 transition cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
               <span>{isTelugu ? 'అన్ని ఫొటోలు' : 'View All Photos'}</span>
@@ -787,7 +787,7 @@ export default function PhotoGalleryManager({
                 <button
                   type="button"
                   onClick={() => handleOpenAdd('album', activeAlbum)}
-                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-300 transition cursor-pointer"
+                  className="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#9A6B16] border border-amber-200 transition cursor-pointer"
                   title="Add more photos to this album"
                 >
                   <Plus className="w-4 h-4" />
@@ -795,7 +795,7 @@ export default function PhotoGalleryManager({
                 <button
                   type="button"
                   onClick={(e) => handleDeleteAlbum(activeAlbum, e)}
-                  className="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 transition cursor-pointer"
+                  className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition cursor-pointer"
                   title="Delete Album"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -807,14 +807,14 @@ export default function PhotoGalleryManager({
       )}
 
       {/* B. HORIZONTAL ALBUMS NAVIGATION TABS */}
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-3 mb-6 border-b border-slate-100 text-xs">
+      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-3 mb-6 border-b border-slate-200 text-xs">
         <button
           type="button"
           onClick={() => setSelectedAlbumId('all')}
           className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer border flex items-center gap-1.5 ${
             selectedAlbumId === 'all'
-              ? 'bg-[#071B3B] text-[#F4B942] border-[#071B3B] shadow-xs'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-amber-400 hover:bg-slate-50'
+              ? 'bg-[#0F294A] text-white border-[#0F294A] shadow-xs'
+              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
@@ -830,13 +830,15 @@ export default function PhotoGalleryManager({
               onClick={() => setSelectedAlbumId(isSelected ? 'all' : album.id)}
               className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer border flex items-center gap-1.5 ${
                 isSelected
-                  ? 'bg-[#071B3B] text-[#F4B942] border-[#071B3B] shadow-xs ring-2 ring-[#F4B942]/40'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-amber-400 hover:bg-slate-50'
+                  ? 'bg-[#0F294A] text-white border-[#0F294A] shadow-xs ring-2 ring-amber-400/40'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
-              <Folder className="w-3.5 h-3.5 text-[#C59B27]" />
+              <Folder className={`w-3.5 h-3.5 ${isSelected ? 'text-[#F4B942]' : 'text-[#9A6B16]'}`} />
               <span>{album.title}</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-slate-100 text-[10px] font-extrabold text-slate-700">
+              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+              }`}>
                 {album.photos.length}
               </span>
             </button>
@@ -847,10 +849,10 @@ export default function PhotoGalleryManager({
           <button
             type="button"
             onClick={() => handleOpenAdd('album')}
-            className="px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer border border-dashed border-amber-400 bg-amber-50 hover:bg-amber-100 text-[#071B3B] flex items-center gap-1.5 ml-auto"
+            className="px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer border border-dashed border-amber-300 bg-amber-50/70 hover:bg-amber-100/80 text-[#92400E] flex items-center gap-1.5 ml-auto"
           >
-            <FolderPlus className="w-3.5 h-3.5 text-[#C59B27]" />
-            <span>{isTelugu ? '+ ఈవెంట్ ఆల్బమ్' : '+ Create Event Album'}</span>
+            <FolderPlus className="w-3.5 h-3.5 text-[#9A6B16]" />
+            <span>{isTelugu ? 'ఈవెంట్ ఆల్బమ్' : 'Create Event Album'}</span>
           </button>
         )}
       </div>
@@ -886,13 +888,13 @@ export default function PhotoGalleryManager({
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
             {/* Mode Switcher: Single vs Album */}
             {!editingPhoto && (
-              <div className="flex items-center gap-2 p-1.5 bg-amber-50/70 rounded-2xl border border-amber-200/80 mb-2">
+              <div className="flex items-center gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200 mb-2">
                 <button
                   type="button"
                   onClick={() => setUploadMode('single')}
                   className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition cursor-pointer ${
                     uploadMode === 'single'
-                      ? 'bg-[#071B3B] text-[#F4B942] shadow-sm'
+                      ? 'bg-[#0F294A] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -904,12 +906,12 @@ export default function PhotoGalleryManager({
                   onClick={() => setUploadMode('album')}
                   className={`flex-1 py-2 px-3 rounded-xl flex items-center justify-center gap-2 font-bold text-xs transition cursor-pointer ${
                     uploadMode === 'album'
-                      ? 'bg-[#071B3B] text-[#F4B942] shadow-sm'
+                      ? 'bg-[#0F294A] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   <FolderPlus className="w-4 h-4 text-[#F4B942]" />
-                  <span>📁 Event Album (Multi-Photo Batch Upload)</span>
+                  <span>Event Album (Multi-Photo Batch Upload)</span>
                 </button>
               </div>
             )}
@@ -1046,7 +1048,7 @@ export default function PhotoGalleryManager({
                     <button
                       type="button"
                       onClick={handleApplyBatchUrls}
-                      className="px-3 py-1.5 rounded-xl bg-[#071B3B] text-[#F4B942] font-bold text-xs shrink-0 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs shrink-0 cursor-pointer"
                     >
                       Add URL
                     </button>
@@ -1245,7 +1247,7 @@ export default function PhotoGalleryManager({
                               setLinkInput(normalized);
                             }
                           }}
-                          className="px-4 py-2 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-xs shrink-0 cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs shrink-0 cursor-pointer"
                         >
                           Apply Link
                         </button>
@@ -1360,7 +1362,7 @@ export default function PhotoGalleryManager({
               <button
                 type="submit"
                 disabled={submitting || isProcessingFile}
-                className="px-6 py-2.5 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-black text-xs uppercase tracking-wider transition shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                className="px-6 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
               >
                 {submitting ? (
                   <>
@@ -1389,13 +1391,13 @@ export default function PhotoGalleryManager({
       {/* 4. GALLERY SHOWCASE (Slider View or Grid View)                  */}
       {/* ============================================================== */}
       {displayedPhotos.length === 0 ? (
-        <div className="text-center py-12 px-4 rounded-3xl bg-slate-50 border border-dashed border-slate-200">
+        <div className="text-center py-12 px-4 rounded-3xl bg-white border border-dashed border-slate-300 shadow-2xs">
           <ImageIcon className="w-10 h-10 text-slate-300 mx-auto mb-2" />
           <p className="text-xs text-slate-500 font-medium">
             {selectedAlbumId !== 'all'
               ? 'No photos in this album yet.'
               : isAdmin
-              ? 'No photos uploaded yet for this page. Click "+ Event Album" or "+ Add Photo" to showcase photos here.'
+              ? 'No photos uploaded yet for this page. Click "Event Album" or "Add Photo" to showcase photos here.'
               : 'Visual highlights will appear here soon.'}
           </p>
         </div>
@@ -1495,7 +1497,7 @@ export default function PhotoGalleryManager({
                     <div className="p-4 sm:p-5">
                       {photoTitle && (
                         <h4
-                          className={`text-sm sm:text-base font-bold text-[#071B3B] group-hover:text-[#C59B27] transition-colors line-clamp-1 ${
+                          className={`text-sm sm:text-base font-bold text-[#0F294A] group-hover:text-[#9A6B16] transition-colors line-clamp-1 ${
                             isTelugu ? 'font-telugu' : 'font-sans'
                           }`}
                         >
@@ -1587,7 +1589,7 @@ export default function PhotoGalleryManager({
                   <div className="p-4 sm:p-5">
                     {photoTitle && (
                       <h4
-                        className={`text-sm sm:text-base font-bold text-[#071B3B] group-hover:text-[#C59B27] transition-colors ${
+                        className={`text-sm sm:text-base font-bold text-[#0F294A] group-hover:text-[#9A6B16] transition-colors ${
                           isTelugu ? 'font-telugu' : 'font-sans'
                         }`}
                       >
@@ -1618,27 +1620,27 @@ export default function PhotoGalleryManager({
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl w-full max-w-6xl max-h-[92vh] overflow-hidden shadow-2xl flex flex-col border border-slate-200">
             {/* Modal Top Header */}
-            <div className="p-5 sm:p-6 bg-gradient-to-r from-[#071B3B] via-[#0F294A] to-[#132A4A] text-white flex items-center justify-between gap-4 border-b border-amber-500/30">
+            <div className="p-5 sm:p-6 bg-slate-50 text-slate-900 flex items-center justify-between gap-4 border-b border-slate-200">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F4B942] text-[#071B3B] font-black text-[10px] uppercase tracking-wider">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-[#92400E] border border-amber-200 font-bold text-[10px] uppercase tracking-wider">
                     Event Photo Album
                   </span>
                   {viewingAlbum.date && (
-                    <span className="text-xs text-amber-200 font-semibold flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-[#F4B942]" />
+                    <span className="text-xs text-slate-600 font-semibold flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-[#9A6B16]" />
                       <span>{viewingAlbum.date}</span>
                     </span>
                   )}
-                  <span className="text-xs text-slate-300 bg-white/10 px-2 py-0.5 rounded-full font-semibold">
+                  <span className="text-xs text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full font-semibold">
                     {viewingAlbum.photos.length} Photos
                   </span>
                 </div>
-                <h3 className="text-xl sm:text-3xl font-black text-white font-serif truncate">
+                <h3 className="text-xl sm:text-3xl font-black text-[#0F294A] font-serif truncate">
                   {viewingAlbum.title}
                 </h3>
                 {viewingAlbum.desc && (
-                  <p className="text-xs sm:text-sm text-slate-300 max-w-3xl line-clamp-2">
+                  <p className="text-xs sm:text-sm text-slate-600 max-w-3xl line-clamp-2">
                     {viewingAlbum.desc}
                   </p>
                 )}
@@ -1653,7 +1655,7 @@ export default function PhotoGalleryManager({
                     );
                     setPreviewPhotoIndex(firstIdx >= 0 ? firstIdx : 0);
                   }}
-                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#F4B942] hover:bg-[#e0a42e] text-[#071B3B] font-black text-xs uppercase tracking-wider transition shadow-sm cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Start Slideshow</span>
@@ -1661,7 +1663,7 @@ export default function PhotoGalleryManager({
                 <button
                   type="button"
                   onClick={() => setViewingAlbum(null)}
-                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+                  className="p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
                   title="Close Album"
                 >
                   <X className="w-5 h-5" />
@@ -1776,7 +1778,7 @@ export default function PhotoGalleryManager({
             <div className="p-4 sm:p-5 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-[#C59B27] uppercase">
+                  <span className="text-[11px] font-bold text-[#9A6B16] uppercase">
                     Photo {previewPhotoIndex + 1} of {displayedPhotos.length}
                   </span>
                   {currentPreviewPhoto.albumTitle && (
@@ -1785,7 +1787,7 @@ export default function PhotoGalleryManager({
                     </span>
                   )}
                 </div>
-                <h3 className="text-base sm:text-lg font-bold text-[#071B3B]">
+                <h3 className="text-base sm:text-lg font-bold text-[#0F294A]">
                   {isTelugu
                     ? currentPreviewPhoto.titleTe || currentPreviewPhoto.titleEn
                     : currentPreviewPhoto.titleEn || currentPreviewPhoto.titleTe}
@@ -1806,7 +1808,7 @@ export default function PhotoGalleryManager({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
                   title="Download High-Resolution Photo"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#C59B27]" />
+                  <Download className="w-3.5 h-3.5 text-[#9A6B16]" />
                   <span>Download</span>
                 </button>
 
@@ -1815,7 +1817,7 @@ export default function PhotoGalleryManager({
                     href={currentPreviewPhoto.linkUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#071B3B] text-[#F4B942] text-xs font-bold hover:bg-[#0F294A] transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F294A] text-white text-xs font-bold hover:bg-[#173B6B] transition"
                   >
                     <span>Open Link</span>
                     <ExternalLink className="w-3.5 h-3.5" />

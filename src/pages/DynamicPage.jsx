@@ -934,16 +934,16 @@ export default function DynamicPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans selection:bg-[#C59B27] selection:text-[#0F294A]">
+    <div className="bg-[#F8FAFC] font-sans selection:bg-amber-200 selection:text-[#0F294A]">
       {/* 1. WATV Authentic Subpage Navigation Bar (As seen in Image 1 & 5) */}
       <WATVSubNav categorySlug={categorySlug} activePageSlug={pageSlug} />
 
       {/* 2. Main Content Area */}
-      <main className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 pt-3 sm:pt-4 pb-12 space-y-4">
+      <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 pt-4 sm:pt-5 pb-12 space-y-5">
 
-        {/* Clean, Lightweight Top Header for Overview (Matching Category View in Photo) */}
-        {subpages.length > 0 && !activeArticle && !isFormOpen && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-slate-200">
+        {/* Clean, Lightweight Top Header for Subpages & Folder Overviews */}
+        {!activeArticle && !isFormOpen && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
             <div>
               {/* Breadcrumb */}
               <nav className="flex items-center gap-2 text-xs text-slate-500 mb-1 flex-wrap">
@@ -951,41 +951,41 @@ export default function DynamicPage() {
                   <span>Home</span>
                 </Link>
                 <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                <Link to={`/category/${categorySlug}`} className="text-[#C59B27] font-bold uppercase hover:underline">
+                <Link to={`/category/${categorySlug}`} className="text-[#9A6B16] font-bold uppercase hover:underline">
                   {categoryTitle}
                 </Link>
                 <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-[#071B3B] font-bold uppercase">{pageTitle}</span>
+                <span className="text-[#0F294A] font-bold uppercase">{pageTitle}</span>
               </nav>
 
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-[#C59B27] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-[#9A6B16] flex items-center justify-center shrink-0">
                   <PortalIcon name={pageInfo?.page?.iconName || 'BookOpen'} className="w-5 h-5" />
                 </div>
                 <div className="space-y-1">
                   <h1
-                    className={`text-3xl sm:text-5xl font-black text-[#071B3B] tracking-tight ${
+                    className={`text-2xl sm:text-4xl font-black text-[#0F294A] tracking-tight ${
                       isTelugu ? 'font-krishna text-3xl sm:text-4xl' : 'font-serif'
                     }`}
                   >
                     {pageTitle}
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 italic max-w-xl">
-                    "{isTelugu ? (pageInfo?.page?.descriptionTe || 'ఈ విభాగంలోని అన్ని సబ్‌పేజీల జాబితా మరియు సమగ్ర కంటెంట్.') : (pageInfo?.page?.descriptionEn || 'Explore resources and updates across all subpages in this section.')}"
+                  <p className="text-xs sm:text-sm text-slate-600 italic max-w-xl">
+                    "{isTelugu ? (pageInfo?.page?.descriptionTe || 'ఈ విభాగంలోని అన్ని సబ్‌పేజీల జాబితా మరియు సమగ్ర కంటెంట్.') : (pageInfo?.page?.descriptionEn || 'Explore resources and updates across this section.')}"
                   </p>
                 </div>
               </div>
             </div>
 
-            {isAdmin && (
+            {isAdmin && subpages.length > 0 && (
               <div className="flex items-center gap-2 flex-wrap shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsAddSubpageModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#F4B942] text-xs font-bold uppercase tracking-wider transition shadow-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-[#0F294A] border border-slate-200 text-xs font-bold uppercase tracking-wider transition shadow-2xs cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 stroke-[3]" />
-                  <span>+ Add Sub-Page</span>
+                  <Plus className="w-4 h-4 text-[#9A6B16]" />
+                  <span>Add Sub-Page</span>
                 </button>
                 <button
                   type="button"
@@ -994,10 +994,10 @@ export default function DynamicPage() {
                     setEditingItem(null);
                     setIsFormOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#F4B942] hover:bg-amber-400 text-[#071B3B] text-xs font-bold uppercase tracking-wider transition shadow-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 stroke-[3]" />
-                  <span>+ Write Note in this Page</span>
+                  <Plus className="w-4 h-4" />
+                  <span>Write Note in this Page</span>
                 </button>
               </div>
             )}
@@ -1038,7 +1038,7 @@ export default function DynamicPage() {
                   type="button"
                   onClick={handleSaveContent}
                   disabled={formSubmitting}
-                  className="px-5 py-1.5 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-xs uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-5 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4 text-[#F4B942]" />
                   <span>
@@ -2065,7 +2065,7 @@ export default function DynamicPage() {
                   {/* Section Header with View Switcher and "All ->" */}
                   <div className="flex items-center justify-between pb-4 border-b border-slate-100 flex-wrap gap-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#0F294A] text-[#C59B27] flex items-center justify-center shadow-xs">
+                      <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-[#9A6B16] flex items-center justify-center shadow-2xs">
                         <PortalIcon name={subPage.iconName || 'FileText'} className="w-5 h-5" />
                       </div>
                       <div>
@@ -2126,18 +2126,18 @@ export default function DynamicPage() {
                       {/* Top Right "All ->" Button */}
                       <Link
                         to={`/page/${categorySlug}/${subPage.pageSlug}`}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 hover:bg-[#0F294A] hover:text-[#F4B942] text-[#0F294A] border border-[#C59B27]/40 text-xs font-bold transition shadow-xs group"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-50 hover:bg-[#0F294A] hover:text-white text-[#0F294A] border border-slate-200 hover:border-[#0F294A] text-xs font-bold transition shadow-2xs group"
                       >
                         <span>All</span>
-                        <ArrowRight className="w-4 h-4 text-[#C59B27] group-hover:translate-x-1 transition-transform" />
+                        <ArrowRight className="w-4 h-4 text-[#9A6B16] group-hover:text-white group-hover:translate-x-1 transition-all" />
                       </Link>
                     </div>
                   </div>
 
                   {/* Content Cards */}
                   {subPageContents.length === 0 ? (
-                    <div className="py-8 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center flex flex-col items-center justify-center gap-2">
-                      <p className="text-xs text-slate-400 font-medium">
+                    <div className="py-8 px-4 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 text-center flex flex-col items-center justify-center gap-2">
+                      <p className="text-xs text-slate-500 font-medium">
                         No articles published in {subTitle} yet.
                       </p>
                       {isAdmin && (
@@ -2148,10 +2148,10 @@ export default function DynamicPage() {
                             setEditingItem(null);
                             setIsFormOpen(true);
                           }}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C59B27] hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#9A6B16] hover:text-[#0F294A] hover:underline cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>+ Write Note in this Sub-Page</span>
+                          <span>Write Note in this Sub-Page</span>
                         </button>
                       )}
                     </div>
@@ -2185,13 +2185,13 @@ export default function DynamicPage() {
                               )}
 
                               <div className="p-5">
-                                <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
-                                  <span className="font-bold text-[#C59B27] uppercase text-[10px] tracking-wider">
+                                <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
+                                  <span className="font-bold text-[#9A6B16] uppercase text-[10px] tracking-wider">
                                     {subTitle}
                                   </span>
                                   {item.createdAt && (
                                     <span className="flex items-center gap-1">
-                                      <Calendar className="w-3 h-3 text-[#C59B27]" />
+                                      <Calendar className="w-3 h-3 text-[#9A6B16]" />
                                       <span>
                                         {item.createdAt?.toDate
                                           ? item.createdAt.toDate().toLocaleDateString()
@@ -2202,7 +2202,7 @@ export default function DynamicPage() {
                                 </div>
 
                                 <h3
-                                  className={`text-base font-bold text-[#0F294A] group-hover:text-[#C59B27] transition-colors line-clamp-2 leading-snug mb-2 ${
+                                  className={`text-base font-bold text-[#0F294A] group-hover:text-[#9A6B16] transition-colors line-clamp-2 leading-snug mb-2 ${
                                     isTelugu ? 'font-telugu' : 'font-serif'
                                   }`}
                                 >
@@ -2246,7 +2246,7 @@ export default function DynamicPage() {
                                 )}
                               </div>
 
-                              <span className="text-[11px] font-bold text-[#C59B27] group-hover:underline flex items-center gap-1">
+                              <span className="text-[11px] font-bold text-[#9A6B16] group-hover:text-[#0F294A] group-hover:underline flex items-center gap-1">
                                 <span>Read Page</span>
                                 <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform" />
                               </span>
@@ -2402,10 +2402,10 @@ export default function DynamicPage() {
                     <button
                       type="button"
                       onClick={handleOpenAddForm}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F4B942] hover:bg-[#e0a42e] text-[#071B3B] text-xs font-bold uppercase tracking-wider transition shadow-sm cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer shrink-0"
                     >
-                      <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                      <span>+ Add Content</span>
+                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                      <span>Add Content</span>
                     </button>
                   )}
                 </div>
@@ -2517,9 +2517,9 @@ export default function DynamicPage() {
                         )}
 
                         <div className="p-6">
-                          <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
+                          <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-semibold text-[#C59B27] uppercase tracking-wider text-[10px]">
+                              <span className="font-semibold text-[#9A6B16] uppercase tracking-wider text-[10px]">
                                 {pageTitle}
                               </span>
                               {item.pageSlug && item.pageSlug !== pageSlug && (
@@ -2547,7 +2547,7 @@ export default function DynamicPage() {
                           </div>
 
                           <h3
-                            className={`text-lg font-bold text-[#0F294A] group-hover:text-[#C59B27] transition-colors leading-snug mb-2 flex items-center gap-1.5 ${
+                            className={`text-lg font-bold text-[#0F294A] group-hover:text-[#9A6B16] transition-colors leading-snug mb-2 flex items-center gap-1.5 ${
                               isTelugu ? 'font-telugu' : 'font-serif'
                             }`}
                           >
@@ -3031,10 +3031,10 @@ export default function DynamicPage() {
                     <button
                       type="button"
                       onClick={() => handleOpenAddForm(selectedCalendarDate)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] text-xs font-bold transition shadow-xs cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold transition shadow-xs cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>+ Add Schedule</span>
+                      <span>Add Schedule</span>
                     </button>
                   )}
                 </div>
@@ -3056,9 +3056,9 @@ export default function DynamicPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenAddForm(selectedCalendarDate)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F4B942] hover:bg-[#e0a42e] text-[#071B3B] text-xs font-black uppercase tracking-wider transition shadow-sm cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer"
                       >
-                        <Plus className="w-4 h-4 stroke-[3]" />
+                        <Plus className="w-4 h-4 stroke-[2.5]" />
                         <span>Schedule on this Date</span>
                       </button>
                     )}
@@ -3234,7 +3234,7 @@ export default function DynamicPage() {
             navigate(`/Home/${categorySlug}/${created.pageSlug}`);
           }}
         />
-      </main>
+      </div>
     </div>
   );
 }

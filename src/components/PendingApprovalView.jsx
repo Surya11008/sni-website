@@ -53,9 +53,9 @@ export default function PendingApprovalView() {
         {/* Animated Status Icon */}
         <div className="relative w-20 h-20 mx-auto flex items-center justify-center">
           <div className="absolute inset-0 rounded-full bg-amber-400/20 animate-ping"></div>
-          <div className="relative w-16 h-16 rounded-2xl bg-[#0F294A] text-[#F4B942] flex items-center justify-center shadow-lg border border-[#C59B27]/40">
+          <div className="relative w-16 h-16 rounded-2xl bg-amber-50 text-[#9A6B16] flex items-center justify-center shadow-sm border border-amber-200">
             {approvedMessage ? (
-              <CheckCircle2 className="w-8 h-8 text-emerald-400 animate-bounce" />
+              <CheckCircle2 className="w-8 h-8 text-emerald-600 animate-bounce" />
             ) : (
               <Clock className="w-8 h-8 animate-spin duration-3000" />
             )}
@@ -67,7 +67,7 @@ export default function PendingApprovalView() {
           <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
             approvedMessage
               ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
-              : 'bg-amber-50 text-[#C59B27] border border-[#C59B27]/40'
+              : 'bg-amber-50 text-[#92400E] border border-amber-200'
           }`}>
             {approvedMessage ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Clock className="w-3.5 h-3.5" />}
             <span>
@@ -123,7 +123,7 @@ export default function PendingApprovalView() {
           <button
             onClick={handleCheckStatus}
             disabled={checking || approvedMessage}
-            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] text-xs font-bold uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
             <span>

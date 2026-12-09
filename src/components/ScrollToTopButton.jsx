@@ -29,7 +29,7 @@ export default function ScrollToTopButton() {
   return (
     <button
       onClick={scrollToTop}
-      className="fixed bottom-6 right-6 z-40 p-3 rounded-full bg-[#071B3B] hover:bg-[#F4B942] text-[#F4B942] hover:text-[#071B3B] border-2 border-[#F4B942] shadow-2xl transition-all duration-300 hover:scale-110 cursor-pointer flex items-center justify-center animate-in fade-in zoom-in-75 duration-200"
+      className="fixed bottom-6 right-6 z-40 p-3 rounded-full bg-white/95 hover:bg-[#0F294A] text-[#0F294A] hover:text-white border border-slate-200 hover:border-[#0F294A] shadow-lg backdrop-blur-md transition-all duration-300 hover:scale-110 cursor-pointer flex items-center justify-center animate-in fade-in zoom-in-75 duration-200"
       title="Scroll to top"
       aria-label="Scroll to top"
     >

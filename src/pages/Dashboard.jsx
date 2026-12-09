@@ -104,19 +104,19 @@ export default function Dashboard() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between text-slate-900">
+    <div className="bg-[#F8FAFC] flex flex-col justify-between text-slate-900">
       <div className="py-8 px-3 sm:px-6 md:px-8 lg:px-12 w-full max-w-[1720px] mx-auto space-y-8">
         {/* Welcome & Profile Summary Header */}
-        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800">
+        <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-200">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-500 text-slate-950 flex items-center justify-center text-2xl font-bold shadow-lg">
+              <div className="w-16 h-16 rounded-2xl bg-[#0F294A] text-white flex items-center justify-center text-2xl font-bold shadow-sm">
                 {userProfile?.displayName ? userProfile.displayName.charAt(0).toUpperCase() : 'U'}
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h1
-                    className={`text-2xl sm:text-3xl font-extrabold ${
+                    className={`text-2xl sm:text-3xl font-extrabold text-[#0F294A] ${
                       isTelugu ? 'font-krishna text-3xl sm:text-4xl' : ''
                     }`}
                   >
@@ -125,18 +125,18 @@ export default function Dashboard() {
                   <span
                     className={`inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-1 rounded-full ${
                       isAdmin
-                        ? 'bg-amber-400 text-slate-950 font-bold border border-amber-300'
-                        : 'bg-indigo-500/20 text-indigo-300 border border-indigo-400/30'
+                        ? 'bg-amber-50 text-[#92400E] border border-amber-200'
+                        : 'bg-slate-100 text-[#0F294A] border border-slate-200'
                     }`}
                   >
-                    {isAdmin ? <Shield className="w-3.5 h-3.5 text-slate-950" /> : <User className="w-3.5 h-3.5 text-indigo-300" />}
+                    {isAdmin ? <Shield className="w-3.5 h-3.5 text-[#9A6B16]" /> : <User className="w-3.5 h-3.5 text-[#0F294A]" />}
                     {isAdmin ? t('roleAdmin') : t('roleMember')}
                   </span>
                 </div>
-                <p className="text-sm text-slate-300 mt-1 flex items-center gap-2">
+                <p className="text-sm text-slate-600 mt-1 flex items-center gap-2 flex-wrap">
                   <span>{currentUser?.email}</span>
-                  <span className="text-slate-600">•</span>
-                  <span className="text-amber-400 text-xs">SSO Session Active</span>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-[#9A6B16] font-semibold text-xs">SSO Session Active</span>
                 </p>
               </div>
             </div>
@@ -145,16 +145,16 @@ export default function Dashboard() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => launchEcosystemApp('/diary.html', currentUser, userProfile)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-[#0F294A] border border-slate-200 text-xs font-semibold transition cursor-pointer"
               >
-                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                <BookOpen className="w-3.5 h-3.5 text-[#9A6B16]" />
                 <span>Diary</span>
               </button>
               <button
                 onClick={() => launchEcosystemApp('/evaluation/', currentUser, userProfile)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-[#0F294A] border border-slate-200 text-xs font-semibold transition cursor-pointer"
               >
-                <ClipboardCheck className="w-3.5 h-3.5 text-amber-400" />
+                <ClipboardCheck className="w-3.5 h-3.5 text-[#9A6B16]" />
                 <span>Evaluation</span>
               </button>
               <button

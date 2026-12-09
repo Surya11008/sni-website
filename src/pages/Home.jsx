@@ -363,12 +363,12 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-slate-900 selection:bg-[#C59B27] selection:text-[#0F294A] font-sans">
+    <div className="bg-[#F8FAFC] text-slate-900 selection:bg-amber-200 selection:text-[#0F294A] font-sans">
       {/* ============================================================== */}
       {/* 1. CINEMATIC HERO SLIDESHOW BANNER (Multiple Photos that Slide) */}
       {/* ============================================================== */}
       <section
-        className="relative w-full min-h-[460px] sm:min-h-[520px] lg:h-[580px] overflow-hidden flex items-end bg-[#0F294A] select-none group"
+        className="relative w-full min-h-[420px] sm:min-h-[500px] lg:h-[540px] overflow-hidden flex items-end bg-slate-900 select-none group"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
@@ -412,7 +412,7 @@ export default function Home() {
         ))}
 
         {/* Ambient Vignette Overlay - refined to let background photo shine with full clarity & brightness */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0F294A]/45 via-transparent to-black/15 pointer-events-none z-1"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-black/15 pointer-events-none z-1"></div>
 
         {/* Previous Slide Arrow */}
         {heroSettings.bgImages.length > 1 && (
@@ -452,9 +452,9 @@ export default function Home() {
                 });
                 setIsHeroModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F4B942] hover:bg-[#e0a42e] text-[#071B3B] font-bold text-xs uppercase tracking-wider shadow-lg transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/92 hover:bg-white text-[#0F294A] border border-white/70 backdrop-blur-md font-bold text-xs uppercase tracking-wider shadow-lg transition cursor-pointer"
             >
-              <Pencil className="w-3.5 h-3.5" />
+              <Pencil className="w-3.5 h-3.5 text-[#9A6B16]" />
               <span>Edit Hero Photos & Slideshow ({heroSettings.bgImages.length})</span>
             </button>
           </div>
@@ -465,9 +465,9 @@ export default function Home() {
           {/* Photo Gallery Link Button */}
           <button
             onClick={() => handleScrollTo('photos-section')}
-            className="inline-flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-full bg-[#0F294A]/60 hover:bg-[#0F294A]/90 backdrop-blur-md border border-white/40 text-white font-bold text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg hover:shadow-xl cursor-pointer group"
+            className="inline-flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-full bg-white/92 hover:bg-white backdrop-blur-md border border-white/70 text-[#0F294A] font-bold text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg hover:shadow-xl cursor-pointer group"
           >
-            <ImageIcon className="w-4 h-4 text-[#F4B942] group-hover:scale-110 transition-transform" />
+            <ImageIcon className="w-4 h-4 text-[#9A6B16] group-hover:scale-110 transition-transform" />
             <span className={isTelugu ? 'font-telugu tracking-normal normal-case' : ''}>
               {isTelugu ? 'ఛాయాచిత్రాలు & విశేషాలు' : 'Photo Gallery'}
             </span>
@@ -500,7 +500,7 @@ export default function Home() {
       {/* ============================================================== */}
       {/* 2. DYNAMIC PHOTO SHOWCASE & VISUAL GALLERY                     */}
       {/* ============================================================== */}
-      <div id="photos-section" className="bg-white border-b border-slate-200">
+      <div id="photos-section" className="bg-[#F8FAFC]">
         <PhotoGalleryManager
           targetPage="home"
           sectionTitleEn="Featured Photos & Visual Gallery"
@@ -548,8 +548,8 @@ export default function Home() {
 
                 {/* Option A: Upload Multiple from Device */}
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] text-xs font-bold cursor-pointer transition shadow-sm">
-                    <Upload className="w-4 h-4" />
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold cursor-pointer transition shadow-sm">
+                    <Upload className="w-4 h-4 text-[#F4B942]" />
                     <span>Upload Multiple Photos & Videos</span>
                     <input
                       type="file"
@@ -718,7 +718,7 @@ export default function Home() {
                 <button
                   type="submit"
                   disabled={savingHero || heroForm.bgImages.length === 0}
-                  className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>{savingHero ? 'Saving...' : 'Save Slideshow'}</span>

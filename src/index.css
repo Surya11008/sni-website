@@ -1,8 +1,22 @@
 @import "tailwindcss";
 
+:root {
+  --sni-navy: #0F294A;
+  --sni-navy-hover: #173B6B;
+  --sni-navy-deep: #091B33;
+  --sni-gold-accent: #C59B27;
+  --sni-gold-text: #9A6B16;
+  --sni-gold-soft: #FFFBEB;
+  --sni-canvas: #F8FAFC;
+  --sni-surface: #FFFFFF;
+  --sni-border: #E2E8F0;
+}
+
 @layer base {
   body {
     font-family: 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, sans-serif;
+    background-color: var(--sni-canvas);
+    color: #1E293B;
   }
 }
 
@@ -199,9 +213,10 @@ iframe, video, embed, object {
 }
 
 .rich-html-content a {
-  color: #C59B27;
+  color: #9A6B16;
   font-weight: 700;
   text-decoration: underline;
+  text-underline-offset: 2px;
   word-break: break-word;
   overflow-wrap: break-word;
 }
@@ -215,28 +230,28 @@ iframe, video, embed, object {
   margin: 1.5rem 0;
   color: #334155;
   font-style: italic;
-  background-color: #fffbeb;
+  background-color: #FFFBEB;
   border-radius: 0 1rem 1rem 0;
 }
 .rich-html-content h1 {
   font-size: 2.25rem;
   font-weight: 800;
   margin: 2rem 0 1rem;
-  color: #071B3B;
+  color: #0F294A;
   line-height: 1.2;
 }
 .rich-html-content h2 {
   font-size: 1.75rem;
   font-weight: 700;
   margin: 1.75rem 0 0.75rem;
-  color: #071B3B;
+  color: #0F294A;
   line-height: 1.25;
 }
 .rich-html-content h3 {
   font-size: 1.4rem;
   font-weight: 700;
   margin: 1.25rem 0 0.5rem;
-  color: #0F294A;
+  color: #1E3A5F;
 }
 .rich-html-content ul {
   list-style-type: disc;
