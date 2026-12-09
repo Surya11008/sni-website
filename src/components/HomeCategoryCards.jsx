@@ -135,18 +135,19 @@ export default function HomeCategoryCards() {
 
   return (
     <div
-      className="relative pb-12"
+      id="portal-cards"
+      className="relative pt-10 sm:pt-14 pb-12"
       style={{
-        backgroundColor: '#F4F6F9',
+        backgroundColor: '#F5F6F8',
         backgroundImage:
-          'radial-gradient(rgba(15, 41, 74, 0.04) 1px, transparent 1px)',
+          'radial-gradient(rgba(15, 41, 74, 0.035) 1px, transparent 1px)',
         backgroundSize: '24px 24px',
       }}
     >
       {/* ================================================================ */}
-      {/* 1. HERO-OVERLAPPING 3-CARD SHOWCASE TRIO (Pinterest Pattern #1)  */}
+      {/* 1. FEATURED 3-CARD EDITORIAL SHOWCASE TRIO                       */}
       {/* ================================================================ */}
-      <section className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 -mt-12 sm:-mt-20 relative z-20">
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 relative z-10">
         <div
           className={`grid grid-cols-1 ${
             trioCards.length === 1
@@ -286,7 +287,7 @@ export default function HomeCategoryCards() {
       {/* 2. PHOTO-BACKED FLOATING STACKED PANEL (Pinterest Pattern #3)    */}
       {/* ================================================================ */}
       {stackedCards.length > 0 && (
-        <section className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 mt-14 sm:mt-16">
+        <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 mt-14 sm:mt-16">
           <div className="relative overflow-hidden rounded-sm shadow-[0_18px_44px_rgba(15,41,74,0.12)] border border-slate-200/80 min-h-[420px] flex flex-col lg:flex-row">
             {/* Full-bleed atmospheric backdrop photo */}
             <img
@@ -458,7 +459,7 @@ export default function HomeCategoryCards() {
       {/* 3. SEGMENTED SPEC CARDS (Home Updates & More / Remaining)        */}
       {/* ================================================================ */}
       {specCards.length > 0 && (
-        <section className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 mt-10">
+        <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 mt-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {specCards.map((cat) => (
               <article

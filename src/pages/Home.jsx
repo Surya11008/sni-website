@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { usePortal } from '../context/PortalContext';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import HomeCategoryCards from '../components/HomeCategoryCards';
 import { normalizeImageUrl } from '../components/notion/NotionCover';
@@ -22,6 +24,7 @@ import {
   ArrowRight,
   Sparkles,
   Link as LinkIcon,
+  Search,
 } from 'lucide-react';
 
 const HERO_CACHE_KEY = 'sni_hero_settings_cache_v3';
@@ -76,8 +79,11 @@ const getCachedHeroSettings = () => {
 };
 
 export default function Home() {
-  const { currentUser, userProfile } = useAuth();
+  const { currentUser, userProfile, isCategoryPermitted, isPagePermitted } = useAuth();
   const { isTelugu } = useLanguage();
+  const { portalStructure } = usePortal();
+  const navigate = useNavigate();
+  const [heroSearch, setHeroSearch] = useState('');
 
   const isAdmin =
     (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&
@@ -363,13 +369,47 @@ export default function Home() {
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleHeroSearchSubmit = (e) => {
+    e.preventDefault();
+    const q = heroSearch.trim().toLowerCase();
+    if (!q) {
+      handleScrollTo('portal-cards');
+      return;
+    }
+    const permittedCats = (portalStructure || []).filter(isCategoryPermitted);
+    for (const cat of permittedCats) {
+      const pages = (cat.pages || []).filter((p) =>
+        typeof isPagePermitted === 'function' ? isPagePermitted(cat.categorySlug, p) : true
+      );
+      const matchedPage = pages.find(
+        (p) =>
+          (p.titleEn || '').toLowerCase().includes(q) ||
+          (p.titleTe || '').toLowerCase().includes(q) ||
+          (p.pageSlug || '').toLowerCase().includes(q)
+      );
+      if (matchedPage) {
+        navigate(`/page/${cat.categorySlug}/${matchedPage.pageSlug}`);
+        return;
+      }
+      if (
+        (cat.titleEn || '').toLowerCase().includes(q) ||
+        (cat.titleTe || '').toLowerCase().includes(q) ||
+        (cat.categorySlug || '').toLowerCase().includes(q)
+      ) {
+        navigate(cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`);
+        return;
+      }
+    }
+    handleScrollTo('portal-cards');
+  };
+
   return (
-    <div className="bg-[#F8FAFC] text-slate-900 selection:bg-amber-200 selection:text-[#0F294A] font-sans">
+    <div className="bg-[#F5F6F8] text-slate-900 selection:bg-amber-200 selection:text-slate-950 font-sans">
       {/* ============================================================== */}
-      {/* 1. CINEMATIC HERO SLIDESHOW BANNER (Multiple Photos that Slide) */}
+      {/* 1. CINEMATIC EDITORIAL HERO BANNER (WATV Style)                */}
       {/* ============================================================== */}
       <section
-        className="relative w-full min-h-[420px] sm:min-h-[500px] lg:h-[540px] overflow-hidden flex items-end bg-slate-900 select-none group"
+        className="relative w-full min-h-[460px] sm:min-h-[540px] lg:h-[600px] overflow-hidden flex items-end bg-slate-950 select-none group"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
@@ -412,8 +452,8 @@ export default function Home() {
           </div>
         ))}
 
-        {/* Ambient Vignette Overlay - refined to let background photo shine with full clarity & brightness */}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-black/15 pointer-events-none z-1"></div>
+        {/* Ambient Vignette Overlay - deep bottom gradient for crisp editorial white headline readability */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/10 pointer-events-none z-1"></div>
 
         {/* Previous Slide Arrow */}
         {heroSettings.bgImages.length > 1 && (
@@ -461,40 +501,111 @@ export default function Home() {
           </div>
         )}
 
-        {/* Hero Bottom Bar: Photo Gallery button + Slide Dots Indicators */}
-        <div className="relative w-full max-w-[1720px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 pb-20 sm:pb-28 z-10 flex flex-col sm:flex-row items-center sm:items-end justify-between gap-4">
-          {/* Photo Gallery Link Button */}
-          <button
-            onClick={() => handleScrollTo('photos-section')}
-            className="inline-flex items-center gap-2.5 px-6 py-3 sm:px-7 sm:py-3.5 rounded-full bg-white/92 hover:bg-white backdrop-blur-md border border-white/70 text-[#0F294A] font-bold text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg hover:shadow-xl cursor-pointer group"
-          >
-            <ImageIcon className="w-4 h-4 text-[#9A6B16] group-hover:scale-110 transition-transform" />
-            <span className={isTelugu ? 'font-telugu tracking-normal normal-case' : ''}>
-              {isTelugu ? 'ఛాయాచిత్రాలు & విశేషాలు' : 'Photo Gallery'}
-            </span>
-          </button>
+        {/* Hero Bottom Bar: Editorial Left Copy + Right Quick Search Widget */}
+        <div className="relative w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pb-8 sm:pb-12 z-10 flex flex-col lg:flex-row items-start lg:items-end justify-between gap-6">
+          {/* Bottom-Left Editorial Copy & Read More Pill */}
+          <div className="max-w-2xl space-y-3 sm:space-y-4">
+            <h1
+              className={`text-3xl sm:text-5xl lg:text-[52px] font-bold text-white leading-[1.08] tracking-tight drop-shadow-md ${
+                isTelugu ? 'font-krishna' : 'font-serif'
+              }`}
+            >
+              {isTelugu ? 'సూపర్ నేచురల్ ఇంటెలిజెన్స్' : 'Super Natural Intelligence'}
+            </h1>
+            <p
+              className={`text-xs sm:text-sm text-white/90 leading-relaxed max-w-xl drop-shadow-xs ${
+                isTelugu ? 'font-telugu' : ''
+              }`}
+            >
+              {isTelugu
+                ? 'ఆరాధన, సత్య వాక్య అధ్యయనం, కుటుంబ ఐక్యత మరియు సంస్థ అనుసంధానిత సేవలన్నింటికీ ఒకే ఏకీకృత కేంద్రం.'
+                : 'A unified portal bringing together sacred worship resources, scripture study, fellowship updates, and connected ministry applications.'}
+            </p>
 
-          {/* Slideshow Indicator Dots / Navigation Pills */}
-          {heroSettings.bgImages.length > 1 && (
-            <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md px-3.5 py-2 rounded-full border border-white/20 shadow-lg">
-              {heroSettings.bgImages.map((_, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setCurrentSlideIndex(idx)}
-                  className={`transition-all duration-300 rounded-full cursor-pointer ${
-                    idx === currentSlideIndex
-                      ? 'w-7 h-2.5 bg-[#F4B942] shadow-md'
-                      : 'w-2.5 h-2.5 bg-white/50 hover:bg-white'
-                  }`}
-                  title={`Photo ${idx + 1}`}
-                />
-              ))}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => handleScrollTo('portal-cards')}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white hover:bg-slate-100 text-slate-950 font-bold text-xs sm:text-[13px] transition shadow-lg cursor-pointer group"
+              >
+                <span className={isTelugu ? 'font-telugu' : ''}>
+                  {isTelugu ? 'మరింత చదవండి' : 'Read more'}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+              </button>
 
-              <span className="text-[11px] font-bold text-white/80 ml-1">
-                {currentSlideIndex + 1}/{heroSettings.bgImages.length}
-              </span>
+              <button
+                type="button"
+                onClick={() => handleScrollTo('photos-section')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-black/40 hover:bg-black/60 backdrop-blur-md border border-white/25 text-white font-semibold text-xs transition cursor-pointer"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-amber-300" />
+                <span className={isTelugu ? 'font-telugu' : ''}>
+                  {isTelugu ? 'ఫొటో గ్యాలరీ' : 'Photo Gallery'}
+                </span>
+              </button>
             </div>
-          )}
+          </div>
+
+          {/* Bottom-Right Floating Quick Topic Tags + Search + Slide Dots */}
+          <div className="flex flex-col items-start lg:items-end gap-3 w-full sm:w-auto">
+            {heroSettings.bgImages.length > 1 && (
+              <div className="flex items-center gap-2 bg-black/40 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/20 shadow-md">
+                {heroSettings.bgImages.map((_, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setCurrentSlideIndex(idx)}
+                    className={`transition-all duration-300 rounded-full cursor-pointer ${
+                      idx === currentSlideIndex
+                        ? 'w-6 h-2 bg-white shadow-sm'
+                        : 'w-2 h-2 bg-white/50 hover:bg-white'
+                    }`}
+                    title={`Photo ${idx + 1}`}
+                  />
+                ))}
+                <span className="text-[10px] font-bold text-white/80 ml-1">
+                  {currentSlideIndex + 1}/{heroSettings.bgImages.length}
+                </span>
+              </div>
+            )}
+
+            <div className="w-full sm:w-[320px] rounded-xl bg-black/45 backdrop-blur-md border border-white/20 p-2.5 shadow-xl space-y-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => navigate('/category/worship')}
+                  className="px-2.5 py-0.5 rounded-full bg-sky-500/85 hover:bg-sky-500 text-white text-[10.5px] font-bold transition cursor-pointer"
+                >
+                  #Worship
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/page/worship/weekly-feasts')}
+                  className="px-2.5 py-0.5 rounded-full bg-amber-500/90 hover:bg-amber-500 text-slate-950 text-[10.5px] font-bold transition cursor-pointer"
+                >
+                  #Sabbath Day
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('/category/bible-truth')}
+                  className="px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-[10.5px] font-semibold transition cursor-pointer"
+                >
+                  #Truth
+                </button>
+              </div>
+
+              <form onSubmit={handleHeroSearchSubmit} className="relative flex items-center">
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={heroSearch}
+                  onChange={(e) => setHeroSearch(e.target.value)}
+                  placeholder={isTelugu ? 'మీరు ఏమి తెలుసుకోవాలనుకుంటున్నారు?' : 'What would you like to know?'}
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-white/95 text-slate-900 placeholder-slate-500 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-400"
+                />
+              </form>
+            </div>
+          </div>
         </div>
       </section>
 
