@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Music,
   FileText,
@@ -27,6 +27,8 @@ export function getEmbedInfo(url = '') {
       type: 'youtube',
       embedUrl: `https://www.youtube-nocookie.com/embed/${ytMatch[1]}`,
       id: ytMatch[1],
+      isShort: /youtube\.com\/shorts\//.test(trimmed),
+      rawUrl: trimmed,
       thumbnail: `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`,
     };
   }
@@ -40,6 +42,7 @@ export function getEmbedInfo(url = '') {
       type: 'vimeo',
       embedUrl: `https://player.vimeo.com/video/${vimeoMatch[3]}`,
       id: vimeoMatch[3],
+      rawUrl: trimmed,
     };
   }
 
@@ -123,56 +126,88 @@ export default function NotionEmbed({
   url = '',
   title = 'Embedded Content',
   height = 450,
+  aspectRatio: propAspectRatio = '',
   allowFullscreen = true,
   className = '',
 }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [detectedRatio, setDetectedRatio] = useState('');
+
+  const info = url ? getEmbedInfo(url) : { type: 'unknown', url: '' };
+
+  useEffect(() => {
+    setDetectedRatio('');
+    if (!url || propAspectRatio) return;
+    if (info.type !== 'youtube' && info.type !== 'vimeo') return;
+
+    const controller = new AbortController();
+    fetch(`https://noembed.com/embed?url=${encodeURIComponent(info.rawUrl || url)}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.width && data?.height && Number(data.width) > 0 && Number(data.height) > 0) {
+          setDetectedRatio(`${Number(data.width)} / ${Number(data.height)}`);
+        }
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
+  }, [url, propAspectRatio, info.type, info.rawUrl]);
 
   if (!url) return null;
 
-  const info = getEmbedInfo(url);
-
-  // 1. Image Embed
+  // 1. Image Embed (Preserve exact natural dimensions within container)
   if (info.type === 'image') {
     return (
-      <figure className={`my-5 rounded-xl overflow-hidden border border-slate-200/80 bg-slate-50 ${className}`}>
+      <figure className={`my-5 w-fit max-w-full mx-auto rounded-xl overflow-hidden border border-slate-200/80 ${className}`}>
         <img
           src={info.embedUrl}
           alt={title || 'Embedded Image'}
-          className="w-full max-h-[75vh] object-contain mx-auto"
+          className="w-auto max-w-full h-auto block mx-auto"
           loading="lazy"
         />
       </figure>
     );
   }
 
-  // 1b. Direct Video File Player
+  // 1b. Direct Video File Player (Preserve native video file dimensions)
   if (info.type === 'video-file') {
     return (
-      <div className={`my-5 rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${className}`}>
+      <div className={`my-5 w-fit max-w-full mx-auto rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${className}`}>
         <video
           src={info.embedUrl}
           controls
           playsInline
-          className="w-full max-h-[75vh] mx-auto"
+          className="w-auto max-w-full max-h-[85vh] h-auto block mx-auto"
         />
       </div>
     );
   }
 
-  // 1c. YouTube & Vimeo Video Embed
+  // 1c. YouTube & Vimeo Video Embed (Preserve true video aspect ratio)
   if (info.type === 'youtube' || info.type === 'vimeo') {
+    const activeRatio = propAspectRatio || detectedRatio || (info.isShort ? '9 / 16' : '16 / 9');
+    const isPortraitVideo = (() => {
+      const parts = activeRatio.split('/').map((n) => parseFloat(n.trim()));
+      return parts.length === 2 && parts[0] > 0 && parts[1] > parts[0];
+    })();
+
     return (
-      <div className={`my-4 rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${className}`}>
-        <div className="aspect-video w-full">
+      <div
+        className={`my-5 rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${
+          isPortraitVideo ? 'max-w-[400px] mx-auto w-full' : 'w-full'
+        } ${className}`}
+      >
+        <div className="w-full" style={{ aspectRatio: activeRatio }}>
           <iframe
             key={reloadKey}
             src={info.embedUrl}
             title={title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
-            className="w-full h-full border-0"
+            className="w-full h-full block border-0"
           />
         </div>
       </div>
@@ -325,7 +360,16 @@ export default function NotionEmbed({
       </div>
 
       {/* Embedded Iframe */}
-      <div className={`w-full ${isFullscreen ? 'flex-1' : ''}`} style={{ height: isFullscreen ? '100%' : `${height}px` }}>
+      <div
+        className={`w-full ${isFullscreen ? 'flex-1' : ''}`}
+        style={
+          isFullscreen
+            ? { height: '100%' }
+            : propAspectRatio
+            ? { aspectRatio: propAspectRatio }
+            : { height: `${height}px` }
+        }
+      >
         <iframe
           key={reloadKey}
           src={info.embedUrl}

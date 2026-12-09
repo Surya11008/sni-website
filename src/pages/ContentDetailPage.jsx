@@ -22,7 +22,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
-import { NotionCover, NotionToolbar, NotionEditor, NotionLinkPreview, NotionEmbedDrawer } from '../components/notion';
+import { NotionCover, NotionToolbar, NotionEditor, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer, getEmbedInfo } from '../components/notion';
 import WATVSubNav from '../components/WATVSubNav';
 import { formatSlugToTitle } from '../config/portalStructure';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
@@ -985,76 +985,36 @@ export default function ContentDetailPage() {
           );
         })()}
 
-        {/* Video Player (if attached) */}
+        {/* Video Player (Natural aspect ratio preserved via NotionEmbed) */}
         {article.videoUrl && (
-          <div className="rounded-2xl overflow-hidden border border-slate-200 bg-black shadow-md my-4">
-            {getYouTubeEmbedUrl(article.videoUrl) ? (
-              <div className="aspect-video w-full">
-                <iframe
-                  src={getYouTubeEmbedUrl(article.videoUrl)}
-                  title="Video Broadcast"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="w-full h-full border-0"
-                />
-              </div>
-            ) : (
-              <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Play className="w-5 h-5 text-[#F4B942]" />
-                  <span className="text-xs font-semibold">Video Broadcast Available</span>
-                </div>
-                <a
-                  href={article.videoUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-4 py-1.5 rounded-lg bg-[#F4B942] text-[#071B3B] text-xs font-bold hover:bg-amber-400 transition"
-                >
-                  Watch Video
-                </a>
-              </div>
-            )}
+          <div className="my-4">
+            <NotionEmbed url={article.videoUrl} />
           </div>
         )}
 
         {/* Interactive Web URL / Rich Link Preview & Live Embed */}
-        {(article.websiteUrl || article.embedUrl) && (
-          <div className="space-y-4 my-4">
-            <NotionLinkPreview
-              url={article.websiteUrl || article.embedUrl}
-              title={articleTitle}
-              description={articleDesc}
-              imageUrl={article.imageUrl}
-            />
-
-            <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-md space-y-0">
-              <div className="p-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-3 text-xs font-bold text-slate-700">
-                <div className="flex items-center gap-2 truncate">
-                  <Globe className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span className="truncate max-w-sm">{article.websiteUrl || article.embedUrl}</span>
-                </div>
-                <a
-                  href={article.websiteUrl || article.embedUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[#071B3B] hover:underline shrink-0"
-                >
-                  <span>Open</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+        {(article.websiteUrl || article.embedUrl) && (() => {
+          const targetUrl = article.websiteUrl || article.embedUrl;
+          const info = getEmbedInfo(targetUrl);
+          if (info.type !== 'webpage') {
+            return (
+              <div className="my-4">
+                <NotionEmbed url={targetUrl} title={articleTitle} />
               </div>
-              <div className="w-full h-[500px] bg-slate-50 relative">
-                <iframe
-                  src={article.websiteUrl || article.embedUrl}
-                  title="Embedded Website"
-                  sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
-                  loading="lazy"
-                  className="w-full h-full border-0"
-                />
-              </div>
+            );
+          }
+          return (
+            <div className="space-y-4 my-4">
+              <NotionLinkPreview
+                url={targetUrl}
+                title={articleTitle}
+                description={articleDesc}
+                imageUrl={article.imageUrl}
+              />
+              <NotionEmbed url={targetUrl} title={articleTitle} height={520} />
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* File Attachment / Direct Download */}
         {(article.fileUrl || article.downloadUrl) && (

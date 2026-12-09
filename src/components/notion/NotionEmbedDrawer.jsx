@@ -19,7 +19,7 @@ function readAndCompressImage(file) {
     const reader = new FileReader();
     reader.onload = (ev) => {
       const dataUrl = ev.target?.result;
-      if (!dataUrl || typeof dataUrl !== 'string' || file.type === 'image/svg+xml' || dataUrl.length < 220000) {
+      if (!dataUrl || typeof dataUrl !== 'string' || file.type === 'image/svg+xml' || dataUrl.length < 450000) {
         resolve(dataUrl);
         return;
       }

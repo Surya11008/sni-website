@@ -90,6 +90,20 @@ export default function RichContentRenderer({
             }
           }
 
+          // 1b. Direct <iframe> or container wrapping an <iframe>
+          const iframeEl = tag === 'iframe' ? el : el.querySelector?.('iframe');
+          if (iframeEl) {
+            const iSrc = iframeEl.getAttribute('src') || '';
+            if (iSrc) {
+              const rawW = parseFloat(iframeEl.getAttribute('width') || '');
+              const rawH = parseFloat(iframeEl.getAttribute('height') || '');
+              const ratio = rawW > 0 && rawH > 0 ? `${rawW} / ${rawH}` : '';
+              flushBuffer(`html-${idx}`);
+              segments.push({ type: 'embed', url: iSrc, aspectRatio: ratio, key: `ifr-${idx}` });
+              return;
+            }
+          }
+
           // 2. Explicit inline [embed](url), [video](url), or [bookmark](url) paragraph
           const embedTokenMatch = trimmedText.match(/^\[(?:embed|video)\]\((https?:\/\/[^\s)]+)\)$/i);
           if (embedTokenMatch) {
@@ -170,12 +184,20 @@ export default function RichContentRenderer({
           }
           #${rendererId} .rich-html-chunk img {
             border-radius: 0.75rem;
+            width: auto;
             max-width: 100%;
             height: auto;
-            max-height: 560px;
-            margin: 1.75rem auto;
+            margin: 1.5rem auto;
             display: block;
-            object-fit: contain;
+          }
+          #${rendererId} .rich-html-chunk video {
+            border-radius: 0.75rem;
+            width: auto;
+            max-width: 100%;
+            max-height: 85vh;
+            height: auto;
+            margin: 1.5rem auto;
+            display: block;
           }
           #${rendererId} .rich-html-chunk a {
             color: #0F294A;
@@ -210,7 +232,7 @@ export default function RichContentRenderer({
           if (seg.type === 'embed') {
             return (
               <div key={seg.key} className="my-5">
-                <NotionEmbed url={seg.url} />
+                <NotionEmbed url={seg.url} aspectRatio={seg.aspectRatio || ''} />
               </div>
             );
           }
@@ -348,6 +370,7 @@ export default function RichContentRenderer({
         blocks.push({
           type: 'video',
           provider: 'youtube',
+          url: line,
           embedUrl: `https://www.youtube-nocookie.com/embed/${ytId}`,
         });
         return;
@@ -358,13 +381,14 @@ export default function RichContentRenderer({
         blocks.push({
           type: 'video',
           provider: 'vimeo',
+          url: line,
           embedUrl: `https://player.vimeo.com/video/${vimeoId}`,
         });
         return;
       }
 
       const embedInfo = getEmbedInfo(line);
-      if (embedInfo.type === 'audio' || embedInfo.type === 'spotify' || embedInfo.type === 'pdf') {
+      if (embedInfo.type === 'audio' || embedInfo.type === 'spotify' || embedInfo.type === 'pdf' || embedInfo.type === 'image' || embedInfo.type === 'video-file') {
         blocks.push({ type: 'embed', url: line, info: embedInfo });
         return;
       }
@@ -495,22 +519,7 @@ export default function RichContentRenderer({
       {blocks.map((block, idx) => {
         switch (block.type) {
           case 'video':
-            return (
-              <div
-                key={idx}
-                className="my-6 rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/80 bg-black shadow-lg"
-              >
-                <div className="aspect-video w-full">
-                  <iframe
-                    src={block.embedUrl}
-                    title="Embedded Video"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="w-full h-full border-0"
-                  />
-                </div>
-              </div>
-            );
+            return <NotionEmbed key={idx} url={block.url || block.embedUrl} />;
           case 'bookmark':
             return <NotionLinkPreview key={idx} url={block.url} />;
           case 'embed':
@@ -577,14 +586,14 @@ export default function RichContentRenderer({
             );
           case 'image':
             return (
-              <figure key={idx} className="my-6 rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200 shadow-md">
+              <figure key={idx} className="my-6 w-fit max-w-full mx-auto rounded-2xl overflow-hidden border border-slate-200 shadow-xs">
                 <img
                   src={block.url}
                   alt={block.alt}
-                  className="w-full max-h-[640px] lg:max-h-[800px] object-cover"
+                  className="w-auto max-w-full h-auto block mx-auto"
                 />
                 {block.alt && (
-                  <figcaption className="text-center text-xs sm:text-sm text-slate-500 py-2.5 bg-slate-50 border-t border-slate-100">
+                  <figcaption className="text-center text-xs sm:text-sm text-slate-500 py-2.5 px-3 bg-slate-50 border-t border-slate-100">
                     {block.alt}
                   </figcaption>
                 )}

@@ -1776,56 +1776,20 @@ export default function DynamicPage() {
               </div>
             )}
 
-            {/* Main Featured Image Banner (if available) */}
+            {/* Main Featured Image Banner (if available, natural aspect preserved) */}
             {activeArticle.imageUrl && (
-              <div className="rounded-3xl overflow-hidden border border-slate-200 shadow-md">
+              <div className="w-fit max-w-full mx-auto rounded-2xl overflow-hidden border border-slate-200 shadow-xs">
                 <img
                   src={activeArticle.imageUrl}
                   alt={getText(activeArticle, 'title')}
-                  className="w-full max-h-[520px] object-cover"
+                  className="w-auto max-w-full max-h-[85vh] h-auto block mx-auto"
                 />
               </div>
             )}
 
             {/* Responsive Video Embed Player / Native Video Player */}
             {activeArticle.videoUrl && (
-              <div className="rounded-2xl overflow-hidden border border-slate-200 bg-black shadow-md">
-                {getYouTubeEmbedUrl(activeArticle.videoUrl) ? (
-                  <div className="aspect-video w-full">
-                    <iframe
-                      src={getYouTubeEmbedUrl(activeArticle.videoUrl)}
-                      title="Video Broadcast"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      className="w-full h-full border-0"
-                    />
-                  </div>
-                ) : activeArticle.videoUrl.startsWith('data:video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)(\?.*)?$/i.test(activeArticle.videoUrl) ? (
-                  <div className="w-full bg-black flex items-center justify-center">
-                    <video
-                      src={activeArticle.videoUrl}
-                      controls
-                      playsInline
-                      className="w-full max-h-[72vh] mx-auto"
-                    />
-                  </div>
-                ) : (
-                  <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <Play className="w-5 h-5 text-[#F4B942]" />
-                      <span className="text-xs font-semibold">Video Broadcast Available</span>
-                    </div>
-                    <a
-                      href={activeArticle.videoUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-4 py-1.5 rounded-lg bg-[#F4B942] text-[#071B3B] text-xs font-bold hover:bg-amber-400 transition"
-                    >
-                      Watch Video
-                    </a>
-                  </div>
-                )}
-              </div>
+              <NotionEmbed url={activeArticle.videoUrl} title={getText(activeArticle, 'title')} />
             )}
 
             {/* Article Rich Content Body */}
@@ -1898,35 +1862,11 @@ export default function DynamicPage() {
 
             {/* Interactive Website URL Live Embed */}
             {(activeArticle.websiteUrl || activeArticle.embedUrl) && (
-              <div className="rounded-3xl overflow-hidden border border-slate-200 bg-white shadow-md space-y-0">
-                <div className="p-3.5 sm:p-4 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-800 truncate">
-                    <Globe className="w-4 h-4 text-blue-600 shrink-0" />
-                    <span className="truncate max-w-xs sm:max-w-md">{activeArticle.websiteUrl || activeArticle.embedUrl}</span>
-                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
-                      Live Embed
-                    </span>
-                  </div>
-                  <a
-                    href={activeArticle.websiteUrl || activeArticle.embedUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] text-xs font-bold transition shadow-2xs shrink-0 cursor-pointer"
-                  >
-                    <span>Open in New Tab</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-                <div className="w-full h-[560px] sm:h-[720px] md:h-[820px] lg:h-[900px] xl:h-[960px] bg-slate-50 relative">
-                  <iframe
-                    src={activeArticle.websiteUrl || activeArticle.embedUrl}
-                    title="Embedded Website"
-                    sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
-                    loading="lazy"
-                    className="w-full h-full border-0"
-                  />
-                </div>
-              </div>
+              <NotionEmbed
+                url={activeArticle.websiteUrl || activeArticle.embedUrl}
+                title={getText(activeArticle, 'title')}
+                height={560}
+              />
             )}
 
             {/* Bottom Navigation */}
