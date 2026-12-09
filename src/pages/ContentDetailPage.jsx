@@ -108,6 +108,8 @@ export default function ContentDetailPage() {
   const [targetPages, setTargetPages] = useState([]);
   const [showMediaAttachments, setShowMediaAttachments] = useState(false);
   const [showMultiPageSelect, setShowMultiPageSelect] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState('idle');
+  const lastSavedSnapshotRef = useRef('');
   const { portalStructure, allAvailablePages } = usePortal();
   const [showEmbedDrawer, setShowEmbedDrawer] = useState(false);
 
@@ -404,6 +406,41 @@ export default function ContentDetailPage() {
       setFileUrl(embed.url);
     }
   };
+
+  // Debounced Auto-Save while editing article in ContentDetailPage
+  useEffect(() => {
+    if (!isEditing || !isAdmin || !contentId) return;
+    if (!lastSavedSnapshotRef.current) {
+      lastSavedSnapshotRef.current = JSON.stringify({ title, desc });
+      return;
+    }
+    const currentSnapshot = JSON.stringify({ title, desc });
+    if (currentSnapshot === lastSavedSnapshotRef.current) return;
+    if (!title.trim() && !(desc || '').replace(/<[^>]+>/g, '').trim()) return;
+
+    const timer = setTimeout(async () => {
+      setAutoSaveStatus('saving');
+      try {
+        const cleanTitle = cleanObjectReplacementChars(title.trim() || 'Untitled');
+        const cleanDesc = cleanObjectReplacementChars(desc.trim());
+        await updateDoc(doc(db, 'page_contents', contentId), {
+          title: cleanTitle,
+          titleEn: cleanTitle,
+          titleTe: cleanTitle,
+          desc: cleanDesc,
+          descEn: cleanDesc,
+          descTe: cleanDesc,
+          updatedAt: serverTimestamp(),
+        });
+        lastSavedSnapshotRef.current = currentSnapshot;
+        setAutoSaveStatus('saved');
+      } catch (err) {
+        console.warn('Article auto-save skipped:', err);
+        setAutoSaveStatus('idle');
+      }
+    }, 1800);
+    return () => clearTimeout(timer);
+  }, [isEditing, isAdmin, contentId, title, desc]);
 
   const handleUpdate = async (e) => {
     e.preventDefault();
@@ -949,6 +986,7 @@ export default function ContentDetailPage() {
                   editable={true}
                   fontFamily={fontFamily}
                   contentFontFamily={contentFontFamily}
+                  saveStatus={autoSaveStatus}
                 />
               </div>
 

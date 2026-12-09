@@ -37,6 +37,10 @@ import {
   BookOpen,
   CalendarDays,
   Video,
+  Sun,
+  Moon,
+  Check,
+  Cloud,
 } from 'lucide-react';
 import NotionEmbed from './notion/NotionEmbed';
 import NotionLinkPreview from './notion/NotionLinkPreview';
@@ -727,6 +731,9 @@ const NotionEditor = forwardRef(function NotionEditor(
     fontFamily = 'Inter',
     contentFontFamily = '',
     contentFontSize = '16px',
+    saveStatus = 'idle', // 'idle' | 'saving' | 'saved' | 'draft'
+    themeMode, // optional controlled 'light' | 'dark'
+    onThemeChange,
   },
   ref
 ) {
@@ -736,6 +743,25 @@ const NotionEditor = forwardRef(function NotionEditor(
   const [inputUrl, setInputUrl] = useState('');
   const [isEmptyCanvas, setIsEmptyCanvas] = useState(false);
   const [dismissedTemplates, setDismissedTemplates] = useState(false);
+  const [internalDark, setInternalDark] = useState(() => {
+    try {
+      return localStorage.getItem('sni_notion_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+  const isDark = themeMode !== undefined ? themeMode === 'dark' : internalDark;
+
+  const toggleTheme = () => {
+    const next = !isDark;
+    setInternalDark(next);
+    try {
+      localStorage.setItem('sni_notion_theme', next ? 'dark' : 'light');
+    } catch {
+      // ignore storage failure
+    }
+    if (onThemeChange) onThemeChange(next ? 'dark' : 'light');
+  };
 
   // Floating Notion-style "Paste as" menu state when pasting URLs
   const [pasteMenu, setPasteMenu] = useState(null);
@@ -1265,7 +1291,9 @@ const NotionEditor = forwardRef(function NotionEditor(
     <div
       ref={containerRef}
       id={editorId}
-      className="notion-editor-wrapper relative py-2 min-h-[340px]"
+      className={`notion-editor-wrapper relative py-2 min-h-[340px] transition-colors duration-200 ${
+        isDark ? 'bg-[#17191e] text-slate-100 rounded-2xl px-3 sm:px-5 border border-slate-800' : ''
+      }`}
       style={{ fontFamily: `'${activeFont}', sans-serif` }}
     >
       <style>{`
@@ -1282,7 +1310,7 @@ const NotionEditor = forwardRef(function NotionEditor(
         #${editorId} .ProseMirror .bn-block-content[data-content-type="paragraph"] .bn-inline-content,
         #${editorId} .ProseMirror p,
         #${editorId} .ProseMirror li {
-          color: #050b14 !important;
+          color: ${isDark ? '#e2e8f0' : '#050b14'} !important;
           font-weight: 500;
           font-size: ${activeFontSize} !important;
           -webkit-font-smoothing: antialiased;
@@ -1290,15 +1318,20 @@ const NotionEditor = forwardRef(function NotionEditor(
           text-rendering: optimizeLegibility;
         }
 
-        #${editorId} .ProseMirror h1 { font-size: calc(${activeFontSize} * 1.95) !important; font-weight: 800; color: #071B3B; }
-        #${editorId} .ProseMirror h2 { font-size: calc(${activeFontSize} * 1.45) !important; font-weight: 800; color: #071B3B; }
-        #${editorId} .ProseMirror h3 { font-size: calc(${activeFontSize} * 1.2) !important; font-weight: 700; color: #071B3B; }
+        #${editorId} .ProseMirror h1 { font-size: calc(${activeFontSize} * 1.95) !important; font-weight: 800; color: ${isDark ? '#f8fafc' : '#071B3B'}; }
+        #${editorId} .ProseMirror h2 { font-size: calc(${activeFontSize} * 1.45) !important; font-weight: 800; color: ${isDark ? '#f8fafc' : '#071B3B'}; }
+        #${editorId} .ProseMirror h3 { font-size: calc(${activeFontSize} * 1.2) !important; font-weight: 700; color: ${isDark ? '#e2e8f0' : '#071B3B'}; }
+        #${editorId} .bn-editor { background: transparent !important; }
       `}</style>
 
       {/* Multi-Function Free-Writing Insert & Block Bar */}
       {editable && (
         <div className="mb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl bg-slate-50/90 border border-slate-200/90">
+          <div className={`flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl border transition-colors ${
+            isDark
+              ? 'bg-[#1f232b] border-slate-700/80 text-slate-200'
+              : 'bg-slate-50/90 border-slate-200/90'
+          }`}>
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
                 Insert:
@@ -1417,9 +1450,53 @@ const NotionEditor = forwardRef(function NotionEditor(
               </button>
             </div>
 
-            <span className="text-[11px] text-slate-400 hidden lg:inline">
-              Type <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-mono text-[10px]">/</kbd> for blocks · Paste URL for options
-            </span>
+            <div className="flex items-center gap-2 ml-auto">
+              {/* Auto-Save Status Pill */}
+              {saveStatus && saveStatus !== 'idle' && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                    saveStatus === 'saving'
+                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                      : saveStatus === 'saved'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {saveStatus === 'saved' ? (
+                    <Check className="w-3 h-3" />
+                  ) : (
+                    <Cloud className="w-3 h-3" />
+                  )}
+                  <span>
+                    {saveStatus === 'saving'
+                      ? 'Saving...'
+                      : saveStatus === 'saved'
+                        ? 'Auto-saved'
+                        : 'Draft cached'}
+                  </span>
+                </span>
+              )}
+
+              <span className="text-[11px] text-slate-400 hidden xl:inline">
+                Type <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-mono text-[10px]">/</kbd> for blocks
+              </span>
+
+              {/* Light / Dark Mode Theme Toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch editor to Light theme' : 'Switch editor to Dark theme'}
+                title={isDark ? 'Light Canvas Mode' : 'Dark Canvas Mode'}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  isDark
+                    ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-600'
+                    : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">{isDark ? 'Light' : 'Dark'}</span>
+              </button>
+            </div>
           </div>
 
           {/* Inline Insert Popover Panel */}
@@ -1577,7 +1654,7 @@ const NotionEditor = forwardRef(function NotionEditor(
         editable={editable}
         onChange={handleChange}
         slashMenu={false}
-        theme="light"
+        theme={isDark ? 'dark' : 'light'}
       >
         <SuggestionMenuController
           triggerCharacter="/"

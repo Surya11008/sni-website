@@ -31,6 +31,7 @@ import {
   Globe,
   Pause,
   Play,
+  FileText,
 } from 'lucide-react';
 
 /**
@@ -766,6 +767,14 @@ export default function Navbar() {
                             <span>{t('navAdmin')}</span>
                           </Link>
                         )}
+                        <Link
+                          to="/notes"
+                          onClick={(e) => handleNavClick(e, '/notes')}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-lg transition"
+                        >
+                          <FileText className="w-4 h-4 text-[#0F294A]" />
+                          <span>My Notion Notes</span>
+                        </Link>
                         <button
                           onClick={() => {
                             setUserMenuOpen(false);

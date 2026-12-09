@@ -15,6 +15,7 @@ import AdminPanel from './pages/AdminPanel';
 import DynamicPage from './pages/DynamicPage';
 import CategoryPage from './pages/CategoryPage';
 import ContentDetailPage from './pages/ContentDetailPage';
+import NotionNotesPage from './pages/NotionNotesPage';
 
 function RedirectToAuthSignIn() {
   useEffect(() => {
@@ -137,6 +138,10 @@ function AppRoutes() {
           <Route
             path="/dashboard"
             element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
+          />
+          <Route
+            path="/notes"
+            element={<ProtectedRoute><NotionNotesPage /></ProtectedRoute>}
           />
 
           {/* Protected Admin Route */}

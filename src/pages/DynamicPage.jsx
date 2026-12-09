@@ -267,6 +267,8 @@ export default function DynamicPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null); // null if new, or item object
   const [formSubmitting, setFormSubmitting] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'draft'
+  const lastSavedSnapshotRef = useRef('');
 
   // Form Fields - Unified Single Language Input
   const [title, setTitle] = useState('');
@@ -560,8 +562,24 @@ export default function DynamicPage() {
   const handleOpenAddForm = (initialDateStr = null) => {
     if (!isAdmin) return;
     setEditingItem(null);
-    setTitle('');
-    setDesc('');
+    let restoredTitle = '';
+    let restoredDesc = '';
+    try {
+      const draftRaw = localStorage.getItem(`sni_note_draft_${categorySlug}_${pageSlug}`);
+      if (draftRaw) {
+        const parsed = JSON.parse(draftRaw);
+        if ((parsed?.title || '').trim() || (parsed?.desc || '').replace(/<[^>]+>/g, '').trim()) {
+          restoredTitle = parsed.title || '';
+          restoredDesc = parsed.desc || '';
+        }
+      }
+    } catch {
+      // ignore draft read errors
+    }
+    setTitle(restoredTitle);
+    setDesc(restoredDesc);
+    lastSavedSnapshotRef.current = JSON.stringify({ title: restoredTitle, desc: restoredDesc });
+    setAutoSaveStatus(restoredTitle || restoredDesc ? 'draft' : 'idle');
     setIcon(pageSlug === 'schedule' ? '🗓️' : pageSlug === 'events' ? '✨' : '📖');
     setFontFamily('Inter');
     setContentFontFamily('Inter');
@@ -620,9 +638,13 @@ export default function DynamicPage() {
   const handleOpenEditForm = (item, e) => {
     if (e) e.stopPropagation();
     if (!isAdmin) return;
+    const loadedTitle = cleanObjectReplacementChars(item.title || item.titleEn || item.titleTe || '');
+    const loadedDesc = cleanObjectReplacementChars(item.desc || item.content || item.descEn || item.descTe || '');
+    lastSavedSnapshotRef.current = JSON.stringify({ title: loadedTitle, desc: loadedDesc });
+    setAutoSaveStatus('idle');
     setEditingItem(item);
-    setTitle(cleanObjectReplacementChars(item.title || item.titleEn || item.titleTe || ''));
-    setDesc(cleanObjectReplacementChars(item.desc || item.content || item.descEn || item.descTe || ''));
+    setTitle(loadedTitle);
+    setDesc(loadedDesc);
     setIcon(item.icon || '📖');
     setFontFamily(item.fontFamily || 'Inter');
     setContentFontFamily(item.contentFontFamily || item.fontFamily || 'Inter');
@@ -780,7 +802,13 @@ export default function DynamicPage() {
         await addDoc(collection(db, 'page_contents'), payload);
       }
 
-      // Reset and close in-page editor
+      // Reset and close in-page editor + clear draft cache
+      try {
+        localStorage.removeItem(`sni_note_draft_${categorySlug}_${pageSlug}`);
+      } catch {
+        // ignore
+      }
+      setAutoSaveStatus('idle');
       setIsFormOpen(false);
       setEditingItem(null);
       invalidatePageContentsCache();
@@ -796,6 +824,55 @@ export default function DynamicPage() {
       setFormSubmitting(false);
     }
   };
+
+  // Debounced Auto-Save for editing notes (Firestore) and new drafts (localStorage)
+  useEffect(() => {
+    if (!isFormOpen || !isAdmin) return;
+    const currentSnapshot = JSON.stringify({ title, desc });
+    if (currentSnapshot === lastSavedSnapshotRef.current) return;
+
+    const plainText = (desc || '').replace(/<[^>]+>/g, '').trim();
+    if (!title.trim() && !plainText) return;
+
+    if (editingItem?.id) {
+      const timer = setTimeout(async () => {
+        setAutoSaveStatus('saving');
+        try {
+          const cleanT = cleanObjectReplacementChars(title.trim() || 'Untitled');
+          const cleanD = cleanObjectReplacementChars(desc.trim());
+          await updateDoc(doc(db, 'page_contents', editingItem.id), {
+            title: cleanT,
+            titleEn: cleanT,
+            titleTe: cleanT,
+            desc: cleanD,
+            descEn: cleanD,
+            descTe: cleanD,
+            updatedAt: serverTimestamp(),
+          });
+          lastSavedSnapshotRef.current = currentSnapshot;
+          setAutoSaveStatus('saved');
+        } catch (err) {
+          console.warn('Auto-save skipped:', err);
+          setAutoSaveStatus('idle');
+        }
+      }, 1800);
+      return () => clearTimeout(timer);
+    }
+
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          `sni_note_draft_${categorySlug}_${pageSlug}`,
+          JSON.stringify({ title, desc, savedAt: Date.now() })
+        );
+        lastSavedSnapshotRef.current = currentSnapshot;
+        setAutoSaveStatus('draft');
+      } catch {
+        // ignore quota errors
+      }
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [isFormOpen, isAdmin, editingItem, title, desc, categorySlug, pageSlug]);
 
   // Copy schedule details
   const handleCopySchedule = (item, e) => {
@@ -998,7 +1075,16 @@ export default function DynamicPage() {
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => { setIsFormOpen(false); setEditingItem(null); }}
+                  onClick={() => {
+                    try {
+                      localStorage.removeItem(`sni_note_draft_${categorySlug}_${pageSlug}`);
+                    } catch {
+                      // ignore
+                    }
+                    setAutoSaveStatus('idle');
+                    setIsFormOpen(false);
+                    setEditingItem(null);
+                  }}
                   className="px-3.5 py-1.5 rounded-xl text-slate-600 hover:bg-slate-200/60 font-semibold text-xs transition cursor-pointer"
                 >
                   Cancel
@@ -1598,6 +1684,7 @@ export default function DynamicPage() {
                   fontFamily={fontFamily}
                   contentFontFamily={contentFontFamily}
                   contentFontSize={contentFontSize}
+                  saveStatus={autoSaveStatus}
                 />
               </div>
 
@@ -1605,7 +1692,16 @@ export default function DynamicPage() {
               <div className="mx-6 md:mx-12 pt-6 border-t border-slate-100 flex items-center justify-between">
                 <button
                   type="button"
-                  onClick={() => { setIsFormOpen(false); setEditingItem(null); }}
+                  onClick={() => {
+                    try {
+                      localStorage.removeItem(`sni_note_draft_${categorySlug}_${pageSlug}`);
+                    } catch {
+                      // ignore
+                    }
+                    setAutoSaveStatus('idle');
+                    setIsFormOpen(false);
+                    setEditingItem(null);
+                  }}
                   className="px-5 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs cursor-pointer transition"
                 >
                   Discard
