@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
-import { Plus, GripVertical, ChevronRight, ChevronDown, Folder, FolderOpen } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Plus, GripVertical, ChevronDown, FolderOpen } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal, applyOrdering } from '../context/PortalContext';
@@ -38,7 +38,6 @@ export default function WATVSubNav({
     getPageBreadcrumbChain,
     getSubpages,
   } = usePortal();
-  const navigate = useNavigate();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   // Use direct href navigation to guarantee page content updates on every click.
@@ -241,23 +240,23 @@ export default function WATVSubNav({
   const isAllActive = !activePageSlug || activePageSlug === 'all';
 
   return (
-    <div className={`bg-white border-b border-slate-200/90 sticky top-[44px] xl:top-[88px] z-30 shadow-2xs font-sans ${className}`}>
+    <div className={`bg-white border-b border-slate-200 sticky top-[44px] xl:top-[88px] z-30 font-sans ${className}`}>
       {/* ════════════════════════════════════════════════════════════════════
           TIER 1: Root / Parent Pages Bar
           ════════════════════════════════════════════════════════════════════ */}
-      <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 md:px-8">
+      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8">
         <nav
           ref={rootContainerRef}
-          className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto py-2 scrollbar-none text-xs sm:text-[13px] select-none"
+          className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none text-[13px] select-none"
         >
           {/* "All" Link */}
           <Link
             to={`/category/${categorySlug}`}
             onClick={(e) => handleItemClick(e, `/category/${categorySlug}`)}
-            className={`px-3 py-1.5 whitespace-nowrap transition-all font-semibold rounded-md shrink-0 ${
+            className={`px-3 py-2.5 whitespace-nowrap transition-colors shrink-0 border-b-2 ${
               isAllActive
-                ? 'text-[#0F294A] font-extrabold border-b-2 border-[#C59B27] bg-amber-50/70'
-                : 'text-slate-600 hover:text-[#0F294A] hover:bg-slate-100/70'
+                ? 'text-slate-950 font-bold border-slate-950'
+                : 'text-slate-500 font-medium border-transparent hover:text-slate-950'
             }`}
           >
             {isTelugu ? 'అన్ని' : 'All'}
@@ -312,7 +311,7 @@ export default function WATVSubNav({
                   <button
                     type="button"
                     {...getRootHandleProps(idx)}
-                    className="p-1 -mr-1.5 text-slate-300 hover:text-amber-600 hover:bg-slate-100 rounded cursor-grab active:cursor-grabbing transition shrink-0"
+                    className="p-0.5 -mr-1 text-slate-300 hover:text-slate-600 rounded cursor-grab active:cursor-grabbing transition shrink-0"
                     title="Drag to reorder"
                   >
                     <GripVertical className="w-3 h-3" />
@@ -321,15 +320,15 @@ export default function WATVSubNav({
                 <Link
                   to={`/page/${categorySlug}/${sp.pageSlug}`}
                   onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
-                  className={`px-3 py-1.5 whitespace-nowrap transition-all font-medium rounded-md flex items-center gap-1 cursor-pointer select-none ${
+                  className={`px-3 py-2.5 whitespace-nowrap transition-colors border-b-2 flex items-center gap-1 cursor-pointer select-none ${
                     isActive
-                      ? 'text-[#0F294A] font-extrabold border-b-2 border-[#C59B27] bg-amber-50/70 shadow-2xs'
-                      : 'text-slate-600 hover:text-[#0F294A] hover:bg-slate-100/70'
+                      ? 'text-slate-950 font-bold border-slate-950'
+                      : 'text-slate-500 font-medium border-transparent hover:text-slate-950'
                   }`}
                 >
                   <span>{title}</span>
                   {hasSubpages && (
-                    <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isHovered ? 'rotate-180 text-[#9A6B16]' : ''}`} />
+                    <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isHovered ? 'rotate-180 text-slate-900' : ''}`} />
                   )}
                 </Link>
               </div>
@@ -345,10 +344,10 @@ export default function WATVSubNav({
                 setModalParentTitle('');
                 setIsAddModalOpen(true);
               }}
-              className="px-2.5 py-1 whitespace-nowrap text-xs font-bold text-[#92400E] bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-200 transition flex items-center gap-1 shrink-0 ml-1 shadow-2xs cursor-pointer"
+              className="px-2 py-1 whitespace-nowrap text-[11px] font-semibold text-slate-600 hover:text-slate-950 bg-slate-100 hover:bg-slate-200/80 rounded transition flex items-center gap-1 shrink-0 ml-1 cursor-pointer"
               title={`Add new page under ${category.titleEn || categorySlug}`}
             >
-              <Plus className="w-3.5 h-3.5 stroke-[2.5] text-[#9A6B16]" />
+              <Plus className="w-3 h-3 stroke-[2.2]" />
               <span>Add Page</span>
             </button>
           )}
@@ -359,10 +358,10 @@ export default function WATVSubNav({
           TIER 2: Subpages of Active Root Page (SUBPAGES: Overview | 26-May ...)
           ════════════════════════════════════════════════════════════════════ */}
       {showTier2Row && (
-        <div className="bg-slate-50/95 border-t border-slate-100 py-1.5 px-3 sm:px-6 md:px-8 select-none">
+        <div className="bg-slate-50/80 border-t border-slate-200/80 py-1.5 px-4 sm:px-6 md:px-8 select-none">
           <div
             ref={tier2ContainerRef}
-            className="w-full max-w-[1440px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[12px]"
+            className="w-full max-w-[1200px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[12px]"
           >
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0 select-none">
               SUBPAGES:
@@ -372,10 +371,10 @@ export default function WATVSubNav({
             <Link
               to={`/page/${categorySlug}/${tier2ParentSlug}`}
               onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${tier2ParentSlug}`)}
-              className={`px-2.5 py-1 rounded-md font-semibold whitespace-nowrap transition shrink-0 ${
+              className={`px-2.5 py-1 rounded font-medium whitespace-nowrap transition shrink-0 ${
                 activePageSlug === tier2ParentSlug
-                  ? 'bg-amber-100 text-amber-950 font-extrabold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                  ? 'bg-slate-900 text-white font-semibold'
+                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/60'
               }`}
             >
               Overview
@@ -438,15 +437,15 @@ export default function WATVSubNav({
                   <Link
                     to={`/page/${categorySlug}/${sp.pageSlug}`}
                     onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
-                    className={`px-2.5 py-1 rounded-md whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
+                    className={`px-2.5 py-1 rounded whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
                       isActive
-                        ? 'bg-amber-100 text-amber-950 font-bold shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                        ? 'bg-slate-900 text-white font-semibold'
+                        : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/60'
                     }`}
                   >
                     <span>{title}</span>
                     {hasChildren && (
-                      <ChevronDown className={`w-2.5 h-2.5 text-slate-400 transition-transform ${isHoveredTier2 ? 'rotate-180 text-amber-600' : ''}`} />
+                      <ChevronDown className={`w-2.5 h-2.5 text-slate-400 transition-transform ${isHoveredTier2 ? 'rotate-180 text-slate-900' : ''}`} />
                     )}
                   </Link>
                 </div>
@@ -464,10 +463,10 @@ export default function WATVSubNav({
                   setModalParentTitle(pObj?.title || pObj?.titleEn || targetParent);
                   setIsAddModalOpen(true);
                 }}
-                className="px-2 py-0.5 whitespace-nowrap text-[11px] font-bold text-[#92400E] bg-amber-50 hover:bg-amber-100 rounded-md border border-amber-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer shadow-2xs"
+                className="px-2 py-0.5 whitespace-nowrap text-[11px] font-semibold text-slate-600 hover:text-slate-950 bg-white hover:bg-slate-100 rounded border border-slate-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer"
                 title={`Add new subpage under ${tier2ParentSlug}`}
               >
-                <Plus className="w-3 h-3 stroke-[2.5] text-[#9A6B16]" />
+                <Plus className="w-3 h-3 stroke-[2.2]" />
                 <span>Add Subpage</span>
               </button>
             )}
@@ -479,12 +478,12 @@ export default function WATVSubNav({
           TIER 3: Child Pages of Active Subpage (SUBPAGES: Overview | Lesson 1 ...)
           ════════════════════════════════════════════════════════════════════ */}
       {showTier3Row && (
-        <div className="bg-amber-50/40 border-t border-amber-100/70 py-1.5 px-3 sm:px-6 md:px-8 select-none">
+        <div className="bg-slate-100/70 border-t border-slate-200/70 py-1.5 px-4 sm:px-6 md:px-8 select-none">
           <div
             ref={tier3ContainerRef}
-            className="w-full max-w-[1440px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[11px]"
+            className="w-full max-w-[1200px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[11px]"
           >
-            <span className="text-[9.5px] font-bold uppercase tracking-wider text-amber-700/80 mr-1 shrink-0 select-none">
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0 select-none">
               SUBPAGES:
             </span>
 
@@ -492,10 +491,10 @@ export default function WATVSubNav({
             <Link
               to={`/page/${categorySlug}/${tier3ParentSlug}`}
               onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${tier3ParentSlug}`)}
-              className={`px-2 py-0.5 rounded-md font-semibold whitespace-nowrap transition shrink-0 ${
+              className={`px-2 py-0.5 rounded font-medium whitespace-nowrap transition shrink-0 ${
                 activePageSlug === tier3ParentSlug
-                  ? 'bg-amber-200/90 text-amber-950 font-extrabold shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-amber-100/60'
+                  ? 'bg-slate-900 text-white font-semibold'
+                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/70'
               }`}
             >
               Overview
@@ -530,10 +529,10 @@ export default function WATVSubNav({
                   <Link
                     to={`/page/${categorySlug}/${sp.pageSlug}`}
                     onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
-                    className={`px-2 py-0.5 rounded-md whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
+                    className={`px-2 py-0.5 rounded whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
                       isActive
-                        ? 'bg-amber-200/90 text-amber-950 font-bold shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-amber-100/60'
+                        ? 'bg-slate-900 text-white font-semibold'
+                        : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/70'
                     }`}
                   >
                     <span>{title}</span>
@@ -553,10 +552,10 @@ export default function WATVSubNav({
                   setModalParentTitle(pObj?.title || pObj?.titleEn || targetParent);
                   setIsAddModalOpen(true);
                 }}
-                className="px-2 py-0.5 whitespace-nowrap text-[10.5px] font-bold text-[#92400E] bg-white hover:bg-amber-100 rounded-md border border-amber-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer shadow-2xs"
+                className="px-2 py-0.5 whitespace-nowrap text-[10.5px] font-semibold text-slate-600 hover:text-slate-950 bg-white hover:bg-slate-100 rounded border border-slate-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer"
                 title={`Add new child page under ${tier3ParentSlug}`}
               >
-                <Plus className="w-3 h-3 stroke-[2.5] text-[#9A6B16]" />
+                <Plus className="w-3 h-3 stroke-[2.2]" />
                 <span>Add Child Page</span>
               </button>
             )}
