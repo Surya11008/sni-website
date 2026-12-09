@@ -1,0 +1,160 @@
+export type BlockType =
+  | 'paragraph'
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'todo'
+  | 'bullet'
+  | 'number'
+  | 'toggle'
+  | 'callout'
+  | 'quote'
+  | 'code'
+  | 'divider'
+  | 'table'
+  | 'image';
+
+export interface Block {
+  id: string;
+  type: BlockType;
+  content: string;
+  checked?: boolean;
+  calloutIcon?: string;
+  calloutBg?: string;
+  language?: string;
+  tableData?: string[][];
+  textColor?: string;
+  bgColor?: string;
+  isExpanded?: boolean;
+  imageUrl?: string;
+  imageCaption?: string;
+}
+
+export type PropertyType =
+  | 'title'
+  | 'text'
+  | 'number'
+  | 'select'
+  | 'multi-select'
+  | 'status'
+  | 'date'
+  | 'checkbox'
+  | 'person'
+  | 'url';
+
+export interface DatabaseColumn {
+  id: string;
+  name: string;
+  type: PropertyType;
+  width: number;
+  calculation?: string; // 'count' | 'count_empty' | 'count_not_empty' | 'sum' | 'avg' | 'percent_checked' | 'unique'
+}
+
+export interface DatabaseRecord {
+  id: string;
+  icon?: string;
+  cover?: string;
+  cells: Record<string, any>;
+  notes?: string;
+}
+
+export interface BoardItem {
+  id: string;
+  title: string;
+  description?: string;
+  priority?: 'Low' | 'Medium' | 'High';
+  tags?: string[];
+  dueDate?: string;
+}
+
+export interface BoardColumn {
+  id: string;
+  title: string;
+  color: string;
+  items: BoardItem[];
+}
+
+export type DatabaseViewType = 'table' | 'board' | 'list' | 'gallery';
+
+export interface DatabaseRow {
+  id: string;
+  title: string;
+  status: 'Not started' | 'In progress' | 'Done';
+  priority: 'Low' | 'Medium' | 'High';
+  tags: string[];
+  dueDate?: string;
+  cover?: string;
+  notes?: string;
+}
+
+export interface PageComment {
+  id: string;
+  author: string;
+  content: string;
+  createdAt: number;
+}
+
+export interface PageProperty {
+  id: string;
+  name: string;
+  type: 'status' | 'priority' | 'tags' | 'date';
+  value: any;
+}
+
+export interface Page {
+  id: string;
+  title: string;
+  icon: string;
+  coverImage: string | null;
+  coverPosition?: number;
+  parentId: string | null;
+  isFavorite: boolean;
+  isArchived: boolean;
+  viewMode: 'document' | 'board';
+  pageMode?: 'document' | 'database';
+  activeDatabaseView?: DatabaseViewType;
+  properties?: PageProperty[];
+  comments?: PageComment[];
+  contentJson?: any[];
+  blocks: Block[];
+  boardColumns?: BoardColumn[];
+  databaseRows?: DatabaseRow[];
+  databaseColumns?: DatabaseColumn[];
+  databaseRecords?: DatabaseRecord[];
+  smallText?: boolean;
+  fullWidth?: boolean;
+  isLocked?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WorkspaceSettings {
+  name: string;
+  icon: string;
+  darkMode: boolean;
+  sidebarOpen: boolean;
+  sidebarWidth: number;
+  font: 'default' | 'serif' | 'mono';
+  fullWidth: boolean;
+  smallText: boolean;
+}
+
+export interface NotionColor {
+  name: string;
+  value: string;
+  bgValue: string;
+  label: string;
+}
+
+export const NOTION_COLORS: NotionColor[] = [
+  { name: 'default', label: 'Default', value: 'inherit', bgValue: 'transparent' },
+  { name: 'gray', label: 'Gray', value: '#787774', bgValue: '#f1f1ef' },
+  { name: 'brown', label: 'Brown', value: '#9f6b53', bgValue: '#f4eeee' },
+  { name: 'orange', label: 'Orange', value: '#d9730d', bgValue: '#faebdd' },
+  { name: 'yellow', label: 'Yellow', value: '#cb912f', bgValue: '#fbf3db' },
+  { name: 'green', label: 'Green', value: '#448361', bgValue: '#edf3ec' },
+  { name: 'blue', label: 'Blue', value: '#337ea9', bgValue: '#e7f3f8' },
+  { name: 'purple', label: 'Purple', value: '#9065b0', bgValue: '#f4f0f7' },
+  { name: 'pink', label: 'Pink', value: '#c14c8a', bgValue: '#f9f0f5' },
+  { name: 'red', label: 'Red', value: '#d44c47', bgValue: '#fdebec' },
+];

@@ -1,401 +1,59 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.notion-dark, .notion-dark *, .dark, .dark *));
-
-:root {
-  --notion-bg: #ffffff;
-  --notion-sidebar: #fbfbfa;
-  --notion-surface: #ffffff;
-  --notion-hover: rgba(55, 53, 47, 0.06);
-  --notion-border: #e9e9e7;
-  --notion-text: #37352f;
-  --notion-muted: #787774;
-  --notion-blue: #2383e2;
-  --sni-navy: #37352f;
-  --sni-navy-hover: #2383e2;
-  --sni-navy-deep: #191919;
-  --sni-gold-accent: #2383e2;
-  --sni-gold-text: #787774;
-  --sni-gold-soft: #f7f6f3;
-  --sni-canvas: #ffffff;
-  --sni-surface: #ffffff;
-  --sni-border: #e9e9e7;
-}
-
-html.notion-dark {
-  --notion-bg: #191919;
-  --notion-sidebar: #202020;
-  --notion-surface: #252525;
-  --notion-hover: rgba(255, 255, 255, 0.06);
-  --notion-border: rgba(255, 255, 255, 0.09);
-  --notion-text: rgba(255, 255, 255, 0.88);
-  --notion-muted: #9b9b9b;
-  --sni-canvas: #191919;
-  --sni-surface: #202020;
-  --sni-border: rgba(255, 255, 255, 0.1);
-}
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  * {
+    box-sizing: border-box;
+  }
+  
   body {
-    font-family: 'Inter', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, 'Noto Sans Telugu', sans-serif;
-    background-color: var(--notion-bg);
-    color: var(--notion-text);
-    transition: background-color 180ms ease, color 180ms ease;
+    margin: 0;
+    padding: 0;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+    color: #37352f;
+    background-color: #ffffff;
+    overflow-x: hidden;
+  }
+
+  .dark body {
+    color: #e5e5e5;
+    background-color: #191919;
   }
 }
 
-/* Notion Global Dark Mode Harmonization across Portal Pages */
-html.notion-dark .bg-white {
-  background-color: #191919 !important;
-}
-html.notion-dark .bg-\[\#F8FAFC\],
-html.notion-dark .bg-\[\#FBFBFA\],
-html.notion-dark .bg-\[\#F7F6F3\],
-html.notion-dark .bg-slate-50,
-html.notion-dark .bg-slate-50\/70,
-html.notion-dark .bg-slate-50\/80,
-html.notion-dark .bg-slate-100 {
-  background-color: #202020 !important;
-}
-html.notion-dark thead tr {
-  background-color: #252525 !important;
-  color: rgba(255, 255, 255, 0.72) !important;
-}
-html.notion-dark .border-slate-100,
-html.notion-dark .border-slate-200,
-html.notion-dark .border-slate-200\/80,
-html.notion-dark .border-slate-200\/90,
-html.notion-dark .border-\[\#E9E9E7\] {
-  border-color: rgba(255, 255, 255, 0.09) !important;
-}
-html.notion-dark .text-slate-900,
-html.notion-dark .text-slate-950,
-html.notion-dark .text-\[\#37352F\],
-html.notion-dark .text-\[\#071B3B\],
-html.notion-dark .text-\[\#0F294A\] {
-  color: rgba(255, 255, 255, 0.9) !important;
-}
-html.notion-dark .text-slate-600,
-html.notion-dark .text-slate-700,
-html.notion-dark .text-slate-800,
-html.notion-dark .text-\[\#787774\] {
-  color: rgba(255, 255, 255, 0.72) !important;
-}
-html.notion-dark .text-slate-400,
-html.notion-dark .text-slate-500 {
-  color: #9b9b9b !important;
-}
-html.notion-dark .rich-html-content,
-html.notion-dark .rich-content-container,
-html.notion-dark .rich-html-content p,
-html.notion-dark .rich-html-content li,
-html.notion-dark .rich-html-content h1,
-html.notion-dark .rich-html-content h2,
-html.notion-dark .rich-html-content h3,
-html.notion-dark .rich-html-content strong,
-html.notion-dark .rich-html-content span:not([style*="color: rgb(2"]):not([style*="color: red"]) {
-  color: rgba(255, 255, 255, 0.88) !important;
-}
-html.notion-dark .rich-html-content th {
-  background-color: #252525 !important;
-  color: rgba(255, 255, 255, 0.92) !important;
-}
-html.notion-dark .rich-html-content th,
-html.notion-dark .rich-html-content td {
-  border-color: rgba(255, 255, 255, 0.12) !important;
-}
-html.notion-dark .rich-html-content blockquote {
-  background-color: #252525 !important;
-  color: rgba(255, 255, 255, 0.82) !important;
+/* Custom Notion-like scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
 }
 
-/* Notion Clean Table Defaults */
-.rich-html-content table {
-  border-radius: 6px;
-  border: 1px solid var(--notion-border);
-}
-.rich-html-content th,
-.rich-html-content td {
-  border: 1px solid var(--notion-border) !important;
-  font-size: 0.92rem !important;
-}
-.rich-html-content th {
-  background-color: #f7f6f3 !important;
-  font-weight: 600 !important;
-  color: #787774 !important;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.font-krishna {
-  font-family: 'Sri Krishnadevaraya', 'Noto Sans Telugu', serif;
+::-webkit-scrollbar-thumb {
+  background: rgba(150, 150, 150, 0.25);
+  border-radius: 4px;
 }
 
-.font-telugu {
-  font-family: 'Noto Sans Telugu', 'Inter', system-ui, sans-serif;
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(150, 150, 150, 0.45);
 }
 
-/* Responsive Media, Embeds, Videos, and Iframes */
-iframe, video, embed, object {
-  max-width: 100%;
-}
-
-.responsive-embed-container {
-  position: relative;
-  width: 100%;
-  padding-bottom: 56.25%; /* 16:9 Aspect Ratio */
-  height: 0;
-  overflow: hidden;
-  border-radius: 1rem;
-}
-
-.responsive-embed-container iframe,
-.responsive-embed-container video {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
-/* Notion BlockNote Editor font inheritance & typography */
-.notion-blocknote-editor,
-.bn-container,
-.bn-default-styles,
-.bn-editor,
-.bn-block,
-.bn-block-content,
-.bn-inline-content,
-[data-content-editable-leaf],
-.notion-editor-wrapper,
-.notion-editor-wrapper p,
-.notion-editor-wrapper span,
-.notion-editor-wrapper div,
-.notion-editor-wrapper h1,
-.notion-editor-wrapper h2,
-.notion-editor-wrapper h3,
-.notion-editor-wrapper h4,
-.notion-editor-wrapper h5,
-.notion-editor-wrapper h6,
-.notion-editor-wrapper li {
-  font-family: inherit !important;
-}
-
-.rich-html-content,
-.rich-content-container,
-.notion-editor-wrapper {
-  color: #050b14 !important;
-  font-weight: 550;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-}
-
-.rich-html-content,
-.rich-html-content * {
-  font-family: inherit;
-}
-
-.rich-html-content p,
-.rich-content-container p,
-.rich-html-content li,
-.rich-content-container li {
-  color: #050b14 !important;
-  font-weight: 550 !important;
-  line-height: 1.9 !important;
-  font-size: 1.125rem;
-  margin-bottom: 1.15rem;
-  letter-spacing: 0.01em;
-}
-
-/* Override washed-out / faint grey spans from pasted Google Docs / Notion */
-.rich-html-content span:not([style*="color: rgb(2"]):not([style*="color: #e"]):not([style*="color: #d"]):not([style*="color: #c"]):not([style*="color: red"]):not([style*="color: rgb(22"]):not([style*="color: rgb(23"]):not([style*="color: rgb(20"]):not([style*="color: rgb(18"]):not([style*="color: rgb(19"]) {
-  color: #050b14 !important;
-  font-weight: 550;
-}
-
-/* Preserve & enhance Red Scripture verses */
-.rich-html-content [style*="color: rgb(2"],
-.rich-html-content [style*="color: #e"],
-.rich-html-content [style*="color: #d"],
-.rich-html-content [style*="color: #c"],
-.rich-html-content [style*="color: red"],
-.rich-html-content [style*="color: rgb(23"],
-.rich-html-content [style*="color: rgb(22"],
-.rich-html-content [style*="color: rgb(20"] {
-  color: #b91c1c !important;
-  font-weight: 700 !important;
-}
-
-/* Strip unwanted background highlighter boxes from pasted docs */
-.rich-html-content mark,
-.rich-content-container mark {
-  background-color: transparent !important;
-  background: transparent !important;
-  color: inherit !important;
+/* Notion BlockNote style tuning to match authentic Notion layout */
+.bn-container {
   padding: 0 !important;
-  border-radius: 0 !important;
-}
-
-.rich-html-content [style*="background"],
-.rich-content-container [style*="background"] {
-  background-color: transparent !important;
   background: transparent !important;
 }
 
-/* Solid Bold headings and strong tags */
-.rich-html-content strong,
-.rich-html-content b,
-.rich-content-container strong,
-.rich-content-container b {
-  font-weight: 800 !important;
-  color: #000000 !important;
+.bn-editor {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  background: transparent !important;
 }
 
-/* Fallback protection: Hide / collapse any stray replacement character glyphs */
-::selection {
-  background-color: #fde68a;
-  color: #0f172a;
-}
-
-.rich-html-content table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1.25rem 0;
-  overflow-x: auto;
-  display: block;
-}
-.rich-html-content th,
-.rich-html-content td {
-  border: 1px solid #cbd5e1;
-  padding: 0.75rem 1rem;
-  text-align: left;
-  vertical-align: top;
-}
-.rich-html-content th {
-  background-color: #f8fafc;
-  font-weight: 700;
-  color: #0F294A;
-}
-.rich-html-content img {
-  max-width: 100%;
-  width: 100%;
-  height: auto;
-  object-fit: cover;
-  border-radius: 1rem;
-  margin: 1.5rem 0;
-  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.1);
-}
-.rich-html-content iframe,
-.rich-html-content video,
-.rich-html-content embed,
-.rich-html-content object {
-  width: 100% !important;
-  max-width: 100% !important;
-  aspect-ratio: 16 / 9;
-  border-radius: 1rem;
-  margin: 1.5rem 0;
-  border: 0;
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.08);
-  min-height: 220px;
-}
-@media (min-width: 640px) {
-  .rich-html-content iframe,
-  .rich-html-content video {
-    min-height: 380px;
-  }
-}
-@media (min-width: 1024px) {
-  .rich-html-content iframe,
-  .rich-html-content video {
-    min-height: 520px;
-  }
-}
-@media (min-width: 1536px) {
-  .rich-html-content iframe,
-  .rich-html-content video {
-    min-height: 640px;
-  }
-}
-
-.rich-html-content a {
-  color: #9A6B16;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-.rich-html-content a:hover {
-  color: #0F294A;
-}
-
-.rich-html-content blockquote {
-  border-left: 4px solid #C59B27;
-  padding: 1rem 1.5rem;
-  margin: 1.5rem 0;
-  color: #334155;
-  font-style: italic;
-  background-color: #FFFBEB;
-  border-radius: 0 1rem 1rem 0;
-}
-.rich-html-content h1 {
-  font-size: 2.25rem;
-  font-weight: 800;
-  margin: 2rem 0 1rem;
-  color: #0F294A;
-  line-height: 1.2;
-}
-.rich-html-content h2 {
-  font-size: 1.75rem;
-  font-weight: 700;
-  margin: 1.75rem 0 0.75rem;
-  color: #0F294A;
-  line-height: 1.25;
-}
-.rich-html-content h3 {
-  font-size: 1.4rem;
-  font-weight: 700;
-  margin: 1.25rem 0 0.5rem;
-  color: #1E3A5F;
-}
-.rich-html-content ul {
-  list-style-type: disc;
-  margin-left: 1.75rem;
-  margin-bottom: 1.25rem;
-}
-.rich-html-content ol {
-  list-style-type: decimal;
-  margin-left: 1.75rem;
-  margin-bottom: 1.25rem;
-}
-.rich-html-content p {
-  margin-bottom: 1rem;
-  line-height: 1.8;
-}
-
-.rich-html-content[contenteditable]:empty:before {
-  content: attr(data-placeholder);
-  color: #94a3b8;
-  cursor: text;
-  pointer-events: none;
-}
-
-/* Floating Hearts Animation */
-@keyframes floatHeartUp {
-  0% {
-    transform: translate(0, 0) scale(0.8);
-    opacity: 1;
-  }
-  50% {
-    transform: translate(var(--tw-translate-x, 0), -45px) scale(1.3);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(calc(var(--tw-translate-x, 0) * 1.5), -90px) scale(1.6);
-    opacity: 0;
-  }
-}
-
-.animate-float-heart {
-  animation: floatHeartUp 1s ease-out forwards;
-  pointer-events: none;
+.dark .bn-container,
+.dark .bn-editor {
+  background: transparent !important;
+  color: #ebebeb !important;
 }
