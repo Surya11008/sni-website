@@ -5,13 +5,24 @@ import {
   createReactInlineContentSpec,
   SuggestionMenuController,
   getDefaultReactSlashMenuItems,
+  SideMenuController,
+  FormattingToolbarController,
 } from '@blocknote/react';
 import {
   BlockNoteSchema,
   filterSuggestionItems,
   insertOrUpdateBlockForSlashMenu,
 } from '@blocknote/core';
+import { en as blockNoteEn } from '@blocknote/core/locales';
+import {
+  withMultiColumn,
+  multiColumnDropCursor,
+  getMultiColumnSlashMenuItems,
+  locales as multiColumnLocales,
+} from '@blocknote/xl-multi-column';
 import { BlockNoteView } from '@blocknote/mantine';
+import { NotionSideMenu } from './NotionBlockActionMenu';
+import { NotionFormattingToolbar } from './NotionFormattingToolbar';
 import {
   AtSign,
   Bookmark,
@@ -322,6 +333,7 @@ const createSniEmbed = createReactBlockSpec(
       url: { default: '' },
       width: { default: '' },
       align: { default: 'center', values: ['left', 'center', 'right'] },
+      caption: { default: '' },
     },
     content: 'none',
   },
@@ -329,12 +341,19 @@ const createSniEmbed = createReactBlockSpec(
     render: ({ block, editor }) => (
       <ResizableNotionFrame block={block} editor={editor} isBookmark={false}>
         {({ activeWidth, align }) => (
-          <MediaEmbed
-            url={block.props.url}
-            customWidth={activeWidth ? '100%' : ''}
-            align={align}
-            className="!my-0"
-          />
+          <div>
+            <MediaEmbed
+              url={block.props.url}
+              customWidth={activeWidth ? '100%' : ''}
+              align={align}
+              className="!my-0"
+            />
+            {block.props.caption ? (
+              <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400 px-0.5">
+                {block.props.caption}
+              </p>
+            ) : null}
+          </div>
         )}
       </ResizableNotionFrame>
     ),
@@ -348,13 +367,23 @@ const createSniBookmark = createReactBlockSpec(
       url: { default: '' },
       width: { default: '' },
       align: { default: 'left', values: ['left', 'center', 'right'] },
+      caption: { default: '' },
     },
     content: 'none',
   },
   {
     render: ({ block, editor }) => (
       <ResizableNotionFrame block={block} editor={editor} isBookmark>
-        {() => <LinkBookmarkCard url={block.props.url} className="!my-0" />}
+        {() => (
+          <div>
+            <LinkBookmarkCard url={block.props.url} className="!my-0" />
+            {block.props.caption ? (
+              <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400 px-0.5">
+                {block.props.caption}
+              </p>
+            ) : null}
+          </div>
+        )}
       </ResizableNotionFrame>
     ),
   }
@@ -455,16 +484,18 @@ const createSniMention = createReactInlineContentSpec(
   }
 );
 
-const notionSchema = BlockNoteSchema.create().extend({
-  blockSpecs: {
-    sniEmbed: createSniEmbed(),
-    sniBookmark: createSniBookmark(),
-    sniCallout: createSniCallout(),
-  },
-  inlineContentSpecs: {
-    sniMention: createSniMention,
-  },
-});
+const notionSchema = withMultiColumn(
+  BlockNoteSchema.create().extend({
+    blockSpecs: {
+      sniEmbed: createSniEmbed(),
+      sniBookmark: createSniBookmark(),
+      sniCallout: createSniCallout(),
+    },
+    inlineContentSpecs: {
+      sniMention: createSniMention,
+    },
+  })
+);
 
 function convertToBlockNote(blocks: Block[]): any[] {
   if (!blocks || blocks.length === 0) {
@@ -493,6 +524,7 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
   const [pasteMenu, setPasteMenu] = useState<PasteMenuState | null>(null);
   const [urlPromptMode, setUrlPromptMode] = useState<'embed' | 'bookmark' | null>(null);
   const [promptUrl, setPromptUrl] = useState('');
+  const promptTargetBlockIdRef = useRef<string | null>(null);
 
   const initialContent = useMemo(() => {
     if (page.contentJson && Array.isArray(page.contentJson) && page.contentJson.length > 0) {
@@ -504,6 +536,11 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
   const editor = useCreateBlockNote({
     schema: notionSchema,
     initialContent,
+    dropCursor: multiColumnDropCursor,
+    dictionary: {
+      ...blockNoteEn,
+      multi_column: multiColumnLocales.en,
+    },
   });
 
   const editorRef = useRef(editor);
@@ -515,15 +552,22 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
     const ed = editorRef.current;
     if (!ed) return;
     try {
-      const currentBlock = ed.getTextCursorPosition()?.block;
+      const savedBlock = promptTargetBlockIdRef.current
+        ? ed.getBlock(promptTargetBlockIdRef.current)
+        : null;
+      promptTargetBlockIdRef.current = null;
+      const currentBlock = savedBlock || ed.getTextCursorPosition()?.block;
       const blocks = ed.topLevelBlocks;
       const anchor = currentBlock || blocks[blocks.length - 1];
       if (anchor) {
+        const anchorText = Array.isArray(anchor.content)
+          ? anchor.content.map((c: any) => c?.text || '').join('').trim()
+          : '';
         const anchorIsEmpty =
           anchor.type === 'paragraph' &&
-          (!anchor.content || (Array.isArray(anchor.content) && anchor.content.length === 0));
+          (!anchorText || anchorText.startsWith('/'));
         if (anchorIsEmpty) {
-          ed.replaceBlocks([anchor], [blockToInsert]);
+          ed.updateBlock(anchor, blockToInsert);
         } else {
           ed.insertBlocks([blockToInsert], anchor, 'after');
         }
@@ -619,7 +663,7 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
 
         if (replacementBlock) {
           if (targetBlock && targetText === url) {
-            ed.replaceBlocks([targetBlock], [replacementBlock]);
+            ed.updateBlock(targetBlock, replacementBlock);
           } else if (targetBlock) {
             if (Array.isArray(targetBlock.content)) {
               const stripped = (targetBlock.content as any[])
@@ -766,11 +810,24 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
 
   const getCustomSlashMenuItems = useCallback((ed: any) => {
     const defaultItems = getDefaultReactSlashMenuItems(ed);
+    const columnItems = getMultiColumnSlashMenuItems(ed).map((item) => {
+      const isTwo = item.title.toLowerCase().includes('two');
+      return {
+        ...item,
+        group: 'Columns & layout',
+        aliases: [
+          ...(item.aliases || []),
+          ...(isTwo
+            ? ['two', '2', '2 columns', 'two columns', 'side by side']
+            : ['three', '3', '3 columns', 'three columns', 'side by side']),
+        ],
+      };
+    });
     const customItems = [
       {
         title: 'Callout',
         subtext: 'Highlight key takeaways or notes',
-        group: 'Basic blocks',
+        group: 'Columns & layout',
         icon: <Sparkles className="w-4 h-4 text-amber-500" />,
         aliases: ['callout', 'box', 'note'],
         onItemClick: () => {
@@ -783,10 +840,11 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
       {
         title: 'Embed Video',
         subtext: 'YouTube, Vimeo, or direct video link',
-        group: 'Media',
+        group: 'SNI Embeds',
         icon: <Play className="w-4 h-4 text-rose-500" />,
         aliases: ['youtube', 'video', 'vimeo', 'embed'],
         onItemClick: () => {
+          promptTargetBlockIdRef.current = ed.getTextCursorPosition()?.block?.id || null;
           setUrlPromptMode('embed');
           setPromptUrl('');
         },
@@ -794,10 +852,11 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
       {
         title: 'Embed Webpage',
         subtext: 'Embed any webpage, doc, or Spotify',
-        group: 'Media',
+        group: 'SNI Embeds',
         icon: <Globe className="w-4 h-4 text-blue-500" />,
         aliases: ['webpage', 'iframe', 'embed'],
         onItemClick: () => {
+          promptTargetBlockIdRef.current = ed.getTextCursorPosition()?.block?.id || null;
           setUrlPromptMode('embed');
           setPromptUrl('');
         },
@@ -805,16 +864,17 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
       {
         title: 'Web Bookmark',
         subtext: 'Create a visual link preview card',
-        group: 'Media',
+        group: 'SNI Embeds',
         icon: <Bookmark className="w-4 h-4 text-amber-500" />,
         aliases: ['bookmark', 'link', 'card'],
         onItemClick: () => {
+          promptTargetBlockIdRef.current = ed.getTextCursorPosition()?.block?.id || null;
           setUrlPromptMode('bookmark');
           setPromptUrl('');
         },
       },
     ];
-    return [...defaultItems, ...customItems];
+    return [...defaultItems, ...columnItems, ...customItems];
   }, []);
 
   const pasteMenuOptions: Array<{
@@ -905,6 +965,8 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
         theme={settings.darkMode ? 'dark' : 'light'}
         editable={!page.isLocked}
         slashMenu={false}
+        sideMenu={false}
+        formattingToolbar={false}
         onChange={() => {
           updatePage(page.id, { contentJson: editor.document });
         }}
@@ -914,6 +976,10 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
           getItems={async (query) =>
             filterSuggestionItems(getCustomSlashMenuItems(editor), query)
           }
+        />
+        <SideMenuController sideMenu={() => <NotionSideMenu page={page} />} />
+        <FormattingToolbarController
+          formattingToolbar={NotionFormattingToolbar}
         />
       </BlockNoteView>
 

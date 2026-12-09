@@ -57,3 +57,45 @@
   background: transparent !important;
   color: #ebebeb !important;
 }
+
+/* Multi-column Notion side-by-side blocks & vertical drop cursor */
+.bn-block-column-list {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+}
+
+.bn-block-column {
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+@media (max-width: 640px) {
+  .bn-block-column-list {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+.prosemirror-dropcursor-vertical {
+  background-color: #2383e2 !important;
+  width: 3px !important;
+  border-radius: 2px;
+}
+
+.prosemirror-dropcursor-block {
+  background-color: #2383e2 !important;
+  height: 3px !important;
+  border-radius: 2px;
+}
+
+/* Notion-style formatting toolbar elevation */
+.sni-formatting-toolbar.bn-toolbar {
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(15, 15, 15, 0.14), 0 0 0 1px rgba(15, 15, 15, 0.06) !important;
+}
+
+.dark .sni-formatting-toolbar.bn-toolbar {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}

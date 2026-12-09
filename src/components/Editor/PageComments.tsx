@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquare, Send, Trash2 } from 'lucide-react';
 import type { Page, PageComment } from '../../types/notion';
 import { useNotion } from '../../context/NotionContext';
@@ -11,6 +11,28 @@ export const PageComments: React.FC<PageCommentsProps> = ({ page }) => {
   const { updatePage, settings } = useNotion();
   const [isOpen, setIsOpen] = useState(false);
   const [commentText, setCommentText] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleOpenComment = (event: Event) => {
+      const customEvent = event as CustomEvent<{ quote?: string }>;
+      setIsOpen(true);
+      const quote = customEvent.detail?.quote?.trim();
+      if (quote) {
+        const cleanQuote = quote.length > 140 ? `${quote.slice(0, 140)}...` : quote;
+        setCommentText((prev) =>
+          prev.trim() ? prev : `"${cleanQuote}" — `
+        );
+      }
+      requestAnimationFrame(() => {
+        inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        inputRef.current?.focus();
+      });
+    };
+
+    window.addEventListener('sni:open-comment', handleOpenComment);
+    return () => window.removeEventListener('sni:open-comment', handleOpenComment);
+  }, []);
 
   const comments: PageComment[] = page.comments || [];
 
@@ -103,6 +125,7 @@ export const PageComments: React.FC<PageCommentsProps> = ({ page }) => {
           {/* New Comment Input */}
           <form onSubmit={handleAddComment} className="flex gap-2">
             <input
+              ref={inputRef}
               type="text"
               placeholder="Add a comment or thought..."
               value={commentText}
