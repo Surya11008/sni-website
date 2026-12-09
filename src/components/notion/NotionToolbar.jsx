@@ -1,7 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
 import {
-  Smile,
-  X,
   Tag,
   Paperclip,
   Calendar,
@@ -9,6 +7,8 @@ import {
   Link as LinkIcon,
   Type,
   ChevronDown,
+  Clock,
+  Plus,
 } from 'lucide-react';
 import AllEmojisPicker from '../common/AllEmojisPicker';
 import FontPickerModal from '../common/FontPickerModal';
@@ -41,6 +41,20 @@ export function NotionToolbar({
   const [showFontPicker, setShowFontPicker] = useState(false);
   const [showFontSizeDropdown, setShowFontSizeDropdown] = useState(false);
   const [fontPickerTarget, setFontPickerTarget] = useState('title'); // 'title' | 'content'
+  const [showExtraProperties, setShowExtraProperties] = useState(Boolean(hasSchedule || hasMedia));
+  const [createdTimeLabel] = useState(() => {
+    try {
+      return new Date().toLocaleString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    } catch {
+      return 'Today';
+    }
+  });
   const inputRef = useRef(null);
   const fontSizeDropdownRef = useRef(null);
 
@@ -70,12 +84,14 @@ export function NotionToolbar({
     };
   }, [showFontSizeDropdown]);
 
-  useEffect(() => {
-    if (initialData.icon) setIcon(initialData.icon);
-    if (initialData.title || initialData.titleEn) {
-      setTitle(cleanObjectReplacementChars(initialData.title || initialData.titleEn));
-    }
-  }, [initialData]);
+  const incomingIcon = initialData.icon || '';
+  const incomingTitle = cleanObjectReplacementChars(initialData.title || initialData.titleEn || '');
+  const [prevIncoming, setPrevIncoming] = useState({ icon: incomingIcon, title: incomingTitle });
+  if (incomingIcon !== prevIncoming.icon || incomingTitle !== prevIncoming.title) {
+    setPrevIncoming({ icon: incomingIcon, title: incomingTitle });
+    if (incomingIcon) setIcon(incomingIcon);
+    if (incomingTitle) setTitle(incomingTitle);
+  }
 
   useEffect(() => {
     if (fontFamily) {
@@ -151,7 +167,7 @@ export function NotionToolbar({
             type="text"
             value={title}
             onChange={handleTitleChange}
-            placeholder="Untitled"
+            placeholder="New note"
             style={{ fontFamily: `'${fontFamily}', sans-serif` }}
             className="w-full text-3xl sm:text-4xl md:text-5xl font-black text-[#071B3B] bg-transparent border-none outline-none focus:ring-0 placeholder:text-slate-300 py-1 leading-tight"
           />
@@ -165,209 +181,240 @@ export function NotionToolbar({
         )}
       </div>
 
-      {/* Properties Strip */}
-      <div className="py-2.5 border-y border-slate-100 flex flex-wrap items-center gap-3 text-xs text-slate-600">
-        {/* Page Tag */}
-        <div className="flex items-center gap-1.5">
-          <Tag className="w-3.5 h-3.5 text-slate-400" />
-          <span className="font-semibold text-slate-500">Page:</span>
-          {editable ? (
-            <button
-              type="button"
-              onClick={onToggleMultiPage}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-[#071B3B] font-bold border border-amber-300 transition cursor-pointer shadow-2xs group"
-              title="Click to shift or change destination page"
-            >
-              <span>{primaryPageTitle || pageTitle || 'General'}</span>
-              <ChevronDown className="w-3 h-3 text-[#C59B27] group-hover:translate-y-0.5 transition-transform" />
-            </button>
-          ) : (
-            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-bold">
-              {primaryPageTitle || pageTitle || 'General'}
-            </span>
-          )}
-          {editable && onToggleMultiPage && (
-            <button
-              type="button"
-              onClick={onToggleMultiPage}
-              className="text-[11px] font-semibold text-[#C59B27] hover:underline cursor-pointer ml-1"
-            >
-              {targetPagesCount > 1 ? `(${targetPagesCount} pages tagged)` : '+ Shift / Tag Page'}
-            </button>
-          )}
-        </div>
+      {/* Notion-style Metadata Rows (New note properties + collapsible tools) */}
+      <div className="space-y-2 pb-2 border-b border-slate-100 text-xs text-slate-600">
+        {/* Clean Created Time & Page row */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 py-0.5">
+          <div className="flex items-center gap-2 text-slate-500">
+            <Clock className="w-3.5 h-3.5 text-slate-400" />
+            <span className="font-medium w-24 text-slate-400">Created time</span>
+            <span className="font-medium text-slate-700">{createdTimeLabel}</span>
+          </div>
 
-        {/* Title Font Selector */}
-        <div className="flex items-center gap-1.5">
-          <Type className="w-3.5 h-3.5 text-indigo-600" />
-          <span className="font-semibold text-slate-500">Title Font:</span>
-          {editable ? (
-            <button
-              type="button"
-              onClick={() => {
-                setFontPickerTarget('title');
-                setShowFontPicker(true);
-              }}
-              className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:border-indigo-300 text-[#071B3B] font-bold text-[11px] transition cursor-pointer flex items-center gap-1.5 border border-slate-200"
-              title="Change title font or add from Google Fonts"
-            >
-              <span style={{ fontFamily: `'${fontFamily}', sans-serif` }}>{fontFamily}</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
-          ) : (
-            <span
-              className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-bold text-[11px]"
-              style={{ fontFamily: `'${fontFamily}', sans-serif` }}
-            >
-              {fontFamily}
-            </span>
-          )}
-        </div>
-
-        {/* Content Font Selector */}
-        <div className="flex items-center gap-1.5">
-          <Type className="w-3.5 h-3.5 text-amber-600" />
-          <span className="font-semibold text-slate-500">Content Font:</span>
-          {editable ? (
-            <button
-              type="button"
-              onClick={() => {
-                setFontPickerTarget('content');
-                setShowFontPicker(true);
-              }}
-              className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-amber-50 hover:border-amber-300 text-[#071B3B] font-bold text-[11px] transition cursor-pointer flex items-center gap-1.5 border border-slate-200"
-              title="Change body/content font or add from Google Fonts"
-            >
-              <span style={{ fontFamily: `'${contentFontFamily || fontFamily}', sans-serif` }}>
-                {contentFontFamily || fontFamily}
+          <div className="flex items-center gap-2">
+            <Tag className="w-3.5 h-3.5 text-slate-400" />
+            <span className="font-medium text-slate-400">Page</span>
+            {editable ? (
+              <button
+                type="button"
+                onClick={onToggleMultiPage}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-[#071B3B] font-semibold border border-amber-200 transition cursor-pointer group"
+                title="Click to shift or change destination page"
+              >
+                <span>{primaryPageTitle || pageTitle || 'General'}</span>
+                <ChevronDown className="w-3 h-3 text-[#C59B27]" />
+              </button>
+            ) : (
+              <span className="px-2.5 py-0.5 rounded-md bg-slate-100 text-[#071B3B] font-semibold">
+                {primaryPageTitle || pageTitle || 'General'}
               </span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
-          ) : (
-            <span
-              className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-bold text-[11px]"
-              style={{ fontFamily: `'${contentFontFamily || fontFamily}', sans-serif` }}
-            >
-              {contentFontFamily || fontFamily}
-            </span>
-          )}
+            )}
+            {editable && onToggleMultiPage && (
+              <button
+                type="button"
+                onClick={onToggleMultiPage}
+                className="text-[11px] font-semibold text-[#C59B27] hover:underline cursor-pointer"
+              >
+                {targetPagesCount > 1 ? `(${targetPagesCount} pages)` : '+ Tag'}
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Text Size Stepper (- / +) */}
-        <div className="relative flex items-center gap-1.5" ref={fontSizeDropdownRef}>
-          <span className="font-semibold text-slate-500 text-[11px]">Size:</span>
-          {editable ? (
-            <div className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 p-0.5 shadow-2xs">
+        {/* + Add a property / Formatting & Tools Toggle */}
+        {editable && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowExtraProperties((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium text-slate-400 hover:text-slate-700 hover:bg-slate-100/80 transition cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{showExtraProperties ? 'Hide properties' : 'Add a property'}</span>
+            </button>
+            {!showExtraProperties && (
               <button
                 type="button"
-                onClick={() => handleStepFontSize(-1)}
-                className="w-6 h-6 rounded-full flex items-center justify-center font-black text-slate-700 hover:bg-white hover:text-amber-600 hover:shadow-xs transition active:scale-95 cursor-pointer"
-                title="Decrease Text Size (A-)"
+                onClick={() => setShowExtraProperties(true)}
+                className="text-[11px] text-slate-400 hover:text-slate-600 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200/80 cursor-pointer"
               >
-                <span className="text-[11px] leading-none">A-</span>
+                {fontFamily} · {fontSize || '16px'} · Schedule / Media
               </button>
-              <button
-                type="button"
-                onClick={() => setShowFontSizeDropdown(!showFontSizeDropdown)}
-                className="px-2 text-[11px] font-bold text-[#071B3B] hover:text-[#C59B27] cursor-pointer"
-                title="Click to select specific font size"
-              >
-                {fontSize || '16px'}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleStepFontSize(1)}
-                className="w-6 h-6 rounded-full flex items-center justify-center font-black text-slate-700 hover:bg-white hover:text-amber-600 hover:shadow-xs transition active:scale-95 cursor-pointer"
-                title="Increase Text Size (A+)"
-              >
-                <span className="text-[11px] leading-none">A+</span>
-              </button>
-            </div>
-          ) : (
-            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-bold text-[11px]">
-              {fontSize || '16px'}
-            </span>
-          )}
+            )}
+          </div>
+        )}
 
-          {/* Quick Font Size Dropdown Popover */}
-          {showFontSizeDropdown && editable && (
-            <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-32 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 max-h-48 overflow-y-auto">
-              <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                Select Size
-              </div>
-              {FONT_SIZE_STEPS.map((sz) => (
+        {/* Expandable Typography, Schedule, Media & Embed Controls */}
+        {(showExtraProperties || !editable) && (
+          <div className="pt-2 flex flex-wrap items-center gap-3">
+            {/* Title Font Selector */}
+            <div className="flex items-center gap-1.5">
+              <Type className="w-3.5 h-3.5 text-indigo-600" />
+              <span className="font-semibold text-slate-500">Title Font:</span>
+              {editable ? (
                 <button
-                  key={sz}
                   type="button"
                   onClick={() => {
-                    if (onFontSizeChange) onFontSizeChange(sz);
-                    setShowFontSizeDropdown(false);
+                    setFontPickerTarget('title');
+                    setShowFontPicker(true);
                   }}
-                  className={`w-full text-left px-3 py-1 text-xs flex items-center justify-between hover:bg-amber-50 ${
-                    fontSize === sz ? 'font-bold text-[#C59B27] bg-amber-50/60' : 'text-slate-700'
+                  className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-indigo-50 hover:border-indigo-300 text-[#071B3B] font-bold text-[11px] transition cursor-pointer flex items-center gap-1.5 border border-slate-200"
+                  title="Change title font or add from Google Fonts"
+                >
+                  <span style={{ fontFamily: `'${fontFamily}', sans-serif` }}>{fontFamily}</span>
+                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                </button>
+              ) : (
+                <span
+                  className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-bold text-[11px]"
+                  style={{ fontFamily: `'${fontFamily}', sans-serif` }}
+                >
+                  {fontFamily}
+                </span>
+              )}
+            </div>
+
+            {/* Content Font Selector */}
+            <div className="flex items-center gap-1.5">
+              <Type className="w-3.5 h-3.5 text-amber-600" />
+              <span className="font-semibold text-slate-500">Content Font:</span>
+              {editable ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFontPickerTarget('content');
+                    setShowFontPicker(true);
+                  }}
+                  className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-amber-50 hover:border-amber-300 text-[#071B3B] font-bold text-[11px] transition cursor-pointer flex items-center gap-1.5 border border-slate-200"
+                  title="Change body/content font or add from Google Fonts"
+                >
+                  <span style={{ fontFamily: `'${contentFontFamily || fontFamily}', sans-serif` }}>
+                    {contentFontFamily || fontFamily}
+                  </span>
+                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                </button>
+              ) : (
+                <span
+                  className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-bold text-[11px]"
+                  style={{ fontFamily: `'${contentFontFamily || fontFamily}', sans-serif` }}
+                >
+                  {contentFontFamily || fontFamily}
+                </span>
+              )}
+            </div>
+
+            {/* Text Size Stepper (- / +) */}
+            <div className="relative flex items-center gap-1.5" ref={fontSizeDropdownRef}>
+              <span className="font-semibold text-slate-500 text-[11px]">Size:</span>
+              {editable ? (
+                <div className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 p-0.5 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => handleStepFontSize(-1)}
+                    className="w-6 h-6 rounded-full flex items-center justify-center font-black text-slate-700 hover:bg-white hover:text-amber-600 hover:shadow-xs transition active:scale-95 cursor-pointer"
+                    title="Decrease Text Size (A-)"
+                  >
+                    <span className="text-[11px] leading-none">A-</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFontSizeDropdown(!showFontSizeDropdown)}
+                    className="px-2 text-[11px] font-bold text-[#071B3B] hover:text-[#C59B27] cursor-pointer"
+                    title="Click to select specific font size"
+                  >
+                    {fontSize || '16px'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepFontSize(1)}
+                    className="w-6 h-6 rounded-full flex items-center justify-center font-black text-slate-700 hover:bg-white hover:text-amber-600 hover:shadow-xs transition active:scale-95 cursor-pointer"
+                    title="Increase Text Size (A+)"
+                  >
+                    <span className="text-[11px] leading-none">A+</span>
+                  </button>
+                </div>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#071B3B] font-bold text-[11px]">
+                  {fontSize || '16px'}
+                </span>
+              )}
+
+              {/* Quick Font Size Dropdown Popover */}
+              {showFontSizeDropdown && editable && (
+                <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 w-32 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 max-h-48 overflow-y-auto">
+                  <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Select Size
+                  </div>
+                  {FONT_SIZE_STEPS.map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => {
+                        if (onFontSizeChange) onFontSizeChange(sz);
+                        setShowFontSizeDropdown(false);
+                      }}
+                      className={`w-full text-left px-3 py-1 text-xs flex items-center justify-between hover:bg-amber-50 ${
+                        fontSize === sz ? 'font-bold text-[#C59B27] bg-amber-50/60' : 'text-slate-700'
+                      }`}
+                    >
+                      <span>{sz}</span>
+                      {fontSize === sz && <span className="text-amber-600 font-bold">✓</span>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Schedule */}
+            {editable && onToggleSchedule && (
+              <div className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#C59B27]" />
+                <span className="font-semibold text-slate-500">Schedule:</span>
+                <button
+                  type="button"
+                  onClick={onToggleSchedule}
+                  className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] transition cursor-pointer flex items-center gap-1 ${
+                    hasSchedule
+                      ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                      : 'bg-slate-100 hover:bg-slate-200 text-[#071B3B]'
                   }`}
                 >
-                  <span>{sz}</span>
-                  {fontSize === sz && <span className="text-amber-600 font-bold">✓</span>}
+                  {hasSchedule ? '📅 Scheduled (Edit)' : '+ Date & Time'}
                 </button>
-              ))}
-            </div>
-          )}
-        </div>
+              </div>
+            )}
 
-        {/* Schedule */}
-        {editable && onToggleSchedule && (
-          <div className="flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-[#C59B27]" />
-            <span className="font-semibold text-slate-500">Schedule:</span>
-            <button
-              type="button"
-              onClick={onToggleSchedule}
-              className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] transition cursor-pointer flex items-center gap-1 ${
-                hasSchedule
-                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                  : 'bg-slate-100 hover:bg-slate-200 text-[#071B3B]'
-              }`}
-            >
-              {hasSchedule ? '📅 Scheduled (Edit)' : '+ Date & Time'}
-            </button>
+            {/* Media Attachments */}
+            {editable && onToggleMedia && (
+              <div className="flex items-center gap-1.5">
+                <Paperclip className="w-3.5 h-3.5 text-slate-400" />
+                <span className="font-semibold text-slate-500">Media:</span>
+                <button
+                  type="button"
+                  onClick={onToggleMedia}
+                  className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#071B3B] font-bold text-[11px] transition cursor-pointer flex items-center gap-1"
+                >
+                  {hasMedia ? 'Attached (View)' : '+ Attach Media'}
+                </button>
+              </div>
+            )}
+
+            {/* Embed / Link Preview */}
+            {editable && onOpenEmbed && (
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#C59B27]" />
+                <button
+                  type="button"
+                  onClick={onOpenEmbed}
+                  className="px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-[#071B3B] border border-[#C59B27]/40 font-bold text-[11px] transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                >
+                  <LinkIcon className="w-3 h-3 text-[#C59B27]" />
+                  <span>+ Embed / Link Preview</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
-
-        {/* Media Attachments */}
-        {editable && onToggleMedia && (
-          <div className="flex items-center gap-1.5">
-            <Paperclip className="w-3.5 h-3.5 text-slate-400" />
-            <span className="font-semibold text-slate-500">Media:</span>
-            <button
-              type="button"
-              onClick={onToggleMedia}
-              className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#071B3B] font-bold text-[11px] transition cursor-pointer flex items-center gap-1"
-            >
-              {hasMedia ? 'Attached (View)' : '+ Attach Media'}
-            </button>
-          </div>
-        )}
-
-        {/* Embed / Link Preview */}
-        {editable && onOpenEmbed && (
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#C59B27]" />
-            <button
-              type="button"
-              onClick={onOpenEmbed}
-              className="px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-[#071B3B] border border-[#C59B27]/40 font-bold text-[11px] transition cursor-pointer flex items-center gap-1 shadow-2xs"
-            >
-              <LinkIcon className="w-3 h-3 text-[#C59B27]" />
-              <span>+ Embed / Link Preview</span>
-            </button>
-          </div>
-        )}
-
-        <div className="flex items-center gap-1.5 ml-auto text-[11px] text-slate-400">
-          <Calendar className="w-3.5 h-3.5" />
-          <span>Today</span>
-        </div>
       </div>
 
       {/* Font Picker Modal */}

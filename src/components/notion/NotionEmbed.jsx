@@ -13,6 +13,7 @@ import {
 /**
  * Helper to identify embed type and clean URLs
  */
+// eslint-disable-next-line react-refresh/only-export-components
 export function getEmbedInfo(url = '') {
   if (!url) return { type: 'unknown', url: '' };
 
@@ -127,17 +128,22 @@ export default function NotionEmbed({
   title = 'Embedded Content',
   height = 450,
   aspectRatio: propAspectRatio = '',
+  customWidth = '',
+  align = 'center',
   allowFullscreen = true,
   className = '',
 }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [detectedRatio, setDetectedRatio] = useState('');
+  const [detectedRatioState, setDetectedRatioState] = useState({ url: '', ratio: '' });
+  const detectedRatio = detectedRatioState.url === url ? detectedRatioState.ratio : '';
+  const sizedStyle = customWidth ? { width: customWidth, maxWidth: '100%' } : undefined;
+  const alignClass =
+    align === 'left' ? 'mr-auto ml-0' : align === 'right' ? 'ml-auto mr-0' : 'mx-auto';
 
   const info = url ? getEmbedInfo(url) : { type: 'unknown', url: '' };
 
   useEffect(() => {
-    setDetectedRatio('');
     if (!url || propAspectRatio) return;
     if (info.type !== 'youtube' && info.type !== 'vimeo') return;
 
@@ -148,7 +154,10 @@ export default function NotionEmbed({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.width && data?.height && Number(data.width) > 0 && Number(data.height) > 0) {
-          setDetectedRatio(`${Number(data.width)} / ${Number(data.height)}`);
+          setDetectedRatioState({
+            url,
+            ratio: `${Number(data.width)} / ${Number(data.height)}`,
+          });
         }
       })
       .catch(() => {});
@@ -158,29 +167,35 @@ export default function NotionEmbed({
 
   if (!url) return null;
 
-  // 1. Image Embed (Preserve exact natural dimensions within container)
+  // 1. Image Embed (Preserve exact natural dimensions unless customWidth set)
   if (info.type === 'image') {
     return (
-      <figure className={`my-5 w-fit max-w-full mx-auto rounded-xl overflow-hidden border border-slate-200/80 ${className}`}>
+      <figure
+        style={sizedStyle}
+        className={`my-5 ${customWidth ? 'max-w-full' : 'w-fit max-w-full'} ${alignClass} rounded-xl overflow-hidden border border-slate-200/80 ${className}`}
+      >
         <img
           src={info.embedUrl}
           alt={title || 'Embedded Image'}
-          className="w-auto max-w-full h-auto block mx-auto"
+          className={`${customWidth ? 'w-full' : 'w-auto'} max-w-full h-auto block mx-auto`}
           loading="lazy"
         />
       </figure>
     );
   }
 
-  // 1b. Direct Video File Player (Preserve native video file dimensions)
+  // 1b. Direct Video File Player (Preserve native video dimensions unless customWidth set)
   if (info.type === 'video-file') {
     return (
-      <div className={`my-5 w-fit max-w-full mx-auto rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${className}`}>
+      <div
+        style={sizedStyle}
+        className={`my-5 ${customWidth ? 'max-w-full' : 'w-fit max-w-full'} ${alignClass} rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${className}`}
+      >
         <video
           src={info.embedUrl}
           controls
           playsInline
-          className="w-auto max-w-full max-h-[85vh] h-auto block mx-auto"
+          className={`${customWidth ? 'w-full' : 'w-auto'} max-w-full max-h-[85vh] h-auto block mx-auto`}
         />
       </div>
     );
@@ -196,8 +211,13 @@ export default function NotionEmbed({
 
     return (
       <div
-        className={`my-5 rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${
-          isPortraitVideo ? 'max-w-[400px] mx-auto w-full' : 'w-full'
+        style={sizedStyle}
+        className={`my-5 rounded-2xl overflow-hidden border border-slate-200/90 bg-black shadow-md ${alignClass} ${
+          customWidth
+            ? 'max-w-full'
+            : isPortraitVideo
+              ? 'max-w-[400px] w-full'
+              : 'w-full'
         } ${className}`}
       >
         <div className="w-full" style={{ aspectRatio: activeRatio }}>
@@ -217,7 +237,7 @@ export default function NotionEmbed({
   // 2. Audio Embed
   if (info.type === 'audio') {
     return (
-      <div className={`my-4 p-4 rounded-2xl bg-gradient-to-r from-[#071B3B] to-[#0F294A] text-white border border-[#1A3860] shadow-md space-y-2.5 ${className}`}>
+      <div style={sizedStyle} className={`my-4 p-4 rounded-2xl bg-gradient-to-r from-[#071B3B] to-[#0F294A] text-white border border-[#1A3860] shadow-md space-y-2.5 ${alignClass} ${className}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-amber-400/20 text-[#F4B942] flex items-center justify-center">
@@ -247,7 +267,7 @@ export default function NotionEmbed({
   // 3. Spotify Embed
   if (info.type === 'spotify') {
     return (
-      <div className={`my-4 rounded-2xl overflow-hidden shadow-md border border-slate-200 ${className}`}>
+      <div style={sizedStyle} className={`my-4 rounded-2xl overflow-hidden shadow-md border border-slate-200 ${alignClass} ${className}`}>
         <iframe
           src={info.embedUrl}
           width="100%"
@@ -264,7 +284,7 @@ export default function NotionEmbed({
   // 4. PDF or Google Doc Embed
   if (info.type === 'pdf' || info.type === 'google-doc') {
     return (
-      <div className={`my-4 rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-md ${isFullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''} ${className}`}>
+      <div style={isFullscreen ? undefined : sizedStyle} className={`my-4 rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-md ${alignClass} ${isFullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''} ${className}`}>
         {/* Frame Toolbar */}
         <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 text-slate-700 font-bold">
@@ -318,7 +338,7 @@ export default function NotionEmbed({
 
   // 5. Interactive Live Website / App / Form Embed
   return (
-    <div className={`my-4 rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-md ${isFullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''} ${className}`}>
+    <div style={isFullscreen ? undefined : sizedStyle} className={`my-4 rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-md ${alignClass} ${isFullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''} ${className}`}>
       {/* Frame Toolbar */}
       <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs">
         <div className="flex items-center gap-2 text-slate-700 font-bold truncate">

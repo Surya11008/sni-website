@@ -79,6 +79,49 @@ export default function RichContentRenderer({
           const tag = el.tagName?.toLowerCase();
           const trimmedText = (el.textContent || '').trim();
 
+          // 0. Custom SNI Resizable Embed / Bookmark blocks saved from NotionEditor
+          const sniEmbedType =
+            el.getAttribute('data-sni-embed') ||
+            el.querySelector?.('[data-sni-embed]')?.getAttribute('data-sni-embed');
+          if (sniEmbedType) {
+            const targetNode = el.hasAttribute('data-sni-embed')
+              ? el
+              : el.querySelector('[data-sni-embed]');
+            const rawUrl =
+              targetNode?.getAttribute('data-url') ||
+              targetNode?.querySelector('a')?.getAttribute('href') ||
+              '';
+            const customWidth = targetNode?.getAttribute('data-width') || '';
+            const align = targetNode?.getAttribute('data-align') || 'center';
+            if (rawUrl) {
+              flushBuffer(`html-${idx}`);
+              segments.push({
+                type: sniEmbedType === 'bookmark' ? 'bookmark' : 'embed',
+                url: rawUrl,
+                customWidth,
+                align,
+                key: `sni-${idx}`,
+              });
+              return;
+            }
+          }
+
+          // 0b. Notion Callout block
+          if (el.hasAttribute('data-sni-callout')) {
+            const icon = el.getAttribute('data-icon') || '💡';
+            const tone = el.getAttribute('data-tone') || 'slate';
+            const innerHtml = el.innerHTML || '';
+            flushBuffer(`html-${idx}`);
+            segments.push({
+              type: 'callout',
+              icon,
+              tone,
+              html: innerHtml,
+              key: `callout-${idx}`,
+            });
+            return;
+          }
+
           // 1. Direct <video> or BlockNote video block container
           const videoEl = tag === 'video' ? el : el.querySelector?.('video');
           if (videoEl) {
@@ -184,11 +227,13 @@ export default function RichContentRenderer({
           }
           #${rendererId} .rich-html-chunk img {
             border-radius: 0.75rem;
-            width: auto;
             max-width: 100%;
             height: auto;
             margin: 1.5rem auto;
             display: block;
+          }
+          #${rendererId} .rich-html-chunk img:not([width]):not([style*="width"]) {
+            width: auto;
           }
           #${rendererId} .rich-html-chunk video {
             border-radius: 0.75rem;
@@ -199,7 +244,24 @@ export default function RichContentRenderer({
             margin: 1.5rem auto;
             display: block;
           }
-          #${rendererId} .rich-html-chunk a {
+          #${rendererId} .rich-html-chunk a[data-sni-mention="true"] {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.1rem 0.5rem;
+            border-radius: 0.45rem;
+            background: #f1f5f9 !important;
+            border: 1px solid #e2e8f0;
+            color: #0f172a;
+            text-decoration: none;
+            font-size: 0.92em;
+            font-weight: 600;
+            vertical-align: baseline;
+          }
+          #${rendererId} .rich-html-chunk a[data-sni-mention="true"]:hover {
+            background: #e2e8f0 !important;
+          }
+          #${rendererId} .rich-html-chunk a:not([data-sni-mention="true"]) {
             color: #0F294A;
             text-decoration: underline;
             font-weight: 600;
@@ -232,14 +294,52 @@ export default function RichContentRenderer({
           if (seg.type === 'embed') {
             return (
               <div key={seg.key} className="my-5">
-                <NotionEmbed url={seg.url} aspectRatio={seg.aspectRatio || ''} />
+                <NotionEmbed
+                  url={seg.url}
+                  aspectRatio={seg.aspectRatio || ''}
+                  customWidth={seg.customWidth || ''}
+                  align={seg.align || 'center'}
+                />
               </div>
             );
           }
           if (seg.type === 'bookmark') {
             return (
-              <div key={seg.key} className="my-5">
+              <div
+                key={seg.key}
+                className={`my-5 ${
+                  seg.align === 'right'
+                    ? 'ml-auto mr-0'
+                    : seg.align === 'center'
+                      ? 'mx-auto'
+                      : 'mr-auto ml-0'
+                }`}
+                style={seg.customWidth ? { width: seg.customWidth, maxWidth: '100%' } : undefined}
+              >
                 <NotionLinkPreview url={seg.url} />
+              </div>
+            );
+          }
+          if (seg.type === 'callout') {
+            const toneStyles = {
+              blue: 'bg-sky-50/90 border-sky-200 text-slate-800',
+              amber: 'bg-amber-50/90 border-amber-200 text-slate-900',
+              emerald: 'bg-emerald-50/90 border-emerald-200 text-slate-800',
+              rose: 'bg-rose-50/90 border-rose-200 text-slate-800',
+              slate: 'bg-slate-50 border-slate-200 text-slate-800',
+            };
+            return (
+              <div
+                key={seg.key}
+                className={`my-5 flex items-start gap-3.5 px-4 py-3.5 rounded-xl border ${
+                  toneStyles[seg.tone] || toneStyles.slate
+                }`}
+              >
+                <span className="text-xl leading-none select-none shrink-0 mt-0.5">{seg.icon}</span>
+                <div
+                  className="rich-html-chunk flex-1 min-w-0"
+                  dangerouslySetInnerHTML={{ __html: seg.html }}
+                />
               </div>
             );
           }
