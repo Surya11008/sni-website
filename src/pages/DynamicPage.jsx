@@ -941,8 +941,8 @@ export default function DynamicPage() {
       {/* 2. Main Content Area */}
       <div className="w-full max-w-[1720px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 pt-4 sm:pt-5 pb-12 space-y-5">
 
-        {/* Clean, Lightweight Top Header for Subpages & Folder Overviews */}
-        {!activeArticle && !isFormOpen && (
+        {/* Clean, Lightweight Top Header for Folder Overviews */}
+        {subpages.length > 0 && !activeArticle && !isFormOpen && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
             <div>
               {/* Breadcrumb */}
