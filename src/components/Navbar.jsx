@@ -150,7 +150,7 @@ export default function Navbar() {
     isPagePermitted,
   } = useAuth();
   const { t, isTelugu, toggleLanguage } = useLanguage();
-  const { portalStructure, saveCategoryOrder } = usePortal();
+  const { portalStructure, saveCategoryOrder, getSubpages } = usePortal();
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -331,7 +331,7 @@ export default function Navbar() {
     return results.slice(0, 10);
   }, [searchQuery, visibleCategories, isTelugu, isPagePermitted]);
 
-  const wholeServices = [
+  const ecosystemServices = useMemo(() => [
     {
       name: 'Star Galaxy',
       url: 'https://star.sni.org.in',
@@ -374,61 +374,108 @@ export default function Navbar() {
       color: 'text-violet-600 bg-violet-50',
       external: false,
     },
-    ...visibleCategories.map((cat) => ({
-      name: isTelugu ? cat.titleTe || cat.titleEn : cat.titleEn || cat.titleTe,
-      url: cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`,
-      iconName: cat.iconName || 'Folder',
-      color: 'text-[#0F294A] bg-slate-100',
-      external: false,
-      isRoute: true,
-    })),
-    {
-      name: 'New Songs',
-      url: '/page/worship/new-songs',
-      iconName: 'Music',
-      color: 'text-amber-700 bg-amber-50',
-      external: false,
-      isRoute: true,
-    },
-    {
-      name: 'Sermons',
-      url: '/page/worship/sermons',
-      iconName: 'Tv',
-      color: 'text-blue-700 bg-blue-50',
-      external: false,
-      isRoute: true,
-    },
-    {
-      name: 'Yearly Feasts',
-      url: '/page/worship/yearly-feasts',
-      iconName: 'Sparkles',
-      color: 'text-purple-700 bg-purple-50',
-      external: false,
-      isRoute: true,
-    },
-    {
-      name: 'Weekly Feasts',
-      url: '/page/worship/weekly-feasts',
-      iconName: 'SunMedium',
-      color: 'text-orange-700 bg-orange-50',
-      external: false,
-      isRoute: true,
-    },
-    {
-      name: 'Schedule',
-      url: '/page/home/schedule',
-      iconName: 'Clock',
-      color: 'text-teal-700 bg-teal-50',
-      external: false,
-      isRoute: true,
-    },
-  ];
+  ], []);
 
-  const filteredWholeServices = useMemo(() => {
+  const wholeServiceTree = useMemo(() => {
     const q = wholeServiceSearch.trim().toLowerCase();
-    if (!q) return wholeServices;
-    return wholeServices.filter((s) => s.name.toLowerCase().includes(q));
-  }, [wholeServiceSearch, visibleCategories, isTelugu]);
+
+    const filteredApps = !q
+      ? ecosystemServices
+      : ecosystemServices.filter((s) => s.name.toLowerCase().includes(q));
+
+    const getOrderedChildren = (catSlug, parentSlug, pool) => {
+      if (getSubpages) {
+        return getSubpages(catSlug, parentSlug).filter((p) =>
+          typeof isPagePermitted === 'function' ? isPagePermitted(catSlug, p) : true
+        );
+      }
+      return pool.filter(
+        (p) => (p.parentPageSlug || '').toLowerCase() === (parentSlug || '').toLowerCase()
+      );
+    };
+
+    const buildNode = (catSlug, page, pool, visited = new Set()) => {
+      if (!page?.pageSlug) return null;
+      const low = page.pageSlug.toLowerCase();
+      if (visited.has(low)) return null;
+      const nextVisited = new Set(visited);
+      nextVisited.add(low);
+
+      const title = page.title || (isTelugu ? page.titleTe || page.titleEn : page.titleEn || page.titleTe) || page.pageSlug;
+      const rawChildren = getOrderedChildren(catSlug, page.pageSlug, pool);
+      const childNodes = rawChildren
+        .map((c) => buildNode(catSlug, c, pool, nextVisited))
+        .filter(Boolean);
+
+      const selfMatches =
+        !q ||
+        title.toLowerCase().includes(q) ||
+        low.includes(q);
+
+      if (!selfMatches && childNodes.length === 0) return null;
+
+      return {
+        pageSlug: page.pageSlug,
+        title,
+        externalUrl: page.externalUrl || null,
+        url: page.externalUrl || `/page/${catSlug}/${page.pageSlug}`,
+        iconName: page.iconName || 'FileText',
+        children: childNodes,
+      };
+    };
+
+    const countNodes = (nodes) =>
+      nodes.reduce((sum, n) => sum + 1 + countNodes(n.children || []), 0);
+
+    let totalPageCount = 0;
+    const categoryGroups = [];
+
+    for (const cat of visibleCategories) {
+      const catTitle = isTelugu ? cat.titleTe || cat.titleEn : cat.titleEn || cat.titleTe;
+      const catAllowedPages = (cat.pages || []).filter((p) =>
+        typeof isPagePermitted === 'function' ? isPagePermitted(cat.categorySlug, p) : true
+      );
+      const rootPages = catAllowedPages.filter((p) => !p.parentPageSlug);
+      const treeNodes = rootPages
+        .map((rp) => buildNode(cat.categorySlug, rp, catAllowedPages))
+        .filter(Boolean);
+
+      const catMatches =
+        !q ||
+        catTitle.toLowerCase().includes(q) ||
+        (cat.categorySlug || '').toLowerCase().includes(q);
+
+      if (!catMatches && treeNodes.length === 0) continue;
+
+      // If category itself matched search with 0 narrowed nodes, show all its root pages
+      const finalNodes =
+        treeNodes.length === 0 && catMatches && q
+          ? rootPages.map((rp) => buildNode(cat.categorySlug, { ...rp }, catAllowedPages)).filter(Boolean)
+          : treeNodes;
+
+      totalPageCount += 1 + countNodes(treeNodes);
+      categoryGroups.push({
+        categorySlug: cat.categorySlug,
+        title: catTitle,
+        iconName: cat.iconName || 'Folder',
+        url: cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`,
+        pages: finalNodes.length > 0 ? finalNodes : rootPages.map((rp) => ({
+          pageSlug: rp.pageSlug,
+          title: rp.title || (isTelugu ? rp.titleTe || rp.titleEn : rp.titleEn || rp.titleTe),
+          externalUrl: rp.externalUrl || null,
+          url: rp.externalUrl || `/page/${cat.categorySlug}/${rp.pageSlug}`,
+          iconName: rp.iconName || 'FileText',
+          children: [],
+        })),
+      });
+    }
+
+    return {
+      apps: filteredApps,
+      categories: categoryGroups,
+      totalCount: filteredApps.length + totalPageCount,
+    };
+  }, [wholeServiceSearch, ecosystemServices, visibleCategories, getSubpages, isPagePermitted, isTelugu]);
 
   return (
     <header className="sticky top-0 z-50 font-sans shadow-xs">
@@ -481,16 +528,16 @@ export default function Navbar() {
 
                 {/* WATV-Style White Multi-Column Whole Service Mega-Menu */}
                 {wholeServiceOpen && (
-                  <div className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full sm:mt-2 w-[calc(100vw-16px)] sm:w-[680px] md:w-[780px] rounded-2xl overflow-hidden shadow-[0_24px_60px_rgba(15,41,74,0.22)] border border-slate-200 z-50 animate-in fade-in zoom-in-95 duration-150 bg-[#F8FAFC]">
+                  <div className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full sm:mt-2 w-[calc(100vw-16px)] sm:w-[740px] md:w-[860px] lg:w-[960px] max-w-[96vw] rounded-2xl overflow-hidden shadow-[0_24px_60px_rgba(15,41,74,0.22)] border border-slate-200 z-50 animate-in fade-in zoom-in-95 duration-150 bg-[#F8FAFC]">
                     {/* Top Search & Header Row */}
                     <div className="bg-white px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-200">
-                      <div className="relative flex-1 max-w-xs">
+                      <div className="relative flex-1 max-w-sm">
                         <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           value={wholeServiceSearch}
                           onChange={(e) => setWholeServiceSearch(e.target.value)}
-                          placeholder="Search services..."
+                          placeholder={isTelugu ? 'అన్ని పేజీలు & సర్వీసులలో వెతకండి...' : 'Search all pages, subpages & services...'}
                           className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
                         />
                       </div>
@@ -499,6 +546,9 @@ export default function Navbar() {
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
                           <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />
                           <span>Whole Service</span>
+                          <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
+                            {wholeServiceTree.totalCount}
+                          </span>
                         </span>
                         <button
                           type="button"
@@ -511,57 +561,133 @@ export default function Navbar() {
                       </div>
                     </div>
 
-                    {/* Multi-Column Light Tiles Grid */}
-                    <div className="p-4 max-h-[65vh] overflow-y-auto">
-                      <div className="flex items-center justify-between mb-3 px-0.5">
-                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                          SNI Services &amp; Portals ({filteredWholeServices.length})
-                        </span>
-                      </div>
-
-                      {filteredWholeServices.length === 0 ? (
-                        <p className="text-center py-8 text-xs text-slate-500">
-                          No matching services found.
+                    {/* Multi-Section Formatted All-Pages & Services Directory */}
+                    <div className="p-4 sm:p-5 max-h-[72vh] overflow-y-auto space-y-5">
+                      {wholeServiceTree.apps.length === 0 && wholeServiceTree.categories.length === 0 ? (
+                        <p className="text-center py-10 text-xs text-slate-500">
+                          No matching pages or services found.
                         </p>
                       ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                          {filteredWholeServices.map((svc) => {
-                            const IconComp = svc.icon;
-                            return (
-                              <button
-                                key={`${svc.name}-${svc.url}`}
-                                type="button"
-                                onClick={() => {
-                                  setWholeServiceOpen(false);
-                                  if (svc.isRoute) {
-                                    window.location.href = svc.url;
-                                  } else {
-                                    launchEcosystemApp(svc.url, currentUser, userProfile);
-                                  }
-                                }}
-                                className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-slate-300 shadow-2xs text-left transition cursor-pointer group"
-                              >
-                                <div
-                                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                                    svc.color || 'bg-slate-100 text-slate-700'
-                                  }`}
-                                >
-                                  {IconComp ? (
-                                    <IconComp className="w-3.5 h-3.5" />
-                                  ) : (
-                                    <PortalIcon name={svc.iconName} className="w-3.5 h-3.5" />
-                                  )}
-                                </div>
-                                <span className="text-xs font-semibold text-slate-800 group-hover:text-slate-950 truncate flex-1">
-                                  {svc.name}
-                                </span>
-                                {svc.external && (
-                                  <ArrowUpRight className="w-3 h-3 text-slate-400 shrink-0" />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
+                        <>
+                          {/* 1. SNI Ecosystem Apps & Portals */}
+                          {wholeServiceTree.apps.length > 0 && (
+                            <div>
+                              <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-0.5">
+                                {isTelugu ? 'SNI పోర్టల్స్ & టూల్స్' : 'Services & Portals'}
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                                {wholeServiceTree.apps.map((svc) => {
+                                  const IconComp = svc.icon;
+                                  return (
+                                    <button
+                                      key={`${svc.name}-${svc.url}`}
+                                      type="button"
+                                      onClick={() => {
+                                        setWholeServiceOpen(false);
+                                        launchEcosystemApp(svc.url, currentUser, userProfile);
+                                      }}
+                                      className="flex items-center gap-2 p-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-slate-300 shadow-2xs text-left transition cursor-pointer group"
+                                    >
+                                      <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${svc.color}`}>
+                                        <IconComp className="w-3.5 h-3.5" />
+                                      </div>
+                                      <span className="text-[11.5px] font-semibold text-slate-800 group-hover:text-slate-950 truncate flex-1">
+                                        {svc.name}
+                                      </span>
+                                      {svc.external && (
+                                        <ArrowUpRight className="w-3 h-3 text-slate-400 shrink-0" />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* 2. Formatted Category & Multi-Level Page Directory */}
+                          {wholeServiceTree.categories.length > 0 && (
+                            <div>
+                              <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-0.5">
+                                {isTelugu ? 'అన్ని విభాగాలు & పేజీలు' : 'All Categories & Pages'}
+                              </div>
+
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 items-start">
+                                {wholeServiceTree.categories.map((cat) => {
+                                  const renderTreeNodes = (nodes, depth = 0) => (
+                                    <ul className={depth === 0 ? 'space-y-1.5' : 'mt-1 pl-2.5 ml-1 border-l border-slate-200 space-y-1'}>
+                                      {nodes.map((node) => (
+                                        <li key={node.pageSlug}>
+                                          {node.externalUrl ? (
+                                            <a
+                                              href={node.externalUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              onClick={() => setWholeServiceOpen(false)}
+                                              className={`inline-flex items-center gap-1 hover:text-[#0F294A] hover:underline transition leading-snug ${
+                                                depth === 0
+                                                  ? 'text-xs font-semibold text-slate-800'
+                                                  : depth === 1
+                                                  ? 'text-[11.5px] font-medium text-slate-600'
+                                                  : 'text-[11px] text-slate-500'
+                                              }`}
+                                            >
+                                              <span>{node.title}</span>
+                                              <ExternalLink className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                                            </a>
+                                          ) : (
+                                            <Link
+                                              to={node.url}
+                                              onClick={(e) => handleNavClick(e, node.url)}
+                                              className={`inline-block hover:text-[#0F294A] hover:underline transition leading-snug ${
+                                                depth === 0
+                                                  ? 'text-xs font-semibold text-slate-800'
+                                                  : depth === 1
+                                                  ? 'text-[11.5px] font-medium text-slate-600'
+                                                  : 'text-[11px] text-slate-500'
+                                              }`}
+                                            >
+                                              {node.title}
+                                            </Link>
+                                          )}
+                                          {node.children && node.children.length > 0 && renderTreeNodes(node.children, depth + 1)}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  );
+
+                                  return (
+                                    <div
+                                      key={cat.categorySlug}
+                                      className="rounded-xl bg-white border border-slate-200/90 p-3.5 shadow-2xs space-y-2.5"
+                                    >
+                                      <Link
+                                        to={cat.url}
+                                        onClick={(e) => handleNavClick(e, cat.url)}
+                                        className="flex items-center justify-between pb-2 border-b border-slate-100 group"
+                                      >
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <div className="w-6 h-6 rounded-md bg-slate-900 text-white flex items-center justify-center shrink-0">
+                                            <PortalIcon name={cat.iconName} className="w-3.5 h-3.5" />
+                                          </div>
+                                          <span className="text-xs font-bold text-slate-900 group-hover:text-[#0F294A] truncate">
+                                            {cat.title}
+                                          </span>
+                                        </div>
+                                        <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-900 group-hover:translate-x-0.5 transition shrink-0" />
+                                      </Link>
+
+                                      {cat.pages.length > 0 ? (
+                                        renderTreeNodes(cat.pages, 0)
+                                      ) : (
+                                        <p className="text-[11px] text-slate-400 italic">No subpages</p>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
