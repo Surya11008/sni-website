@@ -1,8 +1,9 @@
 import React from 'react';
 import { insertOrUpdateBlockForSlashMenu } from '@blocknote/core';
 import { getDefaultReactSlashMenuItems } from '@blocknote/react';
-import { getMultiColumnSlashMenuItems } from '@blocknote/xl-multi-column';
+import { insertColumnList, getMultiColumnSlashMenuItems } from '@blocknote/xl-multi-column';
 import {
+  ArrowRight,
   AtSign,
   Bookmark,
   Calendar,
@@ -13,6 +14,8 @@ import {
   Code2,
   Columns2,
   Columns3,
+  Columns4,
+  Copy,
   Database,
   ExternalLink,
   FileCode2,
@@ -44,6 +47,7 @@ import {
   Smile,
   Sparkles,
   Table2,
+  Trash2,
   Type,
   UserCheck,
   Volume2,
@@ -53,12 +57,48 @@ import type { NotionSlashMenuItem } from './NotionSlashMenu';
 
 export interface BuildSlashContext {
   editor: any;
+  pageId: string;
   authorName: string;
   onCreateSubpage: (kind: 'page' | 'database', viewType?: string) => void;
   onOpenPageLinkPicker: () => void;
+  onOpenMoveToPicker: () => void;
   onOpenUrlPrompt: (mode: 'embed' | 'bookmark', placeholder?: string) => void;
   onTriggerImport: (kind: 'csv' | 'markdown') => void;
 }
+
+function stripIds(block: any): any {
+  const { id: _id, children, ...rest } = block;
+  return {
+    ...rest,
+    children: Array.isArray(children) ? children.map(stripIds) : undefined,
+  };
+}
+
+const SLASH_TEXT_COLORS = [
+  { id: 'default', label: 'Default text', color: '#37352f', border: '#e5e7eb' },
+  { id: 'gray', label: 'Gray text', color: '#787774', border: '#e5e7eb' },
+  { id: 'brown', label: 'Brown text', color: '#9f6b53', border: '#e6d8d2' },
+  { id: 'orange', label: 'Orange text', color: '#d9730d', border: '#f5dec6' },
+  { id: 'yellow', label: 'Yellow text', color: '#cb912f', border: '#f3e5bf' },
+  { id: 'green', label: 'Green text', color: '#448361', border: '#cfe3d7' },
+  { id: 'blue', label: 'Blue text', color: '#337ea9', border: '#c9e0ee' },
+  { id: 'purple', label: 'Purple text', color: '#9065b0', border: '#e0d3eb' },
+  { id: 'pink', label: 'Pink text', color: '#c14c8a', border: '#efd1e1' },
+  { id: 'red', label: 'Red text', color: '#d44c47', border: '#f3cfce' },
+];
+
+const SLASH_BG_COLORS = [
+  { id: 'default', label: 'Default background', bg: '#ffffff', border: '#d4d4d8' },
+  { id: 'gray', label: 'Gray background', bg: '#f1f1ef', border: '#d4d4d8' },
+  { id: 'brown', label: 'Brown background', bg: '#f4eeee', border: '#e0d3ce' },
+  { id: 'orange', label: 'Orange background', bg: '#fbecdd', border: '#f3d4b8' },
+  { id: 'yellow', label: 'Yellow background', bg: '#fbf3db', border: '#f0dfae' },
+  { id: 'green', label: 'Green background', bg: '#edf3ec', border: '#c9e1cd' },
+  { id: 'blue', label: 'Blue background', bg: '#e7f3f8', border: '#bdddf0' },
+  { id: 'purple', label: 'Purple background', bg: '#f6f3f9', border: '#dfd2ec' },
+  { id: 'pink', label: 'Pink background', bg: '#faf1f5', border: '#ecc9db' },
+  { id: 'red', label: 'Red background', bg: '#fdebec', border: '#f2c8cb' },
+];
 
 function BrandBadge({
   label,
@@ -84,12 +124,27 @@ export function buildNotionSlashItems(
 ): NotionSlashMenuItem[] {
   const {
     editor: ed,
+    pageId,
     authorName,
     onCreateSubpage,
     onOpenPageLinkPicker,
+    onOpenMoveToPicker,
     onOpenUrlPrompt,
     onTriggerImport,
   } = ctx;
+
+  const currentBlock = ed.getTextCursorPosition()?.block;
+  const turnIntoBlock = (
+    targetType: string,
+    targetProps?: Record<string, string | number | boolean>
+  ) => {
+    const active = ed.getTextCursorPosition()?.block;
+    if (!active) return;
+    ed.updateBlock(active, {
+      type: targetType,
+      ...(targetProps ? { props: targetProps } : {}),
+    });
+  };
 
   const defaultItems = getDefaultReactSlashMenuItems(ed);
   const findDefault = (title: string) =>
@@ -803,6 +858,344 @@ export function buildNotionSlashItems(
       aliases: ['import markdown', 'md', 'txt', 'import text'],
       onItemClick: () => onTriggerImport('markdown'),
     },
+
+    // ================= TURN INTO =================
+    {
+      title: 'Text',
+      subtext: 'Turn block into plain text.',
+      group: 'Turn into',
+      icon: <Type className="w-4 h-4" />,
+      checked: currentBlock?.type === 'paragraph',
+      aliases: ['turn into text', 'paragraph'],
+      onItemClick: () => turnIntoBlock('paragraph'),
+    },
+    {
+      title: 'Heading 1',
+      subtext: 'Turn block into Heading 1.',
+      group: 'Turn into',
+      icon: <Heading1 className="w-4 h-4" />,
+      checked:
+        currentBlock?.type === 'heading' &&
+        currentBlock?.props?.level === 1 &&
+        !currentBlock?.props?.isToggleable,
+      aliases: ['turn into h1'],
+      onItemClick: () =>
+        turnIntoBlock('heading', { level: 1, isToggleable: false }),
+    },
+    {
+      title: 'Heading 2',
+      subtext: 'Turn block into Heading 2.',
+      group: 'Turn into',
+      icon: <Heading2 className="w-4 h-4" />,
+      checked:
+        currentBlock?.type === 'heading' &&
+        currentBlock?.props?.level === 2 &&
+        !currentBlock?.props?.isToggleable,
+      aliases: ['turn into h2'],
+      onItemClick: () =>
+        turnIntoBlock('heading', { level: 2, isToggleable: false }),
+    },
+    {
+      title: 'Heading 3',
+      subtext: 'Turn block into Heading 3.',
+      group: 'Turn into',
+      icon: <Heading3 className="w-4 h-4" />,
+      checked:
+        currentBlock?.type === 'heading' &&
+        currentBlock?.props?.level === 3 &&
+        !currentBlock?.props?.isToggleable,
+      aliases: ['turn into h3'],
+      onItemClick: () =>
+        turnIntoBlock('heading', { level: 3, isToggleable: false }),
+    },
+    {
+      title: 'Heading 4',
+      subtext: 'Turn block into Heading 4.',
+      group: 'Turn into',
+      icon: <Heading4 className="w-4 h-4" />,
+      checked:
+        currentBlock?.type === 'heading' &&
+        currentBlock?.props?.level === 4 &&
+        !currentBlock?.props?.isToggleable,
+      aliases: ['turn into h4'],
+      onItemClick: () =>
+        turnIntoBlock('heading', { level: 4, isToggleable: false }),
+    },
+    {
+      title: 'Page',
+      subtext: 'Turn into a nested sub-page.',
+      group: 'Turn into',
+      icon: <FileText className="w-4 h-4" />,
+      aliases: ['turn into page'],
+      onItemClick: () => onCreateSubpage('page'),
+    },
+    {
+      title: 'Page in',
+      subtext: 'Move block into another page.',
+      group: 'Turn into',
+      icon: <ExternalLink className="w-4 h-4" />,
+      hasChevron: true,
+      aliases: ['page in', 'move block'],
+      onItemClick: () => onOpenMoveToPicker(),
+    },
+    {
+      title: 'Bulleted list',
+      subtext: 'Turn block into bulleted list.',
+      group: 'Turn into',
+      icon: <List className="w-4 h-4" />,
+      checked: currentBlock?.type === 'bulletListItem',
+      aliases: ['turn into bullet'],
+      onItemClick: () => turnIntoBlock('bulletListItem'),
+    },
+    {
+      title: 'Numbered list',
+      subtext: 'Turn block into numbered list.',
+      group: 'Turn into',
+      icon: <ListOrdered className="w-4 h-4" />,
+      checked: currentBlock?.type === 'numberedListItem',
+      aliases: ['turn into numbered'],
+      onItemClick: () => turnIntoBlock('numberedListItem'),
+    },
+    {
+      title: 'To-do list',
+      subtext: 'Turn block into to-do item.',
+      group: 'Turn into',
+      icon: <CheckSquare className="w-4 h-4" />,
+      checked: currentBlock?.type === 'checkListItem',
+      aliases: ['turn into todo'],
+      onItemClick: () => turnIntoBlock('checkListItem'),
+    },
+    {
+      title: 'Toggle list',
+      subtext: 'Turn block into toggle item.',
+      group: 'Turn into',
+      icon: <ChevronRight className="w-4 h-4" />,
+      checked: currentBlock?.type === 'toggleListItem',
+      aliases: ['turn into toggle'],
+      onItemClick: () => turnIntoBlock('toggleListItem'),
+    },
+    {
+      title: 'Code',
+      subtext: 'Turn block into code snippet.',
+      group: 'Turn into',
+      icon: <Code className="w-4 h-4" />,
+      checked: currentBlock?.type === 'codeBlock',
+      aliases: ['turn into code'],
+      onItemClick: () => turnIntoBlock('codeBlock'),
+    },
+    {
+      title: 'Quote',
+      subtext: 'Turn block into quote.',
+      group: 'Turn into',
+      icon: <Quote className="w-4 h-4" />,
+      checked: currentBlock?.type === 'quote',
+      aliases: ['turn into quote'],
+      onItemClick: () => turnIntoBlock('quote'),
+    },
+    {
+      title: 'Callout',
+      subtext: 'Turn block into callout.',
+      group: 'Turn into',
+      icon: <Sparkles className="w-4 h-4" />,
+      checked: currentBlock?.type === 'sniCallout',
+      aliases: ['turn into callout'],
+      onItemClick: () =>
+        turnIntoBlock('sniCallout', { icon: '💡', tone: 'slate' }),
+    },
+    {
+      title: 'Block equation',
+      subtext: 'Turn into block equation.',
+      group: 'Turn into',
+      icon: <Sigma className="w-4 h-4" />,
+      checked: currentBlock?.type === 'sniEquation',
+      aliases: ['turn into equation'],
+      onItemClick: () => turnIntoBlock('sniEquation', { latex: '' }),
+    },
+    {
+      title: 'Toggle heading 1',
+      subtext: 'Turn into toggle heading 1.',
+      group: 'Turn into',
+      icon: <Heading1 className="w-4 h-4" />,
+      checked:
+        currentBlock?.type === 'heading' &&
+        currentBlock?.props?.level === 1 &&
+        !!currentBlock?.props?.isToggleable,
+      aliases: ['turn into toggle heading 1'],
+      onItemClick: () =>
+        turnIntoBlock('heading', { level: 1, isToggleable: true }),
+    },
+    {
+      title: 'Toggle heading 2',
+      subtext: 'Turn into toggle heading 2.',
+      group: 'Turn into',
+      icon: <Heading2 className="w-4 h-4" />,
+      checked:
+        currentBlock?.type === 'heading' &&
+        currentBlock?.props?.level === 2 &&
+        !!currentBlock?.props?.isToggleable,
+      aliases: ['turn into toggle heading 2'],
+      onItemClick: () =>
+        turnIntoBlock('heading', { level: 2, isToggleable: true }),
+    },
+    {
+      title: 'Toggle heading 3',
+      subtext: 'Turn into toggle heading 3.',
+      group: 'Turn into',
+      icon: <Heading3 className="w-4 h-4" />,
+      checked:
+        currentBlock?.type === 'heading' &&
+        currentBlock?.props?.level === 3 &&
+        !!currentBlock?.props?.isToggleable,
+      aliases: ['turn into toggle heading 3'],
+      onItemClick: () =>
+        turnIntoBlock('heading', { level: 3, isToggleable: true }),
+    },
+    {
+      title: 'Toggle heading 4',
+      subtext: 'Turn into toggle heading 4.',
+      group: 'Turn into',
+      icon: <Heading4 className="w-4 h-4" />,
+      checked:
+        currentBlock?.type === 'heading' &&
+        currentBlock?.props?.level === 4 &&
+        !!currentBlock?.props?.isToggleable,
+      aliases: ['toggle heading 4', 'th4'],
+      onItemClick: () =>
+        turnIntoBlock('heading', { level: 4, isToggleable: true }),
+    },
+    {
+      title: '2 columns',
+      subtext: 'Split into 2 columns.',
+      group: 'Turn into',
+      icon: <Columns2 className="w-4 h-4" />,
+      aliases: ['2 columns', 'two columns', 'col2'],
+      onItemClick: () => insertColumnList(ed, 2),
+    },
+    {
+      title: '3 columns',
+      subtext: 'Split into 3 columns.',
+      group: 'Turn into',
+      icon: <Columns3 className="w-4 h-4" />,
+      aliases: ['3 columns', 'three columns', 'col3'],
+      onItemClick: () => insertColumnList(ed, 3),
+    },
+    {
+      title: '4 columns',
+      subtext: 'Split into 4 columns.',
+      group: 'Turn into',
+      icon: <Columns4 className="w-4 h-4" />,
+      aliases: ['4 columns', 'four columns', 'col4'],
+      onItemClick: () => insertColumnList(ed, 4),
+    },
+    {
+      title: '5 columns',
+      subtext: 'Split into 5 columns.',
+      group: 'Turn into',
+      icon: <Columns4 className="w-4 h-4" />,
+      aliases: ['5 columns', 'five columns', 'col5'],
+      onItemClick: () => insertColumnList(ed, 5),
+    },
+
+    // ================= ACTIONS =================
+    {
+      title: 'Copy link to block',
+      subtext: 'Copy direct link to this block.',
+      group: 'Actions',
+      shortcut: 'Alt+⇧+L',
+      icon: <Link2 className="w-4 h-4" />,
+      aliases: ['copy link', 'block link'],
+      onItemClick: () => {
+        const active = ed.getTextCursorPosition()?.block;
+        if (active && navigator.clipboard) {
+          void navigator.clipboard.writeText(
+            `${window.location.origin}/?page=${pageId}#block-${active.id}`
+          );
+        }
+      },
+    },
+    {
+      title: 'Duplicate',
+      subtext: 'Duplicate current block.',
+      group: 'Actions',
+      shortcut: 'Ctrl+D',
+      icon: <Copy className="w-4 h-4" />,
+      aliases: ['duplicate', 'clone', 'copy block'],
+      onItemClick: () => {
+        const active = ed.getTextCursorPosition()?.block;
+        if (active) {
+          ed.insertBlocks([stripIds(active)], active, 'after');
+        }
+      },
+    },
+    {
+      title: 'Move to',
+      subtext: 'Move block to another page.',
+      group: 'Actions',
+      shortcut: 'Ctrl+⇧+P',
+      icon: <ArrowRight className="w-4 h-4" />,
+      aliases: ['move to', 'move block'],
+      onItemClick: () => onOpenMoveToPicker(),
+    },
+    {
+      title: 'Delete',
+      subtext: 'Delete current block.',
+      group: 'Actions',
+      shortcut: 'Del',
+      icon: <Trash2 className="w-4 h-4" />,
+      aliases: ['delete', 'remove'],
+      onItemClick: () => {
+        const active = ed.getTextCursorPosition()?.block;
+        if (active) {
+          ed.removeBlocks([active]);
+        }
+      },
+    },
+
+    // ================= TEXT COLOR =================
+    ...SLASH_TEXT_COLORS.map((c) => ({
+      title: c.label,
+      subtext: `Set text color to ${c.id}`,
+      group: 'Text color',
+      icon: (
+        <span
+          className="w-4 h-4 rounded-[4px] border flex items-center justify-center text-[10px] font-semibold leading-none shrink-0"
+          style={{ color: c.color, borderColor: c.border }}
+        >
+          A
+        </span>
+      ),
+      aliases: [c.label.toLowerCase(), `${c.id} color`, 'text color'],
+      onItemClick: () => {
+        const active = ed.getTextCursorPosition()?.block;
+        if (active && 'textColor' in (active.props || {})) {
+          ed.updateBlock(active, {
+            props: { ...active.props, textColor: c.id },
+          });
+        }
+      },
+    })),
+
+    // ================= BACKGROUND COLOR =================
+    ...SLASH_BG_COLORS.map((c) => ({
+      title: c.label,
+      subtext: `Set background highlight to ${c.id}`,
+      group: 'Background color',
+      icon: (
+        <span
+          className="w-4 h-4 rounded-[4px] border shrink-0"
+          style={{ backgroundColor: c.bg, borderColor: c.border }}
+        />
+      ),
+      aliases: [c.label.toLowerCase(), `${c.id} background`, 'highlight', 'bg'],
+      onItemClick: () => {
+        const active = ed.getTextCursorPosition()?.block;
+        if (active && 'backgroundColor' in (active.props || {})) {
+          ed.updateBlock(active, {
+            props: { ...active.props, backgroundColor: c.id },
+          });
+        }
+      },
+    })),
   ];
 
   return items;

@@ -543,7 +543,7 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
   const [urlPromptMode, setUrlPromptMode] = useState<'embed' | 'bookmark' | null>(null);
   const [urlPromptPlaceholder, setUrlPromptPlaceholder] = useState('Paste a YouTube, Vimeo, or web link (https://...)');
   const [promptUrl, setPromptUrl] = useState('');
-  const [pagePickerOpen, setPagePickerOpen] = useState(false);
+  const [pagePickerMode, setPagePickerMode] = useState<'link' | 'move' | null>(null);
   const [pagePickerQuery, setPagePickerQuery] = useState('');
   const [importKind, setImportKind] = useState<'csv' | 'markdown'>('markdown');
   const promptTargetBlockIdRef = useRef<string | null>(null);
@@ -913,13 +913,20 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
     (ed: any) =>
       buildNotionSlashItems({
         editor: ed,
+        pageId: page.id,
         authorName: settings.name || 'Surya',
         onCreateSubpage: handleCreateSubpage,
         onOpenPageLinkPicker: () => {
           promptTargetBlockIdRef.current =
             ed.getTextCursorPosition()?.block?.id || null;
           setPagePickerQuery('');
-          setPagePickerOpen(true);
+          setPagePickerMode('link');
+        },
+        onOpenMoveToPicker: () => {
+          promptTargetBlockIdRef.current =
+            ed.getTextCursorPosition()?.block?.id || null;
+          setPagePickerQuery('');
+          setPagePickerMode('move');
         },
         onOpenUrlPrompt: (mode, placeholder) => {
           promptTargetBlockIdRef.current =
@@ -937,7 +944,7 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
           importInputRef.current?.click();
         },
       }),
-    [handleCreateSubpage, settings.name]
+    [handleCreateSubpage, page.id, settings.name]
   );
 
   const pasteMenuOptions: Array<{
@@ -983,8 +990,8 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
         className="hidden"
       />
 
-      {/* Quick Page Link Picker (triggered via /Link to page or /Mention a page) */}
-      {pagePickerOpen && (
+      {/* Quick Page Picker (triggered via /Link to page, /Mention, or /Move to) */}
+      {pagePickerMode && (
         <div className="mb-3 p-3 rounded-xl border border-[#e9e9e7] dark:border-[#373737] bg-[#f7f6f3] dark:bg-[#252525] space-y-2">
           <div className="flex items-center justify-between gap-2">
             <input
@@ -992,12 +999,16 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
               autoFocus
               value={pagePickerQuery}
               onChange={(e) => setPagePickerQuery(e.target.value)}
-              placeholder="Search workspace pages to link..."
+              placeholder={
+                pagePickerMode === 'move'
+                  ? 'Move block to page...'
+                  : 'Search workspace pages to link...'
+              }
               className="flex-1 px-3 py-1.5 rounded-lg border border-[#e9e9e7] dark:border-[#373737] bg-white dark:bg-[#191919] text-xs outline-none focus:border-blue-500"
             />
             <button
               type="button"
-              onClick={() => setPagePickerOpen(false)}
+              onClick={() => setPagePickerMode(null)}
               className="px-2 py-1.5 text-xs text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 cursor-pointer"
             >
               Cancel
@@ -1008,6 +1019,7 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
               .filter(
                 (p) =>
                   !p.isArchived &&
+                  (pagePickerMode !== 'move' || p.id !== page.id) &&
                   (!pagePickerQuery.trim() ||
                     (p.title || 'Untitled')
                       .toLowerCase()
@@ -1018,17 +1030,36 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
                   key={target.id}
                   type="button"
                   onClick={() => {
-                    insertBlockAtCursor({
-                      type: 'sniPageLink',
-                      props: {
-                        pageId: target.id,
-                        title: target.title || 'Untitled',
-                        icon: target.icon || '📄',
-                        kind: target.viewMode === 'board' ? 'database' : 'page',
-                        viewType: target.viewMode === 'board' ? 'Board' : '',
-                      },
-                    });
-                    setPagePickerOpen(false);
+                    const ed = editorRef.current;
+                    if (pagePickerMode === 'move' && ed) {
+                      const targetBlock = promptTargetBlockIdRef.current
+                        ? ed.getBlock(promptTargetBlockIdRef.current)
+                        : ed.getTextCursorPosition()?.block;
+                      promptTargetBlockIdRef.current = null;
+                      if (targetBlock) {
+                        const { id: _dropId, ...cloned } = targetBlock as any;
+                        const existing = Array.isArray(target.contentJson)
+                          ? [...target.contentJson]
+                          : [];
+                        updatePage(target.id, {
+                          contentJson: [...existing, cloned],
+                        });
+                        ed.removeBlocks([targetBlock]);
+                        updatePage(page.id, { contentJson: ed.document });
+                      }
+                    } else {
+                      insertBlockAtCursor({
+                        type: 'sniPageLink',
+                        props: {
+                          pageId: target.id,
+                          title: target.title || 'Untitled',
+                          icon: target.icon || '📄',
+                          kind: target.viewMode === 'board' ? 'database' : 'page',
+                          viewType: target.viewMode === 'board' ? 'Board' : '',
+                        },
+                      });
+                    }
+                    setPagePickerMode(null);
                   }}
                   className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white dark:hover:bg-[#1e1e1e] text-left text-xs cursor-pointer"
                 >

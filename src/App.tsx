@@ -34,9 +34,9 @@ const NotionMain: React.FC = () => {
             <PageHeader page={activePage} />
             <PageComments page={activePage} />
             {activePage.viewMode === 'board' ? (
-              <NotionDatabaseView page={activePage} />
+              <NotionDatabaseView key={activePage.id} page={activePage} />
             ) : (
-              <NotionBlockNoteEditor page={activePage} />
+              <NotionBlockNoteEditor key={activePage.id} page={activePage} />
             )}
           </div>
         ) : (

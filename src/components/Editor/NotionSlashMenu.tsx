@@ -9,6 +9,8 @@ import {
 export type NotionSlashMenuItem = Omit<DefaultReactSuggestionItem, 'badge'> & {
   shortcut?: string;
   badge?: 'New' | 'Beta' | string;
+  checked?: boolean;
+  hasChevron?: boolean;
 };
 
 export const NotionSlashMenu: React.FC<
@@ -128,11 +130,19 @@ export const NotionSlashMenu: React.FC<
                         </span>
                       )}
                     </span>
-                    {item.shortcut && (
+                    {item.checked ? (
+                      <span className="text-xs text-neutral-600 dark:text-neutral-300 shrink-0 pl-2">
+                        ✓
+                      </span>
+                    ) : item.hasChevron ? (
+                      <span className="text-xs text-neutral-400 shrink-0 pl-2">
+                        ›
+                      </span>
+                    ) : item.shortcut ? (
                       <span className="text-[11px] font-mono text-neutral-400 dark:text-neutral-500 shrink-0 pl-2">
                         {item.shortcut}
                       </span>
-                    )}
+                    ) : null}
                   </button>
                 );
               })}
