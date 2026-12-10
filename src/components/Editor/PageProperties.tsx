@@ -16,6 +16,7 @@ import {
   GripVertical,
   Hash,
   Info,
+  Languages,
   Link2,
   List,
   Loader,
@@ -28,6 +29,7 @@ import {
   Search,
   Sigma,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   User,
   Users,
@@ -37,9 +39,18 @@ import type {
   Page,
   PageProperty,
   PagePropertyType,
+  PropertyAutofillConfig,
   PropertyVisibility,
 } from '../../types/notion';
 import { useNotion } from '../../context/NotionContext';
+import {
+  AUTOFILL_LANGUAGES,
+  AutofillConfigModal,
+  BAR_COLOR_STYLES,
+  PropertyEditPopover,
+  formatNumberPropertyValue,
+  generateLocalAutofill,
+} from './PagePropertyConfigModal';
 
 interface PagePropertiesProps {
   page: Page;
@@ -140,9 +151,12 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
   const [newPropName, setNewPropName] = useState('');
   const [typeSearch, setTypeSearch] = useState('');
   const [showTypeSearch, setShowTypeSearch] = useState(false);
+  const [creatorAutofillSub, setCreatorAutofillSub] = useState<'summarize' | 'translate' | null>(null);
 
   // Active row label action menu state
   const [activeMenuPropId, setActiveMenuPropId] = useState<string | null>(null);
+  const [configEditPropId, setConfigEditPropId] = useState<string | null>(null);
+  const [autofillModalPropId, setAutofillModalPropId] = useState<string | null>(null);
   const [visibilitySubOpen, setVisibilitySubOpen] = useState(false);
   const [renamingPropId, setRenamingPropId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -155,25 +169,32 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
 
   const creatorRef = useRef<HTMLDivElement>(null);
   const propMenuRef = useRef<HTMLDivElement>(null);
+  const configEditRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!creatorOpen && !activeMenuPropId) return;
+    if (!creatorOpen && !activeMenuPropId && !configEditPropId) return;
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (creatorOpen && creatorRef.current && !creatorRef.current.contains(target)) {
         setCreatorOpen(false);
+        setCreatorAutofillSub(null);
         setEditingPropertyId(null);
       }
       if (activeMenuPropId && propMenuRef.current && !propMenuRef.current.contains(target)) {
         setActiveMenuPropId(null);
         setVisibilitySubOpen(false);
       }
+      if (configEditPropId && configEditRef.current && !configEditRef.current.contains(target)) {
+        setConfigEditPropId(null);
+      }
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setCreatorOpen(false);
+        setCreatorAutofillSub(null);
         setEditingPropertyId(null);
         setActiveMenuPropId(null);
+        setConfigEditPropId(null);
         setVisibilitySubOpen(false);
       }
     };
@@ -183,7 +204,40 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
-  }, [creatorOpen, activeMenuPropId]);
+  }, [creatorOpen, activeMenuPropId, configEditPropId]);
+
+  const handleAddAutofillProperty = (
+    mode: 'summarize' | 'translate',
+    styleOrLang: string
+  ) => {
+    const autofill: PropertyAutofillConfig =
+      mode === 'summarize'
+        ? {
+            mode: 'summarize',
+            style: styleOrLang as 'paragraph' | 'bullets' | 'one_liner',
+          }
+        : {
+            mode: 'translate',
+            language: styleOrLang,
+          };
+    const propName =
+      newPropName.trim() ||
+      (mode === 'summarize' ? 'AI Summary' : `Translate (${styleOrLang})`);
+    const generated = generateLocalAutofill(page, autofill);
+    const created: PageProperty = {
+      id: `prop-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: propName,
+      type: 'text',
+      value: generated,
+      visibility: 'always_show',
+      autofill,
+    };
+    commitProperties([...properties, created]);
+    setCreatorOpen(false);
+    setCreatorAutofillSub(null);
+    setNewPropName('');
+    setAutofillModalPropId(created.id);
+  };
 
   const commitProperties = (next: PageProperty[]) => {
     updatePage(page.id, { properties: next });
@@ -614,6 +668,85 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
       );
     }
 
+    if (prop.type === 'number' && !isEditing) {
+      const cfg = prop.numberConfig;
+      const strVal = String(prop.value ?? '');
+      const formatted = formatNumberPropertyValue(prop.value, cfg);
+      const showAs = cfg?.showAs || 'number';
+      const numVal = Number(prop.value);
+      const divideBy = Math.max(1, cfg?.divideBy || 100);
+      const pct = Number.isNaN(numVal)
+        ? 0
+        : Math.max(0, Math.min(100, (numVal / divideBy) * 100));
+      const colorStyle = BAR_COLOR_STYLES[cfg?.color || 'green'];
+      const showNumber = cfg?.showNumber !== false;
+
+      if (!strVal) {
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              setValDraft('');
+              setEditingValPropId(prop.id);
+            }}
+            className="text-xs px-1.5 py-0.5 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-400 dark:text-neutral-500 cursor-pointer"
+          >
+            Empty
+          </button>
+        );
+      }
+
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            setValDraft(strVal);
+            setEditingValPropId(prop.id);
+          }}
+          className="inline-flex items-center gap-2.5 text-xs px-1.5 py-0.5 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 cursor-pointer"
+        >
+          {showAs === 'bar' && (
+            <>
+              {showNumber && <span className="font-medium tabular-nums">{formatted}</span>}
+              <span className="w-24 h-1.5 rounded-full bg-neutral-200 dark:bg-neutral-700 overflow-hidden">
+                <span
+                  className={`block h-full rounded-full transition-all ${colorStyle.fillClass}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </span>
+            </>
+          )}
+          {showAs === 'ring' && (
+            <>
+              {showNumber && <span className="font-medium tabular-nums">{formatted}</span>}
+              <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 -rotate-90 shrink-0">
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="8"
+                  fill="none"
+                  stroke="#e5e7eb"
+                  strokeWidth="3"
+                />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="8"
+                  fill="none"
+                  stroke={colorStyle.stroke}
+                  strokeWidth="3"
+                  strokeDasharray="50.26"
+                  strokeDashoffset={50.26 - (pct / 100) * 50.26}
+                  strokeLinecap="round"
+                />
+              </svg>
+            </>
+          )}
+          {showAs === 'number' && <span className="tabular-nums">{formatted}</span>}
+        </button>
+      );
+    }
+
     // Default inline editable value (`text`, `number`, `url`, `email`, `phone`, `place`, `files`, `formula`)
     if (isEditing) {
       return (
@@ -785,12 +918,8 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
                       <button
                         type="button"
                         onClick={() => {
-                          setEditingPropertyId(prop.id);
-                          setNewPropName(prop.name);
-                          setTypeSearch('');
-                          setShowTypeSearch(false);
                           setActiveMenuPropId(null);
-                          setCreatorOpen(true);
+                          setConfigEditPropId(prop.id);
                         }}
                         className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left"
                       >
@@ -888,6 +1017,36 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
                       </button>
                     </div>
                   )}
+
+                  {/* Rich Property Configuration Editor Popover (Edit property) */}
+                  {configEditPropId === prop.id && (
+                    <div ref={configEditRef} className="absolute left-0 top-8 z-50">
+                      <PropertyEditPopover
+                        property={prop}
+                        typeItems={PROPERTY_TYPES}
+                        onUpdate={(updates) => {
+                          commitProperties(
+                            properties.map((p) =>
+                              p.id === prop.id ? { ...p, ...updates } : p
+                            )
+                          );
+                        }}
+                        onDuplicate={() => {
+                          handleDuplicateProp(prop);
+                          setConfigEditPropId(null);
+                        }}
+                        onDelete={() => {
+                          handleDeleteProp(prop.id);
+                          setConfigEditPropId(null);
+                        }}
+                        onOpenAutofill={() => {
+                          setConfigEditPropId(null);
+                          setAutofillModalPropId(prop.id);
+                        }}
+                        onClose={() => setConfigEditPropId(null)}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Right Value Cell */}
@@ -940,32 +1099,90 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
             {creatorOpen && (
               <div
                 ref={creatorRef}
-                className="absolute left-0 top-8 z-50 w-[268px] rounded-xl bg-white dark:bg-[#252525] border border-neutral-200 dark:border-neutral-700 shadow-2xl overflow-hidden text-[13px] text-[#37352f] dark:text-[#ebebeb] select-none"
+                className="absolute left-0 top-8 z-50 flex items-start"
               >
-                {/* Property name bar */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleAddOrUpdateType('text');
-                  }}
-                  className="p-2 pb-1.5 flex items-center gap-1.5"
-                >
-                  <span className="w-7 h-7 rounded-md border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-neutral-500 shrink-0">
-                    <AlignLeft className="w-3.5 h-3.5" />
-                  </span>
-                  <input
-                    type="text"
-                    autoFocus
-                    value={newPropName}
-                    onChange={(e) => setNewPropName(e.target.value)}
-                    placeholder="Property name"
-                    className="flex-1 px-2.5 py-1 text-[13px] rounded-md bg-white dark:bg-[#1e1e1e] border border-blue-500/80 ring-2 ring-blue-500/20 outline-hidden"
-                  />
-                </form>
+                <div className="w-[268px] rounded-xl bg-white dark:bg-[#252525] border border-neutral-200 dark:border-neutral-700 shadow-2xl overflow-hidden text-[13px] text-[#37352f] dark:text-[#ebebeb] select-none">
+                  {/* Property name bar */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleAddOrUpdateType('text');
+                    }}
+                    className="p-2 pb-1.5 flex items-center gap-1.5"
+                  >
+                    <span className="w-7 h-7 rounded-md border border-neutral-200 dark:border-neutral-700 flex items-center justify-center text-neutral-500 shrink-0">
+                      <AlignLeft className="w-3.5 h-3.5" />
+                    </span>
+                    <input
+                      type="text"
+                      autoFocus
+                      value={newPropName}
+                      onChange={(e) => setNewPropName(e.target.value)}
+                      placeholder="Property name"
+                      className="flex-1 px-2.5 py-1 text-[13px] rounded-md bg-white dark:bg-[#1e1e1e] border border-blue-500/80 ring-2 ring-blue-500/20 outline-hidden"
+                    />
+                  </form>
 
-                {/* Scrollable Type / Skills / Connections list */}
-                <div className="max-h-[340px] overflow-y-auto px-1.5 pb-2">
-                  <div className="px-2 py-1 flex items-center justify-between text-[11px] font-medium text-neutral-400">
+                  {/* Scrollable Autofill / Type / Skills / Connections list */}
+                  <div className="max-h-[360px] overflow-y-auto px-1.5 pb-2">
+                    {!typeSearch.trim() && (
+                      <>
+                        <div className="px-2 py-1 text-[11px] font-medium text-neutral-400">
+                          AI Autofill
+                        </div>
+                        <button
+                          type="button"
+                          onMouseEnter={() => setCreatorAutofillSub('summarize')}
+                          onClick={() =>
+                            setCreatorAutofillSub(
+                              creatorAutofillSub === 'summarize' ? null : 'summarize'
+                            )
+                          }
+                          className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md transition-colors cursor-pointer ${
+                            creatorAutofillSub === 'summarize'
+                              ? 'bg-neutral-100 dark:bg-neutral-800'
+                              : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Sparkles className="w-4 h-4 text-neutral-500" />
+                            <span>Summarize</span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-500">
+                              Basic
+                            </span>
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onMouseEnter={() => setCreatorAutofillSub('translate')}
+                          onClick={() =>
+                            setCreatorAutofillSub(
+                              creatorAutofillSub === 'translate' ? null : 'translate'
+                            )
+                          }
+                          className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md transition-colors cursor-pointer ${
+                            creatorAutofillSub === 'translate'
+                              ? 'bg-neutral-100 dark:bg-neutral-800'
+                              : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Languages className="w-4 h-4 text-neutral-500" />
+                            <span>Translate</span>
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-neutral-100 dark:bg-neutral-800 text-neutral-500">
+                              Basic
+                            </span>
+                          </span>
+                          <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
+                        </button>
+
+                        <div className="my-1.5 border-t border-neutral-100 dark:border-neutral-800" />
+                      </>
+                    )}
+
+                    <div className="px-2 py-1 flex items-center justify-between text-[11px] font-medium text-neutral-400">
                     <span className="flex items-center gap-1.5">
                       <span>Type</span>
                       <button
@@ -1058,12 +1275,74 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
                       ))}
                     </>
                   )}
+                  </div>
                 </div>
+
+                {/* Autofill Creator Submenu (Paragraph/Bullets/One-liner or Languages) */}
+                {creatorAutofillSub && (
+                  <div className="ml-1.5 mt-8 w-48 max-h-72 overflow-y-auto rounded-xl bg-white dark:bg-[#252525] border border-neutral-200 dark:border-neutral-700 shadow-2xl p-1 text-[13px] text-[#37352f] dark:text-[#ebebeb]">
+                    {creatorAutofillSub === 'summarize'
+                      ? (
+                          [
+                            { id: 'paragraph', label: 'Paragraph' },
+                            { id: 'bullets', label: 'Bullets' },
+                            { id: 'one_liner', label: 'One-liner' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              handleAddAutofillProperty('summarize', opt.id)
+                            }
+                            className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                          >
+                            {opt.label}
+                          </button>
+                        ))
+                      : AUTOFILL_LANGUAGES.map((lang) => (
+                          <button
+                            key={lang}
+                            type="button"
+                            onClick={() =>
+                              handleAddAutofillProperty('translate', lang)
+                            }
+                            className="w-full text-left px-2.5 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                          >
+                            {lang}
+                          </button>
+                        ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Autofill Configuration Split Modal */}
+      {autofillModalPropId &&
+        (() => {
+          const targetProp = properties.find((p) => p.id === autofillModalPropId);
+          if (!targetProp) return null;
+          return (
+            <AutofillConfigModal
+              page={page}
+              property={targetProp}
+              onSaveAndRun={(cfg, val) => {
+                commitProperties(
+                  properties.map((p) =>
+                    p.id === targetProp.id
+                      ? { ...p, autofill: cfg, value: val }
+                      : p
+                  )
+                );
+                setAutofillModalPropId(null);
+              }}
+              onClose={() => setAutofillModalPropId(null)}
+            />
+          );
+        })()}
     </div>
   );
 };

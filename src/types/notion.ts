@@ -122,6 +122,53 @@ export type PagePropertyType =
 
 export type PropertyVisibility = 'always_show' | 'hide_when_empty' | 'always_hide';
 
+export type NumberFormatType =
+  | 'number'
+  | 'commas'
+  | 'percent'
+  | 'USD'
+  | 'INR'
+  | 'EUR'
+  | 'GBP'
+  | 'JPY'
+  | 'AUD'
+  | 'CAD'
+  | 'SGD'
+  | 'KRW'
+  | 'CNY'
+  | 'AED'
+  | 'BTC';
+
+export type NumberShowAs = 'number' | 'bar' | 'ring';
+
+export type PropertyBarColor =
+  | 'green'
+  | 'blue'
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'purple'
+  | 'pink'
+  | 'gray';
+
+export interface NumberPropertyConfig {
+  format?: NumberFormatType;
+  decimals?: 'default' | 0 | 1 | 2 | 3 | 4 | 5;
+  showAs?: NumberShowAs;
+  color?: PropertyBarColor;
+  divideBy?: number;
+  showNumber?: boolean;
+}
+
+export interface PropertyAutofillConfig {
+  mode: 'summarize' | 'translate';
+  style?: 'paragraph' | 'bullets' | 'one_liner';
+  language?: string;
+  instructions?: string;
+  triggerCreation?: 'none' | 'any';
+  triggerUpdate?: 'none' | 'content' | 'any_prop';
+}
+
 export interface PageProperty {
   id: string;
   name: string;
@@ -129,6 +176,9 @@ export interface PageProperty {
   value: any;
   visibility?: PropertyVisibility;
   options?: string[];
+  numberConfig?: NumberPropertyConfig;
+  locked?: boolean;
+  autofill?: PropertyAutofillConfig;
 }
 
 export interface Page {
