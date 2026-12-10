@@ -94,11 +94,41 @@ export interface PageComment {
   createdAt: number;
 }
 
+export type PagePropertyType =
+  | 'text'
+  | 'number'
+  | 'select'
+  | 'multi-select'
+  | 'status'
+  | 'priority'
+  | 'tags'
+  | 'date'
+  | 'person'
+  | 'files'
+  | 'checkbox'
+  | 'url'
+  | 'email'
+  | 'phone'
+  | 'formula'
+  | 'relation'
+  | 'rollup'
+  | 'created_time'
+  | 'created_by'
+  | 'last_edited_time'
+  | 'last_edited_by'
+  | 'button'
+  | 'place'
+  | 'id';
+
+export type PropertyVisibility = 'always_show' | 'hide_when_empty' | 'always_hide';
+
 export interface PageProperty {
   id: string;
   name: string;
-  type: 'status' | 'priority' | 'tags' | 'date';
+  type: PagePropertyType;
   value: any;
+  visibility?: PropertyVisibility;
+  options?: string[];
 }
 
 export interface Page {

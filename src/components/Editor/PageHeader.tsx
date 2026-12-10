@@ -407,7 +407,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ page }) => {
             placeholder="Untitled"
             disabled={page.isLocked}
             onChange={(e) => updatePage(page.id, { title: e.target.value })}
-            className={`w-full text-3xl sm:text-4xl font-bold bg-transparent text-neutral-900 dark:text-neutral-100 placeholder-neutral-300 dark:placeholder-neutral-600 focus:outline-hidden pb-4 ${
+            className={`w-full text-3xl sm:text-4xl font-bold bg-transparent text-neutral-900 dark:text-neutral-100 placeholder-neutral-300 dark:placeholder-neutral-600 focus:outline-hidden pb-2 ${
               settings.font === 'serif' ? 'font-serif' : settings.font === 'mono' ? 'font-mono' : ''
             }`}
           />

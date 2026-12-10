@@ -2,6 +2,7 @@ import React from 'react';
 import { NotionProvider, useNotion } from './context/NotionContext';
 import { Sidebar } from './components/Sidebar/Sidebar';
 import { PageHeader } from './components/Editor/PageHeader';
+import { PageProperties } from './components/Editor/PageProperties';
 import { PageComments } from './components/Editor/PageComments';
 import { NotionBlockNoteEditor } from './components/Editor/NotionBlockNoteEditor';
 import { NotionDatabaseView } from './components/Database/NotionDatabaseView';
@@ -32,6 +33,7 @@ const NotionMain: React.FC = () => {
         {activePage && !activePage.isArchived ? (
           <div>
             <PageHeader page={activePage} />
+            <PageProperties key={`props-${activePage.id}`} page={activePage} />
             <PageComments page={activePage} />
             {activePage.viewMode === 'board' ? (
               <NotionDatabaseView key={activePage.id} page={activePage} />
