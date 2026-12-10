@@ -99,3 +99,70 @@
 .dark .sni-formatting-toolbar.bn-toolbar {
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
 }
+
+/* Authentic Notion Light & Dark Mode block & inline highlight colors */
+.bn-root {
+  --bn-colors-highlights-gray-text: #787774;
+  --bn-colors-highlights-gray-background: #f1f1ef;
+  --bn-colors-highlights-brown-text: #9f6b53;
+  --bn-colors-highlights-brown-background: #f4eeee;
+  --bn-colors-highlights-orange-text: #d9730d;
+  --bn-colors-highlights-orange-background: #fbecdd;
+  --bn-colors-highlights-yellow-text: #cb912f;
+  --bn-colors-highlights-yellow-background: #fbf3db;
+  --bn-colors-highlights-green-text: #448361;
+  --bn-colors-highlights-green-background: #edf3ec;
+  --bn-colors-highlights-blue-text: #337ea9;
+  --bn-colors-highlights-blue-background: #e7f3f8;
+  --bn-colors-highlights-purple-text: #9065b0;
+  --bn-colors-highlights-purple-background: #f6f3f9;
+  --bn-colors-highlights-pink-text: #c14c8a;
+  --bn-colors-highlights-pink-background: #faf1f5;
+  --bn-colors-highlights-red-text: #d44c47;
+  --bn-colors-highlights-red-background: #fdebec;
+}
+
+.bn-root[data-color-scheme="dark"] {
+  --bn-colors-highlights-gray-text: #9b9b9b;
+  --bn-colors-highlights-gray-background: #2f2f2f;
+  --bn-colors-highlights-brown-text: #ba856f;
+  --bn-colors-highlights-brown-background: #3a2e28;
+  --bn-colors-highlights-orange-text: #d98236;
+  --bn-colors-highlights-orange-background: #422e22;
+  --bn-colors-highlights-yellow-text: #dfab01;
+  --bn-colors-highlights-yellow-background: #403721;
+  --bn-colors-highlights-green-text: #599e77;
+  --bn-colors-highlights-green-background: #24382d;
+  --bn-colors-highlights-blue-text: #529cca;
+  --bn-colors-highlights-blue-background: #1f3344;
+  --bn-colors-highlights-purple-text: #9a6dd7;
+  --bn-colors-highlights-purple-background: #33293f;
+  --bn-colors-highlights-pink-text: #d15796;
+  --bn-colors-highlights-pink-background: #3e2634;
+  --bn-colors-highlights-red-text: #e16259;
+  --bn-colors-highlights-red-background: #412627;
+}
+
+/* Soft rounded Notion highlight container for colored blocks (e.g. Heading 1 in Blue background) */
+.bn-block:has(> .bn-block-content[data-background-color]:not([data-background-color="default"])) {
+  border-radius: 5px;
+  padding: 5px 10px;
+  margin-block: 3px;
+}
+
+.bn-block:has(> .bn-block-content[data-content-type="heading"][data-background-color]:not([data-background-color="default"])) {
+  margin-top: 14px;
+  padding-block: 6px;
+}
+
+.bn-block-content[data-background-color]:not([data-background-color="default"]) {
+  background-color: transparent !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Inline background highlights */
+.bn-inline-content [data-style-type="backgroundColor"]:not([data-value="default"]) {
+  border-radius: 3px;
+  padding: 1px 3px;
+}

@@ -74,29 +74,29 @@ const BLOCK_TYPE_LABELS: Record<string, string> = {
 };
 
 const TEXT_COLORS = [
-  { id: 'default', label: 'Default', swatch: '#37352f' },
-  { id: 'gray', label: 'Gray', swatch: '#787774' },
-  { id: 'brown', label: 'Brown', swatch: '#9f6b53' },
-  { id: 'red', label: 'Red', swatch: '#d44c47' },
-  { id: 'orange', label: 'Orange', swatch: '#d9730d' },
-  { id: 'yellow', label: 'Yellow', swatch: '#cb912f' },
-  { id: 'green', label: 'Green', swatch: '#448361' },
-  { id: 'blue', label: 'Blue', swatch: '#337ea9' },
-  { id: 'purple', label: 'Purple', swatch: '#9065b0' },
-  { id: 'pink', label: 'Pink', swatch: '#c14c8a' },
+  { id: 'default', label: 'Default text', swatch: '#37352f', border: '#e5e7eb' },
+  { id: 'gray', label: 'Gray text', swatch: '#787774', border: '#e5e7eb' },
+  { id: 'brown', label: 'Brown text', swatch: '#9f6b53', border: '#e6d8d2' },
+  { id: 'orange', label: 'Orange text', swatch: '#d9730d', border: '#f5dec6' },
+  { id: 'yellow', label: 'Yellow text', swatch: '#cb912f', border: '#f3e5bf' },
+  { id: 'green', label: 'Green text', swatch: '#448361', border: '#cfe3d7' },
+  { id: 'blue', label: 'Blue text', swatch: '#337ea9', border: '#c9e0ee' },
+  { id: 'purple', label: 'Purple text', swatch: '#9065b0', border: '#e0d3eb' },
+  { id: 'pink', label: 'Pink text', swatch: '#c14c8a', border: '#efd1e1' },
+  { id: 'red', label: 'Red text', swatch: '#d44c47', border: '#f3cfce' },
 ];
 
 const BG_COLORS = [
-  { id: 'default', label: 'Default background', swatch: 'transparent' },
-  { id: 'gray', label: 'Gray background', swatch: '#f1f1ef' },
-  { id: 'brown', label: 'Brown background', swatch: '#f4eeee' },
-  { id: 'red', label: 'Red background', swatch: '#fdebec' },
-  { id: 'orange', label: 'Orange background', swatch: '#fbecdd' },
-  { id: 'yellow', label: 'Yellow background', swatch: '#fbf3db' },
-  { id: 'green', label: 'Green background', swatch: '#edf3ec' },
-  { id: 'blue', label: 'Blue background', swatch: '#e7f3f8' },
-  { id: 'purple', label: 'Purple background', swatch: '#f6f3f9' },
-  { id: 'pink', label: 'Pink background', swatch: '#faf1f5' },
+  { id: 'default', label: 'Default background', swatch: 'transparent', border: '#d4d4d8' },
+  { id: 'gray', label: 'Gray background', swatch: '#f1f1ef', border: '#d4d4d8' },
+  { id: 'brown', label: 'Brown background', swatch: '#f4eeee', border: '#e0d3ce' },
+  { id: 'orange', label: 'Orange background', swatch: '#fbecdd', border: '#f3d4b8' },
+  { id: 'yellow', label: 'Yellow background', swatch: '#fbf3db', border: '#f0dfae' },
+  { id: 'green', label: 'Green background', swatch: '#edf3ec', border: '#c9e1cd' },
+  { id: 'blue', label: 'Blue background', swatch: '#e7f3f8', border: '#bdddf0' },
+  { id: 'purple', label: 'Purple background', swatch: '#f6f3f9', border: '#dfd2ec' },
+  { id: 'pink', label: 'Pink background', swatch: '#faf1f5', border: '#ecc9db' },
+  { id: 'red', label: 'Red background', swatch: '#fdebec', border: '#f2c8cb' },
 ];
 
 function stripBlockIds(block: any): any {
@@ -528,6 +528,28 @@ export const NotionSideMenu: React.FC<NotionSideMenuProps> = ({ page }) => {
                   </button>
                 )}
 
+                {/* Color > */}
+                {supportsColors && matches('color highlight background') && (
+                  <button
+                    type="button"
+                    onMouseEnter={() => setActiveSub('color')}
+                    onClick={() =>
+                      setActiveSub(activeSub === 'color' ? null : 'color')
+                    }
+                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md transition-colors ${
+                      activeSub === 'color'
+                        ? 'bg-neutral-100 dark:bg-neutral-800'
+                        : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Palette className="w-4 h-4 text-neutral-500" />
+                      <span>Color</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
+                  </button>
+                )}
+
                 {/* Replace (for media/link/embed) */}
                 {hasUrlProp && matches('replace url video image') && (
                   <button
@@ -685,28 +707,6 @@ export const NotionSideMenu: React.FC<NotionSideMenuProps> = ({ page }) => {
                   </button>
                 )}
 
-                {/* Color > */}
-                {supportsColors && matches('color highlight background') && (
-                  <button
-                    type="button"
-                    onMouseEnter={() => setActiveSub('color')}
-                    onClick={() =>
-                      setActiveSub(activeSub === 'color' ? null : 'color')
-                    }
-                    className={`w-full flex items-center justify-between px-2 py-1.5 rounded-md transition-colors ${
-                      activeSub === 'color'
-                        ? 'bg-neutral-100 dark:bg-neutral-800'
-                        : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <Palette className="w-4 h-4 text-neutral-500" />
-                      <span>Color</span>
-                    </span>
-                    <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
-                  </button>
-                )}
-
                 <div className="my-1 border-t border-neutral-100 dark:border-neutral-800" />
 
                 {/* Comment */}
@@ -742,6 +742,17 @@ export const NotionSideMenu: React.FC<NotionSideMenuProps> = ({ page }) => {
                 <div className="text-[11px] text-neutral-400 mt-0.5">
                   {formatLastEdited(page.updatedAt)}
                 </div>
+                {(() => {
+                  const text = extractBlockPlainText(block);
+                  const chars = text.length;
+                  const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+                  return (
+                    <div className="text-[11px] text-neutral-400">
+                      {words} {words === 1 ? 'word' : 'words'}, {chars}{' '}
+                      {chars === 1 ? 'character' : 'characters'}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -823,7 +834,7 @@ export const NotionSideMenu: React.FC<NotionSideMenuProps> = ({ page }) => {
                 )}
 
                 {activeSub === 'color' && (
-                  <div className="max-h-[300px] overflow-y-auto space-y-2 p-1">
+                  <div className="max-h-[340px] overflow-y-auto space-y-2 p-1">
                     <div>
                       <div className="px-1.5 pb-1 text-[11px] font-medium text-neutral-400">
                         Text color
@@ -840,10 +851,10 @@ export const NotionSideMenu: React.FC<NotionSideMenuProps> = ({ page }) => {
                           }}
                           className="w-full flex items-center justify-between px-2 py-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs"
                         >
-                          <span className="flex items-center gap-2">
+                          <span className="flex items-center gap-2.5">
                             <span
-                              className="w-5 h-5 rounded border border-neutral-200 dark:border-neutral-700 flex items-center justify-center font-semibold text-xs"
-                              style={{ color: c.swatch }}
+                              className="w-5 h-5 rounded-[5px] border flex items-center justify-center font-semibold text-xs"
+                              style={{ color: c.swatch, borderColor: c.border }}
                             >
                               A
                             </span>
@@ -857,7 +868,7 @@ export const NotionSideMenu: React.FC<NotionSideMenuProps> = ({ page }) => {
                     </div>
                     <div className="border-t border-neutral-100 dark:border-neutral-800 pt-1.5">
                       <div className="px-1.5 pb-1 text-[11px] font-medium text-neutral-400">
-                        Background
+                        Background color
                       </div>
                       {BG_COLORS.map((c) => (
                         <button
@@ -871,10 +882,10 @@ export const NotionSideMenu: React.FC<NotionSideMenuProps> = ({ page }) => {
                           }}
                           className="w-full flex items-center justify-between px-2 py-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs"
                         >
-                          <span className="flex items-center gap-2">
+                          <span className="flex items-center gap-2.5">
                             <span
-                              className="w-5 h-5 rounded border border-neutral-200 dark:border-neutral-700"
-                              style={{ backgroundColor: c.swatch }}
+                              className="w-5 h-5 rounded-[5px] border"
+                              style={{ backgroundColor: c.swatch, borderColor: c.border }}
                             />
                             <span>{c.label}</span>
                           </span>
