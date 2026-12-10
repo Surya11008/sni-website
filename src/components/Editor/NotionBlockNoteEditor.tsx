@@ -4,25 +4,33 @@ import {
   createReactBlockSpec,
   createReactInlineContentSpec,
   SuggestionMenuController,
-  getDefaultReactSlashMenuItems,
   SideMenuController,
   FormattingToolbarController,
 } from '@blocknote/react';
 import {
   BlockNoteSchema,
   filterSuggestionItems,
-  insertOrUpdateBlockForSlashMenu,
 } from '@blocknote/core';
+import { createHeadingBlockSpec } from '@blocknote/core/blocks';
 import { en as blockNoteEn } from '@blocknote/core/locales';
 import {
   withMultiColumn,
   multiColumnDropCursor,
-  getMultiColumnSlashMenuItems,
   locales as multiColumnLocales,
 } from '@blocknote/xl-multi-column';
 import { BlockNoteView } from '@blocknote/mantine';
 import { NotionSideMenu } from './NotionBlockActionMenu';
 import { NotionFormattingToolbar } from './NotionFormattingToolbar';
+import { NotionSlashMenu } from './NotionSlashMenu';
+import {
+  createSniBreadcrumb,
+  createSniButton,
+  createSniEquation,
+  createSniHtml,
+  createSniPageLink,
+  createSniToc,
+} from './NotionCustomBlocks';
+import { buildNotionSlashItems } from './buildNotionSlashItems';
 import {
   AtSign,
   Bookmark,
@@ -30,7 +38,6 @@ import {
   Image as ImageIcon,
   Link as LinkIcon,
   Play,
-  Sparkles,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -487,9 +494,19 @@ const createSniMention = createReactInlineContentSpec(
 const notionSchema = withMultiColumn(
   BlockNoteSchema.create().extend({
     blockSpecs: {
+      heading: createHeadingBlockSpec({
+        levels: [1, 2, 3, 4],
+        allowToggleHeadings: true,
+      }),
       sniEmbed: createSniEmbed(),
       sniBookmark: createSniBookmark(),
       sniCallout: createSniCallout(),
+      sniPageLink: createSniPageLink(),
+      sniToc: createSniToc(),
+      sniBreadcrumb: createSniBreadcrumb(),
+      sniButton: createSniButton(),
+      sniEquation: createSniEquation(),
+      sniHtml: createSniHtml(),
     },
     inlineContentSpecs: {
       sniMention: createSniMention,
@@ -518,12 +535,17 @@ function convertToBlockNote(blocks: Block[]): any[] {
 }
 
 export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ page }) => {
-  const { updatePage, settings } = useNotion();
+  const { pages, createPage, updatePage, setActivePageId, settings } = useNotion();
   const containerRef = useRef<HTMLDivElement>(null);
   const pasteMenuRef = useRef<HTMLDivElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [pasteMenu, setPasteMenu] = useState<PasteMenuState | null>(null);
   const [urlPromptMode, setUrlPromptMode] = useState<'embed' | 'bookmark' | null>(null);
+  const [urlPromptPlaceholder, setUrlPromptPlaceholder] = useState('Paste a YouTube, Vimeo, or web link (https://...)');
   const [promptUrl, setPromptUrl] = useState('');
+  const [pagePickerOpen, setPagePickerOpen] = useState(false);
+  const [pagePickerQuery, setPagePickerQuery] = useState('');
+  const [importKind, setImportKind] = useState<'csv' | 'markdown'>('markdown');
   const promptTargetBlockIdRef = useRef<string | null>(null);
 
   const initialContent = useMemo(() => {
@@ -808,74 +830,115 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
     };
   }, [pasteMenu, handleApplyPasteChoice]);
 
-  const getCustomSlashMenuItems = useCallback((ed: any) => {
-    const defaultItems = getDefaultReactSlashMenuItems(ed);
-    const columnItems = getMultiColumnSlashMenuItems(ed).map((item) => {
-      const isTwo = item.title.toLowerCase().includes('two');
-      return {
-        ...item,
-        group: 'Columns & layout',
-        aliases: [
-          ...(item.aliases || []),
-          ...(isTwo
-            ? ['two', '2', '2 columns', 'two columns', 'side by side']
-            : ['three', '3', '3 columns', 'three columns', 'side by side']),
-        ],
-      };
-    });
-    const customItems = [
-      {
-        title: 'Callout',
-        subtext: 'Highlight key takeaways or notes',
-        group: 'Columns & layout',
-        icon: <Sparkles className="w-4 h-4 text-amber-500" />,
-        aliases: ['callout', 'box', 'note'],
-        onItemClick: () => {
-          insertOrUpdateBlockForSlashMenu(ed, {
-            type: 'sniCallout',
-            props: { icon: '💡', tone: 'slate' },
-          } as any);
+  const handleCreateSubpage = useCallback(
+    (kind: 'page' | 'database', viewType?: string) => {
+      const ed = editorRef.current;
+      const defaultTitle =
+        kind === 'database'
+          ? `Untitled ${viewType || 'Database'}`
+          : 'Untitled page';
+      const newId = createPage(
+        page.id,
+        defaultTitle,
+        kind === 'database' ? 'board' : 'document'
+      );
+      setActivePageId(page.id);
+      if (ed) {
+        insertBlockAtCursor({
+          type: 'sniPageLink',
+          props: {
+            pageId: newId,
+            title: defaultTitle,
+            icon: kind === 'database' ? '📊' : '📄',
+            kind,
+            viewType: viewType || '',
+          },
+        });
+      }
+    },
+    [createPage, insertBlockAtCursor, page.id, setActivePageId]
+  );
+
+  const handleImportFileChange = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      const ed = editorRef.current;
+      if (!file || !ed) return;
+      try {
+        const text = await file.text();
+        if (importKind === 'csv') {
+          const rows = text
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line) =>
+              line.split(',').map((cell) => cell.trim().replace(/^"|"$/g, ''))
+            );
+          if (rows.length > 0) {
+            const maxCols = Math.max(...rows.map((r) => r.length), 1);
+            const normalizedRows = rows.map((r) => ({
+              cells: Array.from({ length: maxCols }, (_, i) => r[i] || ''),
+            }));
+            insertBlockAtCursor({
+              type: 'table',
+              content: {
+                type: 'tableContent',
+                rows: normalizedRows,
+              },
+            });
+          }
+        } else {
+          const parsed = ed.tryParseMarkdownToBlocks(text);
+          if (parsed && parsed.length > 0) {
+            const saved = promptTargetBlockIdRef.current
+              ? ed.getBlock(promptTargetBlockIdRef.current)
+              : null;
+            promptTargetBlockIdRef.current = null;
+            const anchor = saved || ed.getTextCursorPosition()?.block || ed.topLevelBlocks[ed.topLevelBlocks.length - 1];
+            if (anchor) {
+              ed.insertBlocks(parsed as any, anchor, 'after');
+              updatePage(page.id, { contentJson: ed.document });
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Error importing file:', err);
+      }
+    },
+    [importKind, insertBlockAtCursor, page.id, updatePage]
+  );
+
+  const getCustomSlashMenuItems = useCallback(
+    (ed: any) =>
+      buildNotionSlashItems({
+        editor: ed,
+        authorName: settings.name || 'Surya',
+        onCreateSubpage: handleCreateSubpage,
+        onOpenPageLinkPicker: () => {
+          promptTargetBlockIdRef.current =
+            ed.getTextCursorPosition()?.block?.id || null;
+          setPagePickerQuery('');
+          setPagePickerOpen(true);
         },
-      },
-      {
-        title: 'Embed Video',
-        subtext: 'YouTube, Vimeo, or direct video link',
-        group: 'SNI Embeds',
-        icon: <Play className="w-4 h-4 text-rose-500" />,
-        aliases: ['youtube', 'video', 'vimeo', 'embed'],
-        onItemClick: () => {
-          promptTargetBlockIdRef.current = ed.getTextCursorPosition()?.block?.id || null;
-          setUrlPromptMode('embed');
+        onOpenUrlPrompt: (mode, placeholder) => {
+          promptTargetBlockIdRef.current =
+            ed.getTextCursorPosition()?.block?.id || null;
+          setUrlPromptMode(mode);
+          setUrlPromptPlaceholder(
+            placeholder || 'Paste a YouTube, Vimeo, or web link (https://...)'
+          );
           setPromptUrl('');
         },
-      },
-      {
-        title: 'Embed Webpage',
-        subtext: 'Embed any webpage, doc, or Spotify',
-        group: 'SNI Embeds',
-        icon: <Globe className="w-4 h-4 text-blue-500" />,
-        aliases: ['webpage', 'iframe', 'embed'],
-        onItemClick: () => {
-          promptTargetBlockIdRef.current = ed.getTextCursorPosition()?.block?.id || null;
-          setUrlPromptMode('embed');
-          setPromptUrl('');
+        onTriggerImport: (kind) => {
+          promptTargetBlockIdRef.current =
+            ed.getTextCursorPosition()?.block?.id || null;
+          setImportKind(kind);
+          importInputRef.current?.click();
         },
-      },
-      {
-        title: 'Web Bookmark',
-        subtext: 'Create a visual link preview card',
-        group: 'SNI Embeds',
-        icon: <Bookmark className="w-4 h-4 text-amber-500" />,
-        aliases: ['bookmark', 'link', 'card'],
-        onItemClick: () => {
-          promptTargetBlockIdRef.current = ed.getTextCursorPosition()?.block?.id || null;
-          setUrlPromptMode('bookmark');
-          setPromptUrl('');
-        },
-      },
-    ];
-    return [...defaultItems, ...columnItems, ...customItems];
-  }, []);
+      }),
+    [handleCreateSubpage, settings.name]
+  );
 
   const pasteMenuOptions: Array<{
     id: 'mention' | 'embed' | 'bookmark' | 'url';
@@ -911,7 +974,75 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
         isFullWidth ? 'max-w-full' : 'max-w-4xl'
       } ${isSmallText ? 'text-xs' : 'text-sm'}`}
     >
-      {/* Quick URL Prompt Modal (triggered via /Embed Video or /Web Bookmark) */}
+      {/* Hidden file importer for /CSV and /Text and Markdown */}
+      <input
+        ref={importInputRef}
+        type="file"
+        accept={importKind === 'csv' ? '.csv,text/csv' : '.md,.txt,.markdown,text/plain,text/markdown'}
+        onChange={handleImportFileChange}
+        className="hidden"
+      />
+
+      {/* Quick Page Link Picker (triggered via /Link to page or /Mention a page) */}
+      {pagePickerOpen && (
+        <div className="mb-3 p-3 rounded-xl border border-[#e9e9e7] dark:border-[#373737] bg-[#f7f6f3] dark:bg-[#252525] space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <input
+              type="text"
+              autoFocus
+              value={pagePickerQuery}
+              onChange={(e) => setPagePickerQuery(e.target.value)}
+              placeholder="Search workspace pages to link..."
+              className="flex-1 px-3 py-1.5 rounded-lg border border-[#e9e9e7] dark:border-[#373737] bg-white dark:bg-[#191919] text-xs outline-none focus:border-blue-500"
+            />
+            <button
+              type="button"
+              onClick={() => setPagePickerOpen(false)}
+              className="px-2 py-1.5 text-xs text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+          <div className="max-h-44 overflow-y-auto space-y-0.5">
+            {pages
+              .filter(
+                (p) =>
+                  !p.isArchived &&
+                  (!pagePickerQuery.trim() ||
+                    (p.title || 'Untitled')
+                      .toLowerCase()
+                      .includes(pagePickerQuery.trim().toLowerCase()))
+              )
+              .map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  onClick={() => {
+                    insertBlockAtCursor({
+                      type: 'sniPageLink',
+                      props: {
+                        pageId: target.id,
+                        title: target.title || 'Untitled',
+                        icon: target.icon || '📄',
+                        kind: target.viewMode === 'board' ? 'database' : 'page',
+                        viewType: target.viewMode === 'board' ? 'Board' : '',
+                      },
+                    });
+                    setPagePickerOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-white dark:hover:bg-[#1e1e1e] text-left text-xs cursor-pointer"
+                >
+                  <span>{target.icon || '📄'}</span>
+                  <span className="truncate font-medium">
+                    {target.title || 'Untitled'}
+                  </span>
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {/* Quick URL Prompt Modal (triggered via /Embed, /Video, /Figma, etc.) */}
       {urlPromptMode && (
         <form
           onSubmit={(e) => {
@@ -941,7 +1072,7 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
             autoFocus
             value={promptUrl}
             onChange={(e) => setPromptUrl(e.target.value)}
-            placeholder="Paste a YouTube, Vimeo, or web link (https://...)"
+            placeholder={urlPromptPlaceholder}
             className="flex-1 px-3 py-1.5 rounded-lg border border-[#e9e9e7] dark:border-[#373737] bg-white dark:bg-[#191919] text-xs outline-none"
           />
           <button
@@ -976,6 +1107,8 @@ export const NotionBlockNoteEditor: React.FC<NotionBlockNoteEditorProps> = ({ pa
           getItems={async (query) =>
             filterSuggestionItems(getCustomSlashMenuItems(editor), query)
           }
+          suggestionMenuComponent={NotionSlashMenu}
+          onItemClick={(item) => item.onItemClick()}
         />
         <SideMenuController sideMenu={() => <NotionSideMenu page={page} />} />
         <FormattingToolbarController

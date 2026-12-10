@@ -63,6 +63,12 @@ const BLOCK_TYPE_LABELS: Record<string, string> = {
   sniEmbed: 'Embed',
   sniBookmark: 'Bookmark',
   sniCallout: 'Callout',
+  sniPageLink: 'Page',
+  sniToc: 'Table of contents',
+  sniBreadcrumb: 'Breadcrumb',
+  sniButton: 'Button',
+  sniEquation: 'Equation',
+  sniHtml: 'HTML Embed',
   columnList: 'Columns',
   column: 'Column',
 };
