@@ -54,6 +54,7 @@ import {
   DEFAULT_DATE_CONFIG,
   DEFAULT_PERSON_CONFIG,
   PropertyEditPopover,
+  formatDatePropertyValue,
   formatNumberPropertyValue,
   generateLocalAutofill,
 } from './PagePropertyConfigModal';
@@ -63,6 +64,13 @@ import {
   PersonValueCell,
   getPersonNames,
 } from './PropertyValueEditors';
+import {
+  FormulaValueCell,
+  RelationValueCell,
+  RollupValueCell,
+  getDatabaseColumns,
+} from './AdvancedPropertyEditors';
+import { FormulaEditorModal } from './FormulaEditorModal';
 
 interface PagePropertiesProps {
   page: Page;
@@ -113,6 +121,16 @@ const CONNECTION_ITEMS = [
   { label: 'Zendesk Ticket', badge: 'Z', color: '#03363d', type: 'url' as PagePropertyType },
 ];
 
+function prettyUrlText(raw: string): string {
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    const path = decodeURIComponent(parsed.pathname);
+    return path && path !== '/' ? `${parsed.hostname}${path}` : parsed.hostname;
+  } catch {
+    return raw;
+  }
+}
+
 function getPropertyIcon(type: PagePropertyType) {
   if (type === 'priority') return CircleDot;
   if (type === 'tags') return List;
@@ -144,7 +162,7 @@ function isPropertyEmpty(prop: PageProperty): boolean {
 }
 
 export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
-  const { pages, settings, updatePage, setActivePageId } = useNotion();
+  const { pages, settings, updatePage, createPage } = useNotion();
 
   const properties: PageProperty[] = page.properties || [];
   const [showHidden, setShowHidden] = useState(false);
@@ -161,6 +179,7 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
   const [activeMenuPropId, setActiveMenuPropId] = useState<string | null>(null);
   const [configEditPropId, setConfigEditPropId] = useState<string | null>(null);
   const [autofillModalPropId, setAutofillModalPropId] = useState<string | null>(null);
+  const [formulaEditingPropId, setFormulaEditingPropId] = useState<string | null>(null);
   const [visibilitySubOpen, setVisibilitySubOpen] = useState(false);
   const [renamingPropId, setRenamingPropId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -258,6 +277,33 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
               ...p,
               name: newPropName.trim() || p.name,
               type,
+              dateConfig:
+                (type === 'date' ||
+                  type === 'created_time' ||
+                  type === 'last_edited_time') &&
+                !p.dateConfig
+                  ? { ...DEFAULT_DATE_CONFIG }
+                  : p.dateConfig,
+              personConfig:
+                type === 'person' && !p.personConfig
+                  ? { ...DEFAULT_PERSON_CONFIG }
+                  : p.personConfig,
+              urlConfig:
+                type === 'url' && !p.urlConfig
+                  ? { showFullUrl: true }
+                  : p.urlConfig,
+              formulaConfig:
+                type === 'formula' && !p.formulaConfig
+                  ? { expression: '' }
+                  : p.formulaConfig,
+              relationConfig:
+                type === 'relation' && !p.relationConfig
+                  ? { limit: 'no_limit' as const }
+                  : p.relationConfig,
+              rollupConfig:
+                type === 'rollup' && !p.rollupConfig
+                  ? { calculation: 'show_original' as const }
+                  : p.rollupConfig,
             }
           : p
       );
@@ -287,9 +333,19 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
       statusOptions:
         type === 'status' ? DEFAULT_STATUS_OPTIONS : undefined,
       statusDisplayAs: type === 'status' ? 'select' : undefined,
-      dateConfig: type === 'date' ? { ...DEFAULT_DATE_CONFIG } : undefined,
+      dateConfig:
+        type === 'date' || type === 'created_time' || type === 'last_edited_time'
+          ? { ...DEFAULT_DATE_CONFIG }
+          : undefined,
       personConfig:
         type === 'person' ? { ...DEFAULT_PERSON_CONFIG } : undefined,
+      urlConfig: type === 'url' ? { showFullUrl: true } : undefined,
+      formulaConfig:
+        type === 'formula' ? { expression: '' } : undefined,
+      relationConfig:
+        type === 'relation' ? { limit: 'no_limit' as const } : undefined,
+      rollupConfig:
+        type === 'rollup' ? { calculation: 'show_original' as const } : undefined,
     };
     commitProperties([...properties, created]);
     setCreatorOpen(false);
@@ -361,16 +417,25 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
     const authorName = settings.name || 'Surya';
     const isEditing = editingValPropId === prop.id;
 
+    const formatTimestampValue = (ts: number) => {
+      const d = new Date(ts);
+      if (!ts || Number.isNaN(d.getTime())) return '';
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const start = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      return formatDatePropertyValue(
+        {
+          start,
+          includeTime: true,
+          startTime: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+        },
+        prop.dateConfig || DEFAULT_DATE_CONFIG
+      );
+    };
+
     if (prop.type === 'created_time') {
       return (
         <span className="text-xs text-neutral-600 dark:text-neutral-300">
-          {new Date(page.createdAt).toLocaleString([], {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-          })}
+          {formatTimestampValue(page.createdAt)}
         </span>
       );
     }
@@ -378,13 +443,7 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
     if (prop.type === 'last_edited_time') {
       return (
         <span className="text-xs text-neutral-600 dark:text-neutral-300">
-          {new Date(page.updatedAt).toLocaleString([], {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-            hour: 'numeric',
-            minute: '2-digit',
-          })}
+          {formatTimestampValue(page.updatedAt)}
         </span>
       );
     }
@@ -409,11 +468,38 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
     }
 
     if (prop.type === 'rollup') {
-      const childCount = pages.filter((p) => p.parentId === page.id && !p.isArchived).length;
       return (
-        <span className="text-xs text-neutral-600 dark:text-neutral-300">
-          {childCount} linked {childCount === 1 ? 'subpage' : 'subpages'}
-        </span>
+        <RollupValueCell property={prop} properties={properties} pages={pages} />
+      );
+    }
+
+    if (prop.type === 'formula') {
+      return (
+        <FormulaValueCell
+          property={prop}
+          ctx={{ properties, page, pages, settingsName: authorName }}
+          onOpenEditor={() => setFormulaEditingPropId(prop.id)}
+        />
+      );
+    }
+
+    if (prop.type === 'relation') {
+      return (
+        <RelationValueCell
+          property={prop}
+          pages={pages}
+          onUpdateProperty={(updates) => {
+            commitProperties(
+              properties.map((p) =>
+                p.id === prop.id ? { ...p, ...updates } : p
+              )
+            );
+          }}
+          onCreateDatabase={() =>
+            createPage(null, 'Untitled database', 'board')
+          }
+          onUpdatePage={updatePage}
+        />
       );
     }
 
@@ -481,64 +567,6 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
             );
           }}
         />
-      );
-    }
-
-    if (prop.type === 'relation') {
-      const linked = pages.find((p) => p.id === prop.value && !p.isArchived);
-      if (isEditing) {
-        return (
-          <select
-            autoFocus
-            value={String(prop.value || '')}
-            onBlur={() => setEditingValPropId(null)}
-            onChange={(e) => {
-              handleUpdatePropValue(prop.id, e.target.value);
-              setEditingValPropId(null);
-            }}
-            className="text-xs bg-white dark:bg-[#1e1e1e] border border-blue-500 rounded px-2 py-0.5 outline-hidden"
-          >
-            <option value="">Empty</option>
-            {pages
-              .filter((p) => !p.isArchived && p.id !== page.id)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.icon || '📄'} {p.title || 'Untitled'}
-                </option>
-              ))}
-          </select>
-        );
-      }
-      return (
-        <div className="flex items-center gap-2">
-          {linked ? (
-            <button
-              type="button"
-              onClick={() => setActivePageId(linked.id)}
-              className="inline-flex items-center gap-1 text-xs underline decoration-neutral-300 dark:decoration-neutral-600 underline-offset-2 text-neutral-800 dark:text-neutral-200 cursor-pointer"
-            >
-              <span>{linked.icon || '📄'}</span>
-              <span>{linked.title || 'Untitled'}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setEditingValPropId(prop.id)}
-              className="text-xs text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
-            >
-              Empty
-            </button>
-          )}
-          {linked && (
-            <button
-              type="button"
-              onClick={() => setEditingValPropId(prop.id)}
-              className="text-[11px] text-neutral-400 hover:text-neutral-700 cursor-pointer"
-            >
-              Change
-            </button>
-          )}
-        </div>
       );
     }
 
@@ -672,7 +700,7 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
       );
     }
 
-    // Default inline editable value (`text`, `number`, `url`, `email`, `phone`, `place`, `formula`)
+    // Default inline editable value (`text`, `number`, `url`, `email`, `phone`, `place`)
     if (isEditing) {
       return (
         <input
@@ -699,6 +727,12 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
     }
 
     const strVal = String(prop.value ?? '');
+    const displayText =
+      prop.type === 'url' &&
+      strVal &&
+      !(prop.urlConfig?.showFullUrl ?? true)
+        ? prettyUrlText(strVal)
+        : strVal;
     return (
       <div className="flex items-center gap-2 min-w-0">
         <button
@@ -713,7 +747,7 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
               : 'text-neutral-400 dark:text-neutral-500'
           }`}
         >
-          {strVal || 'Empty'}
+          {displayText || 'Empty'}
         </button>
         {strVal && prop.type === 'url' && (
           <a
@@ -722,6 +756,26 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
             rel="noopener noreferrer"
             className="text-neutral-400 hover:text-blue-600 shrink-0"
             title="Open link"
+          >
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </a>
+        )}
+        {strVal && prop.type === 'email' && (
+          <a
+            href={`mailto:${strVal}`}
+            className="text-neutral-400 hover:text-blue-600 shrink-0"
+            title="Send email"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </a>
+        )}
+        {strVal && prop.type === 'phone' && (
+          <a
+            href={`tel:${strVal}`}
+            className="text-neutral-400 hover:text-blue-600 shrink-0"
+            title="Call"
+            onClick={(e) => e.stopPropagation()}
           >
             <ArrowUpRight className="w-3.5 h-3.5" />
           </a>
@@ -975,11 +1029,46 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
                             };
                           }
                           if (
+                            (nextUpdates.type === 'created_time' ||
+                              nextUpdates.type === 'last_edited_time') &&
+                            !prop.dateConfig
+                          ) {
+                            nextUpdates.dateConfig = {
+                              ...DEFAULT_DATE_CONFIG,
+                            };
+                          }
+                          if (
                             nextUpdates.type === 'person' &&
                             !prop.personConfig
                           ) {
                             nextUpdates.personConfig = {
                               ...DEFAULT_PERSON_CONFIG,
+                            };
+                          }
+                          if (
+                            nextUpdates.type === 'url' &&
+                            !prop.urlConfig
+                          ) {
+                            nextUpdates.urlConfig = { showFullUrl: true };
+                          }
+                          if (
+                            nextUpdates.type === 'formula' &&
+                            !prop.formulaConfig
+                          ) {
+                            nextUpdates.formulaConfig = { expression: '' };
+                          }
+                          if (
+                            nextUpdates.type === 'relation' &&
+                            !prop.relationConfig
+                          ) {
+                            nextUpdates.relationConfig = { limit: 'no_limit' };
+                          }
+                          if (
+                            nextUpdates.type === 'rollup' &&
+                            !prop.rollupConfig
+                          ) {
+                            nextUpdates.rollupConfig = {
+                              calculation: 'show_original',
                             };
                           }
                           commitProperties(
@@ -1001,6 +1090,36 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
                           setAutofillModalPropId(prop.id);
                         }}
                         onClose={() => setConfigEditPropId(null)}
+                        onEditFormula={() => {
+                          setConfigEditPropId(null);
+                          setFormulaEditingPropId(prop.id);
+                        }}
+                        relationDatabases={pages
+                          .filter((p) => p.viewMode === 'board' && !p.isArchived)
+                          .map((p) => ({
+                            id: p.id,
+                            name: p.title || 'Untitled database',
+                            icon: p.icon,
+                            isCurrent: p.id === page.id,
+                          }))}
+                        rollupRelationOptions={properties.filter(
+                          (p) => p.type === 'relation'
+                        )}
+                        rollupTargetOptions={(() => {
+                          const relProp = properties.find(
+                            (p) =>
+                              p.id === prop.rollupConfig?.relationPropertyId
+                          );
+                          const dbId = relProp?.relationConfig?.databaseId;
+                          const dbPage = dbId
+                            ? pages.find((p) => p.id === dbId)
+                            : undefined;
+                          return getDatabaseColumns(dbPage).map((c) => ({
+                            id: c.id,
+                            name: c.name,
+                            type: c.type,
+                          }));
+                        })()}
                       />
                     </div>
                   )}
@@ -1297,6 +1416,37 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
                 setAutofillModalPropId(null);
               }}
               onClose={() => setAutofillModalPropId(null)}
+            />
+          );
+        })()}
+
+      {/* Edit Formula Modal */}
+      {formulaEditingPropId &&
+        (() => {
+          const targetProp = properties.find(
+            (p) => p.id === formulaEditingPropId
+          );
+          if (!targetProp) return null;
+          return (
+            <FormulaEditorModal
+              property={targetProp}
+              ctx={{
+                properties,
+                page,
+                pages,
+                settingsName: settings.name || 'Surya',
+              }}
+              onSave={(expression) => {
+                commitProperties(
+                  properties.map((p) =>
+                    p.id === targetProp.id
+                      ? { ...p, formulaConfig: { expression } }
+                      : p
+                  )
+                );
+                setFormulaEditingPropId(null);
+              }}
+              onClose={() => setFormulaEditingPropId(null)}
             />
           );
         })()}

@@ -232,6 +232,49 @@ export interface FilePropertyItem {
   size?: number;
 }
 
+export interface UrlPropertyConfig {
+  showFullUrl?: boolean;
+}
+
+export interface FormulaPropertyConfig {
+  expression?: string;
+}
+
+export type RelationLimitType = 'no_limit' | '1_page';
+
+export interface RelationPropertyConfig {
+  databaseId?: string;
+  databaseName?: string;
+  limit?: RelationLimitType;
+  addRelatedProperty?: boolean;
+}
+
+export type RollupCalculationType =
+  | 'show_original'
+  | 'count_all'
+  | 'count_values'
+  | 'count_unique'
+  | 'empty'
+  | 'not_empty'
+  | 'percent_empty'
+  | 'percent_not_empty'
+  | 'sum'
+  | 'average'
+  | 'min'
+  | 'max'
+  | 'checked'
+  | 'unchecked'
+  | 'percent_checked'
+  | 'percent_unchecked'
+  | 'earliest'
+  | 'latest';
+
+export interface RollupPropertyConfig {
+  relationPropertyId?: string;
+  targetColumnId?: string;
+  calculation?: RollupCalculationType;
+}
+
 export type OptionColorName =
   | 'default'
   | 'gray'
@@ -272,6 +315,10 @@ export interface PageProperty {
   numberConfig?: NumberPropertyConfig;
   dateConfig?: DatePropertyConfig;
   personConfig?: PersonPropertyConfig;
+  urlConfig?: UrlPropertyConfig;
+  formulaConfig?: FormulaPropertyConfig;
+  relationConfig?: RelationPropertyConfig;
+  rollupConfig?: RollupPropertyConfig;
   locked?: boolean;
   autofill?: PropertyAutofillConfig;
 }

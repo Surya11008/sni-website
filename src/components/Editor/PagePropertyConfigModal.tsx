@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpDown,
+  ArrowUpRight,
   Bell,
+  Calculator,
   Calendar,
   Check,
   CheckSquare,
@@ -13,11 +15,13 @@ import {
   GripVertical,
   Hash,
   Info,
+  Link2,
   Lock,
   Play,
   Plus,
   Repeat,
   Search,
+  Sigma,
   Sparkles,
   Trash2,
   User,
@@ -41,8 +45,13 @@ import type {
   PersonPropertyConfig,
   PropertyAutofillConfig,
   PropertyBarColor,
+  RelationLimitType,
+  RelationPropertyConfig,
+  RollupCalculationType,
+  RollupPropertyConfig,
   SelectOptionItem,
   StatusOptionItem,
+  UrlPropertyConfig,
 } from '../../types/notion';
 import {
   OptionConfigMenu,
@@ -185,6 +194,38 @@ export const PERSON_NOTIFICATION_OPTIONS: Array<{
   { id: 'individuals_groups', label: 'Individuals & groups' },
   { id: 'individuals_only', label: 'Individuals only' },
   { id: 'none', label: 'None' },
+];
+
+export const RELATION_LIMIT_OPTIONS: Array<{
+  id: RelationLimitType;
+  label: string;
+}> = [
+  { id: '1_page', label: '1 page' },
+  { id: 'no_limit', label: 'No limit' },
+];
+
+export const ROLLUP_CALCULATION_OPTIONS: Array<{
+  id: RollupCalculationType;
+  label: string;
+}> = [
+  { id: 'show_original', label: 'Show original' },
+  { id: 'count_all', label: 'Count all' },
+  { id: 'count_values', label: 'Count values' },
+  { id: 'count_unique', label: 'Count unique' },
+  { id: 'empty', label: 'Empty' },
+  { id: 'not_empty', label: 'Not empty' },
+  { id: 'percent_empty', label: 'Percent empty' },
+  { id: 'percent_not_empty', label: 'Percent not empty' },
+  { id: 'sum', label: 'Sum' },
+  { id: 'average', label: 'Average' },
+  { id: 'min', label: 'Min' },
+  { id: 'max', label: 'Max' },
+  { id: 'checked', label: 'Checked' },
+  { id: 'unchecked', label: 'Unchecked' },
+  { id: 'percent_checked', label: 'Percent checked' },
+  { id: 'percent_unchecked', label: 'Percent unchecked' },
+  { id: 'earliest', label: 'Earliest date' },
+  { id: 'latest', label: 'Latest date' },
 ];
 
 export const DEFAULT_DATE_CONFIG: DatePropertyConfig = {
@@ -432,6 +473,15 @@ interface PropertyEditPopoverProps {
   onDelete: () => void;
   onOpenAutofill: () => void;
   onClose: () => void;
+  onEditFormula?: () => void;
+  relationDatabases?: Array<{
+    id: string;
+    name: string;
+    icon?: string;
+    isCurrent?: boolean;
+  }>;
+  rollupRelationOptions?: PageProperty[];
+  rollupTargetOptions?: Array<{ id: string; name: string; type: string }>;
 }
 
 export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
@@ -442,6 +492,10 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
   onDelete,
   onOpenAutofill,
   onClose,
+  onEditFormula,
+  relationDatabases,
+  rollupRelationOptions,
+  rollupTargetOptions,
 }) => {
   const [nameDraft, setNameDraft] = useState(property.name);
   const [subView, setSubView] = useState<
@@ -460,7 +514,13 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
     | 'personLimit'
     | 'personDefault'
     | 'personNotifications'
+    | 'relatedTo'
+    | 'relationLimit'
+    | 'rollupRelation'
+    | 'rollupTarget'
+    | 'rollupCalc'
   >('none');
+  const [relatedToSearch, setRelatedToSearch] = useState('');
   const [formatSearch, setFormatSearch] = useState('');
   const [addingSelectOption, setAddingSelectOption] = useState(false);
   const [newOptionInput, setNewOptionInput] = useState('');
@@ -510,6 +570,18 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
 
   const updatePersonCfg = (patch: Partial<PersonPropertyConfig>) => {
     onUpdate({ personConfig: { ...personCfg, ...patch } });
+  };
+
+  const urlCfg: UrlPropertyConfig = property.urlConfig || {};
+  const relationCfg: RelationPropertyConfig = property.relationConfig || {};
+  const rollupCfg: RollupPropertyConfig = property.rollupConfig || {};
+
+  const updateRelationCfg = (patch: Partial<RelationPropertyConfig>) => {
+    onUpdate({ relationConfig: { ...relationCfg, ...patch } });
+  };
+
+  const updateRollupCfg = (patch: Partial<RollupPropertyConfig>) => {
+    onUpdate({ rollupConfig: { ...rollupCfg, ...patch } });
   };
 
   const currentFormatLabel =
@@ -576,7 +648,9 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
           </button>
 
           {/* Date-specific settings matching Notion Date property menu */}
-          {property.type === 'date' && (
+          {(property.type === 'date' ||
+            property.type === 'created_time' ||
+            property.type === 'last_edited_time') && (
             <>
               <button
                 type="button"
@@ -624,28 +698,30 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
                 </span>
               </button>
 
-              <button
-                type="button"
-                onClick={() =>
-                  setSubView(subView === 'dateRemind' ? 'none' : 'dateRemind')
-                }
-                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
-              >
-                <span className="flex items-center gap-2.5">
-                  <Bell className="w-4 h-4 text-neutral-500" />
-                  <span>Notifications</span>
-                </span>
-                <span className="flex items-center gap-1 text-xs text-neutral-400">
-                  <span>
-                    {
-                      DATE_REMIND_OPTIONS.find(
-                        (o) => o.id === (dateCfg.notifications || 'none')
-                      )?.label
-                    }
+              {property.type === 'date' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSubView(subView === 'dateRemind' ? 'none' : 'dateRemind')
+                  }
+                  className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Bell className="w-4 h-4 text-neutral-500" />
+                    <span>Notifications</span>
                   </span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </span>
-              </button>
+                  <span className="flex items-center gap-1 text-xs text-neutral-400">
+                    <span>
+                      {
+                        DATE_REMIND_OPTIONS.find(
+                          (o) => o.id === (dateCfg.notifications || 'none')
+                        )?.label
+                      }
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </button>
+              )}
             </>
           )}
 
@@ -721,6 +797,192 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
                       PERSON_NOTIFICATION_OPTIONS.find(
                         (o) =>
                           o.id === (personCfg.notifications || 'individuals_only')
+                      )?.label
+                    }
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            </>
+          )}
+
+          {/* URL-specific setting matching Notion URL property menu */}
+          {property.type === 'url' && (
+            <div className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800">
+              <span className="flex items-center gap-2.5">
+                <Link2 className="w-4 h-4 text-neutral-500" />
+                <span>Show full URL</span>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdate({
+                    urlConfig: {
+                      ...urlCfg,
+                      showFullUrl: !(urlCfg.showFullUrl ?? true),
+                    },
+                  })
+                }
+                className={`w-8 h-4.5 rounded-full p-0.5 flex items-center transition-colors cursor-pointer ${
+                  (urlCfg.showFullUrl ?? true)
+                    ? 'bg-blue-600 justify-end'
+                    : 'bg-neutral-300 dark:bg-neutral-700 justify-start'
+                }`}
+              >
+                <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs" />
+              </button>
+            </div>
+          )}
+
+          {/* Formula-specific setting matching Notion Formula property menu */}
+          {property.type === 'formula' && (
+            <button
+              type="button"
+              onClick={() => onEditFormula?.()}
+              className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            >
+              <span className="flex items-center gap-2.5">
+                <Sigma className="w-4 h-4 text-neutral-500" />
+                <span>Edit formula</span>
+              </span>
+              <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
+            </button>
+          )}
+
+          {/* Relation-specific settings matching Notion Relation menu */}
+          {property.type === 'relation' && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(subView === 'relatedTo' ? 'none' : 'relatedTo')
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ArrowUpRight className="w-4 h-4 text-neutral-500" />
+                  <span>Related to</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span className="max-w-[110px] truncate">
+                    {relationCfg.databaseName || 'Select'}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(
+                    subView === 'relationLimit' ? 'none' : 'relationLimit'
+                  )
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Hash className="w-4 h-4 text-neutral-500" />
+                  <span>Limit</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {
+                      RELATION_LIMIT_OPTIONS.find(
+                        (o) => o.id === (relationCfg.limit || 'no_limit')
+                      )?.label
+                    }
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <div className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800">
+                <span className="flex items-center gap-2.5">
+                  <Plus className="w-4 h-4 text-neutral-500" />
+                  <span>Add related property</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateRelationCfg({
+                      addRelatedProperty: !relationCfg.addRelatedProperty,
+                    })
+                  }
+                  className={`w-8 h-4.5 rounded-full p-0.5 flex items-center transition-colors cursor-pointer ${
+                    relationCfg.addRelatedProperty
+                      ? 'bg-blue-600 justify-end'
+                      : 'bg-neutral-300 dark:bg-neutral-700 justify-start'
+                  }`}
+                >
+                  <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs" />
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* Rollup-specific settings matching Notion Rollup menu */}
+          {property.type === 'rollup' && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(
+                    subView === 'rollupRelation' ? 'none' : 'rollupRelation'
+                  )
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <ArrowUpRight className="w-4 h-4 text-neutral-500" />
+                  <span>Relation</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span className="max-w-[110px] truncate">
+                    {(rollupRelationOptions || []).find(
+                      (p) => p.id === rollupCfg.relationPropertyId
+                    )?.name || 'Select'}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(subView === 'rollupTarget' ? 'none' : 'rollupTarget')
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Search className="w-4 h-4 text-neutral-500" />
+                  <span>Show property</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span className="max-w-[110px] truncate">
+                    {(rollupTargetOptions || []).find(
+                      (c) => c.id === rollupCfg.targetColumnId
+                    )?.name || 'Select'}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(subView === 'rollupCalc' ? 'none' : 'rollupCalc')
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Calculator className="w-4 h-4 text-neutral-500" />
+                  <span>Calculate</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {
+                      ROLLUP_CALCULATION_OPTIONS.find(
+                        (o) => o.id === (rollupCfg.calculation || 'show_original')
                       )?.label
                     }
                   </span>
@@ -1163,6 +1425,22 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
           <Trash2 className="w-4 h-4" />
           <span>Delete property</span>
         </button>
+
+        {(property.type === 'formula' ||
+          property.type === 'relation' ||
+          property.type === 'rollup') && (
+          <div className="flex items-center gap-2 px-2 pt-2 pb-1 text-[11px] text-neutral-400">
+            <Info className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              Learn about{' '}
+              {property.type === 'formula'
+                ? 'formulas'
+                : property.type === 'relation'
+                  ? 'relations'
+                  : 'rollups'}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Sub-menus anchored neatly to the right */}
@@ -1436,6 +1714,167 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
               >
                 <span>{opt.label}</span>
                 {(personCfg.notifications || 'individuals_only') === opt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
+
+          {subView === 'relatedTo' && (
+            <>
+              <div className="relative flex items-center mb-1">
+                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2 pointer-events-none" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={relatedToSearch}
+                  onChange={(e) => setRelatedToSearch(e.target.value)}
+                  placeholder="Search data sources"
+                  className="w-full pl-7 pr-2 py-1.5 text-xs rounded-md bg-white dark:bg-[#1e1e1e] border border-neutral-200 dark:border-neutral-700 outline-hidden focus:border-blue-500"
+                />
+              </div>
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-neutral-400">
+                Existing data sources
+              </div>
+              {(relationDatabases || [])
+                .filter((db) =>
+                  db.name
+                    .toLowerCase()
+                    .includes(relatedToSearch.trim().toLowerCase())
+                )
+                .map((db) => (
+                  <button
+                    key={db.id}
+                    type="button"
+                    onClick={() => {
+                      updateRelationCfg({
+                        databaseId: db.id,
+                        databaseName: db.name,
+                      });
+                      setSubView('none');
+                      setRelatedToSearch('');
+                    }}
+                    className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-sm shrink-0">{db.icon || '📋'}</span>
+                      <span className="truncate">{db.name}</span>
+                      {db.isCurrent && (
+                        <span className="text-[10px] text-neutral-400 shrink-0">
+                          This database
+                        </span>
+                      )}
+                    </span>
+                    {relationCfg.databaseId === db.id && (
+                      <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    )}
+                  </button>
+                ))}
+              {(relationDatabases || []).filter((db) =>
+                db.name
+                  .toLowerCase()
+                  .includes(relatedToSearch.trim().toLowerCase())
+              ).length === 0 && (
+                <div className="px-2 py-1.5 text-xs text-neutral-400">
+                  No results
+                </div>
+              )}
+            </>
+          )}
+
+          {subView === 'relationLimit' &&
+            RELATION_LIMIT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  updateRelationCfg({ limit: opt.id });
+                  if (
+                    opt.id === '1_page' &&
+                    Array.isArray(property.value) &&
+                    property.value.length > 1
+                  ) {
+                    onUpdate({
+                      relationConfig: { ...relationCfg, limit: opt.id },
+                      value: [property.value[0]],
+                    });
+                  }
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                {(relationCfg.limit || 'no_limit') === opt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
+
+          {subView === 'rollupRelation' &&
+            ((rollupRelationOptions || []).length > 0 ? (
+              (rollupRelationOptions || []).map((relProp) => (
+                <button
+                  key={relProp.id}
+                  type="button"
+                  onClick={() => {
+                    updateRollupCfg({
+                      relationPropertyId: relProp.id,
+                      targetColumnId: undefined,
+                    });
+                    setSubView('none');
+                  }}
+                  className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+                >
+                  <span className="truncate">{relProp.name}</span>
+                  {rollupCfg.relationPropertyId === relProp.id && (
+                    <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  )}
+                </button>
+              ))
+            ) : (
+              <div className="px-2 py-1.5 text-xs text-neutral-400">
+                No results
+              </div>
+            ))}
+
+          {subView === 'rollupTarget' &&
+            ((rollupTargetOptions || []).length > 0 ? (
+              (rollupTargetOptions || []).map((col) => (
+                <button
+                  key={col.id}
+                  type="button"
+                  onClick={() => {
+                    updateRollupCfg({ targetColumnId: col.id });
+                    setSubView('none');
+                  }}
+                  className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+                >
+                  <span className="truncate">{col.name}</span>
+                  {rollupCfg.targetColumnId === col.id && (
+                    <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  )}
+                </button>
+              ))
+            ) : (
+              <div className="px-2 py-1.5 text-xs text-neutral-400">
+                {rollupCfg.relationPropertyId
+                  ? 'No results'
+                  : 'Select a relation first'}
+              </div>
+            ))}
+
+          {subView === 'rollupCalc' &&
+            ROLLUP_CALCULATION_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  updateRollupCfg({ calculation: opt.id });
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                {(rollupCfg.calculation || 'show_original') === opt.id && (
                   <Check className="w-3.5 h-3.5 text-blue-600" />
                 )}
               </button>

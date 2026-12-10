@@ -61,7 +61,7 @@ interface NotionDatabaseViewProps {
   page: Page;
 }
 
-const DEFAULT_COLUMNS: DatabaseColumn[] = [
+export const DEFAULT_COLUMNS: DatabaseColumn[] = [
   { id: 'col-title', name: 'Name', type: 'title', width: 260, calculation: 'count' },
   { id: 'col-status', name: 'Status', type: 'status', width: 140, calculation: 'count_not_empty' },
   { id: 'col-priority', name: 'Priority', type: 'select', width: 130 },
@@ -70,7 +70,7 @@ const DEFAULT_COLUMNS: DatabaseColumn[] = [
   { id: 'col-done', name: 'Done?', type: 'checkbox', width: 90, calculation: 'percent_checked' },
 ];
 
-const DEFAULT_RECORDS: DatabaseRecord[] = [
+export const DEFAULT_RECORDS: DatabaseRecord[] = [
   {
     id: 'rec-1',
     icon: '🚀',
