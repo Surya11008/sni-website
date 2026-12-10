@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
@@ -13,7 +13,30 @@ const firebaseConfig = {
 };
 
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
+
+// getAuth throws synchronously (auth/invalid-api-key) when the env config is
+// missing, which would blank the whole app at import time. Fall back to a
+// shaped dummy app so the UI still loads in local-only mode.
+let auth: Auth;
+try {
+  auth = getAuth(app);
+} catch (error) {
+  console.error(
+    'Firebase auth unavailable (missing VITE_FIREBASE_* env); continuing in local-only mode.',
+    error
+  );
+  auth = getAuth(
+    initializeApp(
+      {
+        apiKey: `AIzaSy${'A'.repeat(33)}`,
+        authDomain: firebaseConfig.authDomain || 'localhost.firebaseapp.com',
+        projectId: firebaseConfig.projectId || 'demo-project',
+        appId: firebaseConfig.appId || '1:000000000000:web:0000000000000000000000',
+      },
+      'fallback-auth-app'
+    )
+  );
+}
 const db = getFirestore(app);
 
 export { app, auth, db };
