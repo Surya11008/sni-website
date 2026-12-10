@@ -169,6 +169,32 @@ export interface PropertyAutofillConfig {
   triggerUpdate?: 'none' | 'content' | 'any_prop';
 }
 
+export type OptionColorName =
+  | 'default'
+  | 'gray'
+  | 'brown'
+  | 'orange'
+  | 'yellow'
+  | 'green'
+  | 'blue'
+  | 'purple'
+  | 'pink'
+  | 'red';
+
+export interface SelectOptionItem {
+  id: string;
+  name: string;
+  color: OptionColorName;
+}
+
+export interface StatusOptionItem {
+  id: string;
+  name: string;
+  color: OptionColorName;
+  group: 'todo' | 'in_progress' | 'complete';
+  isDefault?: boolean;
+}
+
 export interface PageProperty {
   id: string;
   name: string;
@@ -176,6 +202,10 @@ export interface PageProperty {
   value: any;
   visibility?: PropertyVisibility;
   options?: string[];
+  optionItems?: SelectOptionItem[];
+  sortOrder?: 'manual' | 'alpha' | 'reverse_alpha';
+  statusOptions?: StatusOptionItem[];
+  statusDisplayAs?: 'select' | 'checkbox';
   numberConfig?: NumberPropertyConfig;
   locked?: boolean;
   autofill?: PropertyAutofillConfig;

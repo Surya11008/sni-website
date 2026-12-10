@@ -1,9 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   Check,
+  CheckSquare,
   ChevronRight,
+  CircleDot,
   Copy,
   Eye,
+  GripVertical,
   Info,
   Lock,
   Play,
@@ -22,7 +26,17 @@ import type {
   PagePropertyType,
   PropertyAutofillConfig,
   PropertyBarColor,
+  SelectOptionItem,
+  StatusOptionItem,
 } from '../../types/notion';
+import {
+  OptionConfigMenu,
+  STATUS_GROUPS,
+  getNormalizedSelectOptions,
+  getNormalizedStatusOptions,
+  getOptionColorMeta,
+  sortSelectOptions,
+} from './NotionPropertyOptions';
 
 export const NUMBER_FORMAT_OPTIONS: Array<{
   id: NumberFormatType;
@@ -194,9 +208,25 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
   onClose,
 }) => {
   const [nameDraft, setNameDraft] = useState(property.name);
-  const [subView, setSubView] = useState<'none' | 'type' | 'format' | 'decimals' | 'color'>('none');
+  const [subView, setSubView] = useState<
+    | 'none'
+    | 'type'
+    | 'format'
+    | 'decimals'
+    | 'color'
+    | 'sort'
+    | 'displayAs'
+    | 'optionEdit'
+    | 'statusEdit'
+  >('none');
   const [formatSearch, setFormatSearch] = useState('');
+  const [addingSelectOption, setAddingSelectOption] = useState(false);
   const [newOptionInput, setNewOptionInput] = useState('');
+  const [addingStatusGroup, setAddingStatusGroup] = useState<
+    'todo' | 'in_progress' | 'complete' | null
+  >(null);
+  const [newStatusInput, setNewStatusInput] = useState('');
+  const [editingOptId, setEditingOptId] = useState<string | null>(null);
 
   const numCfg = property.numberConfig || {
     format: 'number',
@@ -291,7 +321,10 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
             </span>
           </button>
 
-          {(property.type === 'text' || property.autofill) && (
+          {(property.type === 'text' ||
+            property.type === 'select' ||
+            property.type === 'multi-select' ||
+            property.autofill) && (
             <button
               type="button"
               onClick={onOpenAutofill}
@@ -302,6 +335,32 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
                 <span>AI Autofill</span>
               </span>
               <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
+            </button>
+          )}
+
+          {(property.type === 'select' ||
+            property.type === 'multi-select' ||
+            property.type === 'priority' ||
+            property.type === 'tags') && (
+            <button
+              type="button"
+              onClick={() => setSubView(subView === 'sort' ? 'none' : 'sort')}
+              className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            >
+              <span className="flex items-center gap-2.5">
+                <ArrowUpDown className="w-4 h-4 text-neutral-500" />
+                <span>Sort</span>
+              </span>
+              <span className="flex items-center gap-1 text-xs text-neutral-400">
+                <span>
+                  {property.sortOrder === 'alpha'
+                    ? 'Alphabetical'
+                    : property.sortOrder === 'reverse_alpha'
+                      ? 'Reverse alphabetical'
+                      : 'Manual'}
+                </span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </span>
             </button>
           )}
         </div>
@@ -454,7 +513,130 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
           </div>
         )}
 
-        {/* Select / Multi-select options manager */}
+        {/* Status groups & Display as matching Screenshots 2-6 */}
+        {property.type === 'status' && (
+          <div className="mt-1.5 pt-1.5 border-t border-neutral-100 dark:border-neutral-800 space-y-2.5 px-1">
+            {STATUS_GROUPS.map((grp) => {
+              const items = getNormalizedStatusOptions(property).filter(
+                (o) => o.group === grp.id
+              );
+              return (
+                <div key={grp.id} className="space-y-1">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[11px] font-medium text-neutral-400">
+                      {grp.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingStatusGroup(
+                          addingStatusGroup === grp.id ? null : grp.id
+                        );
+                        setNewStatusInput('');
+                      }}
+                      className="p-0.5 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                      title={`Add ${grp.label} option`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {addingStatusGroup === grp.id && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const trimmed = newStatusInput.trim();
+                        if (!trimmed) return;
+                        const existing = getNormalizedStatusOptions(property);
+                        const created: StatusOptionItem = {
+                          id: `status-${Date.now()}`,
+                          name: trimmed,
+                          color:
+                            grp.id === 'complete'
+                              ? 'green'
+                              : grp.id === 'in_progress'
+                                ? 'blue'
+                                : 'gray',
+                          group: grp.id,
+                        };
+                        onUpdate({ statusOptions: [...existing, created] });
+                        setAddingStatusGroup(null);
+                        setNewStatusInput('');
+                      }}
+                      className="px-1 pb-1"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={newStatusInput}
+                        onChange={(e) => setNewStatusInput(e.target.value)}
+                        placeholder="Type a new option..."
+                        className="w-full px-2.5 py-1 text-xs rounded-md border border-blue-500 ring-2 ring-blue-500/20 bg-white dark:bg-[#1e1e1e] outline-hidden"
+                      />
+                    </form>
+                  )}
+
+                  {items.map((opt) => {
+                    const meta = getOptionColorMeta(opt.color);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setEditingOptId(opt.id);
+                          setSubView('statusEdit');
+                        }}
+                        className="w-full flex items-center justify-between px-1.5 py-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <GripVertical className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium truncate ${meta.pillClass}`}
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: meta.dotColor }}
+                            />
+                            <span className="truncate">{opt.name}</span>
+                          </span>
+                        </span>
+                        <span className="flex items-center gap-1 text-[10px] font-medium text-neutral-400 shrink-0">
+                          {opt.isDefault && <span>DEFAULT</span>}
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+
+            <div className="pt-1 border-t border-neutral-100 dark:border-neutral-800">
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(subView === 'displayAs' ? 'none' : 'displayAs')
+                }
+                className="w-full flex items-center justify-between px-1.5 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-neutral-500" />
+                  <span>Display as</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {property.statusDisplayAs === 'checkbox'
+                      ? 'Checkbox'
+                      : 'Select'}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Select / Multi-select options manager matching Screenshots 1, 8, 9 */}
         {(property.type === 'select' ||
           property.type === 'multi-select' ||
           property.type === 'priority' ||
@@ -463,54 +645,93 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
             <div className="text-[11px] font-medium text-neutral-400 px-1">
               Options
             </div>
-            <div className="flex flex-wrap gap-1 px-1">
-              {(property.options || []).map((opt) => (
-                <span
-                  key={opt}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-[11px]"
-                >
-                  <span>{opt}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdate({
-                        options: (property.options || []).filter((o) => o !== opt),
-                      })
-                    }
-                    className="text-neutral-400 hover:text-red-500 cursor-pointer"
-                  >
-                    <X className="w-2.5 h-2.5" />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const trimmed = newOptionInput.trim();
-                if (!trimmed) return;
-                const existing = property.options || [];
-                if (!existing.includes(trimmed)) {
-                  onUpdate({ options: [...existing, trimmed] });
-                }
-                setNewOptionInput('');
-              }}
-              className="flex items-center gap-1 px-1"
-            >
-              <input
-                type="text"
-                value={newOptionInput}
-                onChange={(e) => setNewOptionInput(e.target.value)}
-                placeholder="Add option..."
-                className="flex-1 px-2 py-1 text-xs rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-[#1e1e1e] outline-hidden"
-              />
-              <button
-                type="submit"
-                className="p-1 rounded bg-neutral-100 hover:bg-neutral-200 dark:bg-neutral-800 cursor-pointer"
+
+            {addingSelectOption ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const trimmed = newOptionInput.trim();
+                  if (!trimmed) {
+                    setAddingSelectOption(false);
+                    return;
+                  }
+                  const existingItems = getNormalizedSelectOptions(property);
+                  if (
+                    !existingItems.some(
+                      (o) => o.name.toLowerCase() === trimmed.toLowerCase()
+                    )
+                  ) {
+                    const nextItems: SelectOptionItem[] = [
+                      ...existingItems,
+                      {
+                        id: `opt-${Date.now()}`,
+                        name: trimmed,
+                        color: 'orange',
+                      },
+                    ];
+                    onUpdate({
+                      optionItems: nextItems,
+                      options: nextItems.map((o) => o.name),
+                    });
+                  }
+                  setNewOptionInput('');
+                  setAddingSelectOption(false);
+                }}
+                className="px-1"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={newOptionInput}
+                  onChange={(e) => setNewOptionInput(e.target.value)}
+                  onBlur={() => setAddingSelectOption(false)}
+                  placeholder="Type a new option..."
+                  className="w-full px-2.5 py-1 text-xs rounded-md border border-blue-500 ring-2 ring-blue-500/20 bg-white dark:bg-[#1e1e1e] outline-hidden"
+                />
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setNewOptionInput('');
+                  setAddingSelectOption(true);
+                }}
+                className="w-full flex items-center gap-2 px-1.5 py-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-neutral-500" />
+                <span>Add an option</span>
               </button>
-            </form>
+            )}
+
+            <div className="max-h-40 overflow-y-auto space-y-0.5">
+              {sortSelectOptions(
+                getNormalizedSelectOptions(property),
+                property.sortOrder
+              ).map((opt) => {
+                const meta = getOptionColorMeta(opt.color);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setEditingOptId(opt.id);
+                      setSubView('optionEdit');
+                    }}
+                    className="w-full flex items-center justify-between px-1.5 py-1 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <GripVertical className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                      <span
+                        className={`px-2 py-0.5 rounded-[5px] text-xs font-medium truncate ${meta.pillClass}`}
+                      >
+                        {opt.name}
+                      </span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -640,8 +861,157 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
                 </button>
               );
             })}
+
+          {subView === 'sort' &&
+            (
+              [
+                { id: 'manual', label: 'Manual' },
+                { id: 'alpha', label: 'Alphabetical' },
+                { id: 'reverse_alpha', label: 'Reverse alphabetical' },
+              ] as const
+            ).map((srt) => (
+              <button
+                key={srt.id}
+                type="button"
+                onClick={() => {
+                  onUpdate({ sortOrder: srt.id });
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{srt.label}</span>
+                {(property.sortOrder || 'manual') === srt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
+
+          {subView === 'displayAs' &&
+            (
+              [
+                { id: 'checkbox', label: 'Checkbox', icon: CheckSquare },
+                { id: 'select', label: 'Select', icon: CircleDot },
+              ] as const
+            ).map((disp) => {
+              const Icon = disp.icon;
+              return (
+                <button
+                  key={disp.id}
+                  type="button"
+                  onClick={() => {
+                    onUpdate({ statusDisplayAs: disp.id });
+                    setSubView('none');
+                  }}
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="w-4 h-4 text-neutral-500" />
+                    <span>{disp.label}</span>
+                  </span>
+                  {(property.statusDisplayAs || 'select') === disp.id && (
+                    <Check className="w-3.5 h-3.5 text-blue-600" />
+                  )}
+                </button>
+              );
+            })}
         </div>
       )}
+
+      {subView === 'optionEdit' &&
+        editingOptId &&
+        (() => {
+          const items = getNormalizedSelectOptions(property);
+          const opt = items.find((o) => o.id === editingOptId);
+          if (!opt) return null;
+          return (
+            <div className="ml-1.5">
+              <OptionConfigMenu
+                name={opt.name}
+                color={opt.color}
+                onRename={(nextName) => {
+                  const next = items.map((o) =>
+                    o.id === opt.id ? { ...o, name: nextName } : o
+                  );
+                  onUpdate({
+                    optionItems: next,
+                    options: next.map((o) => o.name),
+                  });
+                }}
+                onChangeColor={(nextColor) => {
+                  const next = items.map((o) =>
+                    o.id === opt.id ? { ...o, color: nextColor } : o
+                  );
+                  onUpdate({
+                    optionItems: next,
+                    options: next.map((o) => o.name),
+                  });
+                }}
+                onDelete={() => {
+                  const next = items.filter((o) => o.id !== opt.id);
+                  onUpdate({
+                    optionItems: next,
+                    options: next.map((o) => o.name),
+                  });
+                  setSubView('none');
+                }}
+              />
+            </div>
+          );
+        })()}
+
+      {subView === 'statusEdit' &&
+        editingOptId &&
+        (() => {
+          const items = getNormalizedStatusOptions(property);
+          const opt = items.find((o) => o.id === editingOptId);
+          if (!opt) return null;
+          return (
+            <div className="ml-1.5">
+              <OptionConfigMenu
+                name={opt.name}
+                color={opt.color}
+                statusGroup={opt.group}
+                isDefaultStatus={!!opt.isDefault}
+                onRename={(nextName) => {
+                  onUpdate({
+                    statusOptions: items.map((o) =>
+                      o.id === opt.id ? { ...o, name: nextName } : o
+                    ),
+                    ...(property.value === opt.name ? { value: nextName } : {}),
+                  });
+                }}
+                onChangeColor={(nextColor) => {
+                  onUpdate({
+                    statusOptions: items.map((o) =>
+                      o.id === opt.id ? { ...o, color: nextColor } : o
+                    ),
+                  });
+                }}
+                onSetDefaultStatus={() => {
+                  onUpdate({
+                    statusOptions: items.map((o) => ({
+                      ...o,
+                      isDefault: o.id === opt.id,
+                    })),
+                  });
+                }}
+                onChangeStatusGroup={(nextGrp) => {
+                  onUpdate({
+                    statusOptions: items.map((o) =>
+                      o.id === opt.id ? { ...o, group: nextGrp } : o
+                    ),
+                  });
+                }}
+                onDelete={() => {
+                  onUpdate({
+                    statusOptions: items.filter((o) => o.id !== opt.id),
+                  });
+                  setSubView('none');
+                }}
+              />
+            </div>
+          );
+        })()}
     </div>
   );
 };

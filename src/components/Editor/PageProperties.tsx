@@ -33,7 +33,6 @@ import {
   Trash2,
   User,
   Users,
-  X,
 } from 'lucide-react';
 import type {
   Page,
@@ -43,6 +42,11 @@ import type {
   PropertyVisibility,
 } from '../../types/notion';
 import { useNotion } from '../../context/NotionContext';
+import {
+  DEFAULT_STATUS_OPTIONS,
+  SelectValueCell,
+  StatusValueCell,
+} from './NotionPropertyOptions';
 import {
   AUTOFILL_LANGUAGES,
   AutofillConfigModal,
@@ -69,7 +73,7 @@ const PROPERTY_TYPES: PropertyTypeDef[] = [
   { type: 'text', label: 'Text', defaultName: 'Text', section: 'Type', icon: AlignLeft, defaultValue: '' },
   { type: 'number', label: 'Number', defaultName: 'Number', section: 'Type', icon: Hash, defaultValue: '' },
   { type: 'select', label: 'Select', defaultName: 'Select', section: 'Type', icon: CircleDot, defaultValue: '' },
-  { type: 'multi-select', label: 'Multi-select', defaultName: 'Tags', section: 'Type', icon: List, defaultValue: [] },
+  { type: 'multi-select', label: 'Multi-select', defaultName: 'Multi-select', section: 'Type', icon: List, defaultValue: [] },
   { type: 'status', label: 'Status', defaultName: 'Status', section: 'Type', icon: Loader, defaultValue: 'Not started' },
   { type: 'date', label: 'Date', defaultName: 'Due date', section: 'Type', icon: Calendar, defaultValue: '' },
   { type: 'person', label: 'Person', defaultName: 'Assignee', section: 'Type', icon: Users, defaultValue: '' },
@@ -99,21 +103,6 @@ const CONNECTION_ITEMS = [
   { label: 'Google Drive File', badge: 'G', color: '#16a34a', type: 'url' as PagePropertyType },
   { label: 'Figma File', badge: 'F', color: '#a259ff', type: 'url' as PagePropertyType },
   { label: 'Zendesk Ticket', badge: 'Z', color: '#03363d', type: 'url' as PagePropertyType },
-];
-
-const STATUS_OPTIONS = [
-  { label: 'Not started', dot: 'bg-neutral-400', badge: 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300' },
-  { label: 'In progress', dot: 'bg-blue-500', badge: 'bg-[#e7f3f8] text-[#1f5f8b] dark:bg-[#1f3344] dark:text-[#7ec0ee]' },
-  { label: 'Done', dot: 'bg-emerald-500', badge: 'bg-[#edf3ec] text-[#2c6648] dark:bg-[#24382d] dark:text-[#7ac79d]' },
-];
-
-const SELECT_PILL_CLASSES = [
-  'bg-[#e7f3f8] text-[#28638a] dark:bg-[#1f3344] dark:text-[#7ec0ee]',
-  'bg-[#fbf3db] text-[#8f6415] dark:bg-[#403721] dark:text-[#f0c75e]',
-  'bg-[#edf3ec] text-[#2c6648] dark:bg-[#24382d] dark:text-[#7ac79d]',
-  'bg-[#f6f3f9] text-[#6d4591] dark:bg-[#33293f] dark:text-[#be9ee6]',
-  'bg-[#fdebec] text-[#a1302b] dark:bg-[#412627] dark:text-[#f08b85]',
-  'bg-[#fbecdd] text-[#a25207] dark:bg-[#422e22] dark:text-[#f0a565]',
 ];
 
 function getPropertyIcon(type: PagePropertyType) {
@@ -164,7 +153,6 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
   // Inline value editing state
   const [editingValPropId, setEditingValPropId] = useState<string | null>(null);
   const [valDraft, setValDraft] = useState('');
-  const [tagDraft, setTagDraft] = useState('');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
 
   const creatorRef = useRef<HTMLDivElement>(null);
@@ -274,11 +262,16 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
       value: defaultVal !== undefined ? defaultVal : (typeDef?.defaultValue ?? ''),
       visibility: 'always_show',
       options:
-        type === 'select' || type === 'priority'
+        type === 'priority'
           ? ['High', 'Medium', 'Low']
-          : type === 'multi-select' || type === 'tags'
+          : type === 'tags'
             ? ['General', 'Priority', 'Follow-up']
             : undefined,
+      optionItems:
+        type === 'select' || type === 'multi-select' ? [] : undefined,
+      statusOptions:
+        type === 'status' ? DEFAULT_STATUS_OPTIONS : undefined,
+      statusDisplayAs: type === 'status' ? 'select' : undefined,
     };
     commitProperties([...properties, created]);
     setCreatorOpen(false);
@@ -423,108 +416,38 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
     }
 
     if (prop.type === 'status') {
-      const current = String(prop.value || 'Not started');
-      const currentOpt =
-        STATUS_OPTIONS.find((s) => s.label === current) || STATUS_OPTIONS[0];
       return (
-        <div className="relative inline-flex items-center">
-          <button
-            type="button"
-            onClick={() => {
-              const idx = STATUS_OPTIONS.findIndex((s) => s.label === current);
-              const next = STATUS_OPTIONS[(idx + 1) % STATUS_OPTIONS.length];
-              handleUpdatePropValue(prop.id, next.label);
-            }}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer transition-opacity hover:opacity-85 ${currentOpt.badge}`}
-            title="Click to cycle status"
-          >
-            <span className={`w-2 h-2 rounded-full ${currentOpt.dot}`} />
-            <span>{currentOpt.label}</span>
-          </button>
-        </div>
+        <StatusValueCell
+          property={prop}
+          onUpdateProperty={(updates) => {
+            commitProperties(
+              properties.map((p) =>
+                p.id === prop.id ? { ...p, ...updates } : p
+              )
+            );
+          }}
+        />
       );
     }
 
-    if (prop.type === 'select' || prop.type === 'priority') {
-      const opts = prop.options || ['High', 'Medium', 'Low'];
+    if (
+      prop.type === 'select' ||
+      prop.type === 'priority' ||
+      prop.type === 'multi-select' ||
+      prop.type === 'tags'
+    ) {
       return (
-        <select
-          value={String(prop.value || '')}
-          onChange={(e) => handleUpdatePropValue(prop.id, e.target.value)}
-          className="text-xs bg-transparent rounded-md px-2 py-0.5 border border-transparent hover:border-neutral-200 dark:hover:border-neutral-700 outline-hidden cursor-pointer text-neutral-700 dark:text-neutral-200"
-        >
-          <option value="">Empty</option>
-          {opts.map((opt) => (
-            <option key={opt} value={opt}>
-              {opt}
-            </option>
-          ))}
-        </select>
-      );
-    }
-
-    if (prop.type === 'multi-select' || prop.type === 'tags') {
-      const list: string[] = Array.isArray(prop.value) ? prop.value : [];
-      return (
-        <div className="flex items-center flex-wrap gap-1.5">
-          {list.map((tag, idx) => (
-            <span
-              key={`${tag}-${idx}`}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium ${
-                SELECT_PILL_CLASSES[idx % SELECT_PILL_CLASSES.length]
-              }`}
-            >
-              <span>{tag}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  handleUpdatePropValue(
-                    prop.id,
-                    list.filter((_, i) => i !== idx)
-                  )
-                }
-                className="opacity-60 hover:opacity-100 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          ))}
-          {isEditing ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const trimmed = tagDraft.trim();
-                if (trimmed && !list.includes(trimmed)) {
-                  handleUpdatePropValue(prop.id, [...list, trimmed]);
-                }
-                setTagDraft('');
-                setEditingValPropId(null);
-              }}
-              className="inline-flex"
-            >
-              <input
-                type="text"
-                autoFocus
-                value={tagDraft}
-                onChange={(e) => setTagDraft(e.target.value)}
-                onBlur={() => setEditingValPropId(null)}
-                placeholder="Add option..."
-                className="px-2 py-0.5 rounded border border-blue-500 bg-white dark:bg-[#1e1e1e] text-xs outline-hidden w-28"
-              />
-            </form>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setTagDraft('');
-                setEditingValPropId(prop.id);
-              }}
-              className="text-xs text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 px-1 py-0.5 rounded hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
-            >
-              {list.length === 0 ? 'Empty' : '+ Add'}
-            </button>
-          )}
-        </div>
+        <SelectValueCell
+          property={prop}
+          isMulti={prop.type === 'multi-select' || prop.type === 'tags'}
+          onUpdateProperty={(updates) => {
+            commitProperties(
+              properties.map((p) =>
+                p.id === prop.id ? { ...p, ...updates } : p
+              )
+            );
+          }}
+        />
       );
     }
 
