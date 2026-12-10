@@ -40,6 +40,7 @@ export type PropertyType =
   | 'date'
   | 'checkbox'
   | 'person'
+  | 'files'
   | 'url';
 
 export interface DatabaseColumn {
@@ -48,6 +49,8 @@ export interface DatabaseColumn {
   type: PropertyType;
   width: number;
   calculation?: string; // 'count' | 'count_empty' | 'count_not_empty' | 'sum' | 'avg' | 'percent_checked' | 'unique'
+  dateConfig?: DatePropertyConfig;
+  personConfig?: PersonPropertyConfig;
 }
 
 export interface DatabaseRecord {
@@ -169,6 +172,66 @@ export interface PropertyAutofillConfig {
   triggerUpdate?: 'none' | 'content' | 'any_prop';
 }
 
+export type DateFormatType = 'full' | 'short' | 'mdy' | 'dmy' | 'ymd' | 'relative';
+
+export type DateTimeFormatType = 'hidden' | '12h' | '24h';
+
+export type DateRemindType =
+  | 'none'
+  | 'on_day'
+  | '1_day_before'
+  | '2_days_before'
+  | '1_week_before';
+
+export interface DatePropertyConfig {
+  format?: DateFormatType;
+  timeFormat?: DateTimeFormatType;
+  notifications?: DateRemindType;
+  timezone?: string;
+}
+
+export interface DatePropertyValue {
+  start: string; // yyyy-mm-dd
+  end?: string; // yyyy-mm-dd
+  includeTime?: boolean;
+  startTime?: string; // HH:mm (24h)
+  endTime?: string; // HH:mm (24h)
+  remind?: DateRemindType;
+}
+
+export type PersonLimitType = 'no_limit' | '1_person';
+
+export type PersonDefaultType = 'none' | 'created_by';
+
+export type PersonNotificationsType =
+  | 'individuals_groups'
+  | 'individuals_only'
+  | 'none';
+
+export type PersonAccessType = 'full_access' | 'can_edit' | 'can_comment' | 'can_view';
+
+export interface PropertyPerson {
+  name: string;
+  email?: string;
+  access?: PersonAccessType;
+}
+
+export interface PersonPropertyConfig {
+  limit?: PersonLimitType;
+  defaultValue?: PersonDefaultType;
+  notifications?: PersonNotificationsType;
+  people?: PropertyPerson[];
+}
+
+export interface FilePropertyItem {
+  id: string;
+  name: string;
+  url: string;
+  kind: 'image' | 'file' | 'link';
+  mime?: string;
+  size?: number;
+}
+
 export type OptionColorName =
   | 'default'
   | 'gray'
@@ -207,6 +270,8 @@ export interface PageProperty {
   statusOptions?: StatusOptionItem[];
   statusDisplayAs?: 'select' | 'checkbox';
   numberConfig?: NumberPropertyConfig;
+  dateConfig?: DatePropertyConfig;
+  personConfig?: PersonPropertyConfig;
   locked?: boolean;
   autofill?: PropertyAutofillConfig;
 }

@@ -51,10 +51,18 @@ import {
   AUTOFILL_LANGUAGES,
   AutofillConfigModal,
   BAR_COLOR_STYLES,
+  DEFAULT_DATE_CONFIG,
+  DEFAULT_PERSON_CONFIG,
   PropertyEditPopover,
   formatNumberPropertyValue,
   generateLocalAutofill,
 } from './PagePropertyConfigModal';
+import {
+  DateValueCell,
+  FilesValueCell,
+  PersonValueCell,
+  getPersonNames,
+} from './PropertyValueEditors';
 
 interface PagePropertiesProps {
   page: Page;
@@ -76,8 +84,8 @@ const PROPERTY_TYPES: PropertyTypeDef[] = [
   { type: 'multi-select', label: 'Multi-select', defaultName: 'Multi-select', section: 'Type', icon: List, defaultValue: [] },
   { type: 'status', label: 'Status', defaultName: 'Status', section: 'Type', icon: Loader, defaultValue: 'Not started' },
   { type: 'date', label: 'Date', defaultName: 'Due date', section: 'Type', icon: Calendar, defaultValue: '' },
-  { type: 'person', label: 'Person', defaultName: 'Assignee', section: 'Type', icon: Users, defaultValue: '' },
-  { type: 'files', label: 'Files & media', defaultName: 'Files & media', section: 'Type', icon: Paperclip, defaultValue: '' },
+  { type: 'person', label: 'Person', defaultName: 'Assignee', section: 'Type', icon: Users, defaultValue: [] },
+  { type: 'files', label: 'Files & media', defaultName: 'Files & media', section: 'Type', icon: Paperclip, defaultValue: [] },
   { type: 'checkbox', label: 'Checkbox', defaultName: 'Done', section: 'Type', icon: CheckSquare, defaultValue: false },
   { type: 'url', label: 'URL', defaultName: 'URL', section: 'Type', icon: Link2, defaultValue: '' },
   { type: 'email', label: 'Email', defaultName: 'Email', section: 'Type', icon: AtSign, defaultValue: '' },
@@ -123,6 +131,13 @@ function isPropertyEmpty(prop: PageProperty): boolean {
     prop.type === 'checkbox'
   ) {
     return false;
+  }
+  if (prop.type === 'date') {
+    const v = prop.value as any;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      return !String(v.start || '').trim();
+    }
+    return v === undefined || v === null || String(v).trim() === '';
   }
   if (Array.isArray(prop.value)) return prop.value.length === 0;
   return prop.value === undefined || prop.value === null || String(prop.value).trim() === '';
@@ -272,6 +287,9 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
       statusOptions:
         type === 'status' ? DEFAULT_STATUS_OPTIONS : undefined,
       statusDisplayAs: type === 'status' ? 'select' : undefined,
+      dateConfig: type === 'date' ? { ...DEFAULT_DATE_CONFIG } : undefined,
+      personConfig:
+        type === 'person' ? { ...DEFAULT_PERSON_CONFIG } : undefined,
     };
     commitProperties([...properties, created]);
     setCreatorOpen(false);
@@ -453,11 +471,15 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
 
     if (prop.type === 'date') {
       return (
-        <input
-          type="date"
-          value={String(prop.value || '')}
-          onChange={(e) => handleUpdatePropValue(prop.id, e.target.value)}
-          className="text-xs bg-transparent text-neutral-700 dark:text-neutral-200 rounded px-1.5 py-0.5 hover:bg-neutral-100 dark:hover:bg-neutral-800 outline-hidden cursor-pointer"
+        <DateValueCell
+          property={prop}
+          onUpdateProperty={(updates) => {
+            commitProperties(
+              properties.map((p) =>
+                p.id === prop.id ? { ...p, ...updates } : p
+              )
+            );
+          }}
         />
       );
     }
@@ -540,54 +562,34 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
     }
 
     if (prop.type === 'person') {
-      const displayVal = String(prop.value || '');
-      if (isEditing) {
-        return (
-          <input
-            type="text"
-            autoFocus
-            value={valDraft}
-            onChange={(e) => setValDraft(e.target.value)}
-            onBlur={() => {
-              handleUpdatePropValue(prop.id, valDraft.trim());
-              setEditingValPropId(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                handleUpdatePropValue(prop.id, valDraft.trim());
-                setEditingValPropId(null);
-              }
-            }}
-            placeholder={`e.g. ${authorName}`}
-            className="w-full max-w-xs px-2 py-0.5 rounded border border-blue-500 bg-white dark:bg-[#1e1e1e] text-xs outline-hidden"
-          />
-        );
-      }
-      return displayVal ? (
-        <button
-          type="button"
-          onClick={() => {
-            setValDraft(displayVal);
-            setEditingValPropId(prop.id);
+      return (
+        <PersonValueCell
+          property={prop}
+          currentUserName={authorName}
+          workspaceName={settings.name || 'SNI'}
+          onUpdateProperty={(updates) => {
+            commitProperties(
+              properties.map((p) =>
+                p.id === prop.id ? { ...p, ...updates } : p
+              )
+            );
           }}
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 px-1.5 py-0.5 rounded cursor-pointer"
-        >
-          <span className="w-4.5 h-4.5 rounded-full border border-neutral-300 dark:border-neutral-600 flex items-center justify-center text-[10px] font-semibold">
-            {displayVal.charAt(0).toUpperCase()}
-          </span>
-          <span>{displayVal}</span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => {
-            setValDraft(authorName);
-            setEditingValPropId(prop.id);
+        />
+      );
+    }
+
+    if (prop.type === 'files') {
+      return (
+        <FilesValueCell
+          property={prop}
+          onUpdateProperty={(updates) => {
+            commitProperties(
+              properties.map((p) =>
+                p.id === prop.id ? { ...p, ...updates } : p
+              )
+            );
           }}
-          className="text-xs text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
-        >
-          Empty
-        </button>
+        />
       );
     }
 
@@ -670,7 +672,7 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
       );
     }
 
-    // Default inline editable value (`text`, `number`, `url`, `email`, `phone`, `place`, `files`, `formula`)
+    // Default inline editable value (`text`, `number`, `url`, `email`, `phone`, `place`, `formula`)
     if (isEditing) {
       return (
         <input
@@ -713,7 +715,7 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
         >
           {strVal || 'Empty'}
         </button>
-        {strVal && (prop.type === 'url' || prop.type === 'files') && (
+        {strVal && prop.type === 'url' && (
           <a
             href={strVal.startsWith('http') ? strVal : `https://${strVal}`}
             target="_blank"
@@ -948,9 +950,41 @@ export const PageProperties: React.FC<PagePropertiesProps> = ({ page }) => {
                         property={prop}
                         typeItems={PROPERTY_TYPES}
                         onUpdate={(updates) => {
+                          const nextUpdates: Partial<PageProperty> = {
+                            ...updates,
+                          };
+                          if (
+                            prop.type === 'person' &&
+                            updates.personConfig?.defaultValue ===
+                              'created_by' &&
+                            getPersonNames(prop.value).length === 0
+                          ) {
+                            const creatorName = settings.name || 'Surya';
+                            nextUpdates.value =
+                              (updates.personConfig.limit || 'no_limit') ===
+                              '1_person'
+                                ? creatorName
+                                : [creatorName];
+                          }
+                          if (
+                            nextUpdates.type === 'date' &&
+                            !prop.dateConfig
+                          ) {
+                            nextUpdates.dateConfig = {
+                              ...DEFAULT_DATE_CONFIG,
+                            };
+                          }
+                          if (
+                            nextUpdates.type === 'person' &&
+                            !prop.personConfig
+                          ) {
+                            nextUpdates.personConfig = {
+                              ...DEFAULT_PERSON_CONFIG,
+                            };
+                          }
                           commitProperties(
                             properties.map((p) =>
-                              p.id === prop.id ? { ...p, ...updates } : p
+                              p.id === prop.id ? { ...p, ...nextUpdates } : p
                             )
                           );
                         }}

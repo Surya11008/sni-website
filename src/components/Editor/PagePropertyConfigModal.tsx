@@ -1,13 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpDown,
+  Bell,
+  Calendar,
   Check,
   CheckSquare,
   ChevronRight,
   CircleDot,
+  Clock,
   Copy,
   Eye,
   GripVertical,
+  Hash,
   Info,
   Lock,
   Play,
@@ -16,14 +20,25 @@ import {
   Search,
   Sparkles,
   Trash2,
+  User,
+  Users,
   X,
 } from 'lucide-react';
 import type {
+  DateFormatType,
+  DatePropertyConfig,
+  DatePropertyValue,
+  DateRemindType,
+  DateTimeFormatType,
   NumberFormatType,
   NumberPropertyConfig,
   Page,
   PageProperty,
   PagePropertyType,
+  PersonDefaultType,
+  PersonLimitType,
+  PersonNotificationsType,
+  PersonPropertyConfig,
   PropertyAutofillConfig,
   PropertyBarColor,
   SelectOptionItem,
@@ -124,6 +139,227 @@ export function formatNumberPropertyValue(
   return formattedNum;
 }
 
+export const DATE_FORMAT_OPTIONS: Array<{ id: DateFormatType; label: string }> = [
+  { id: 'full', label: 'Full date' },
+  { id: 'short', label: 'Short date' },
+  { id: 'mdy', label: 'Month/Day/Year' },
+  { id: 'dmy', label: 'Day/Month/Year' },
+  { id: 'ymd', label: 'Year/Month/Day' },
+  { id: 'relative', label: 'Relative' },
+];
+
+export const DATE_TIME_FORMAT_OPTIONS: Array<{
+  id: DateTimeFormatType;
+  label: string;
+}> = [
+  { id: 'hidden', label: 'Hidden' },
+  { id: '12h', label: '12 hour' },
+  { id: '24h', label: '24 hour' },
+];
+
+export const DATE_REMIND_OPTIONS: Array<{ id: DateRemindType; label: string }> = [
+  { id: 'none', label: 'None' },
+  { id: 'on_day', label: 'On day of event' },
+  { id: '1_day_before', label: '1 day before' },
+  { id: '2_days_before', label: '2 days before' },
+  { id: '1_week_before', label: '1 week before' },
+];
+
+export const PERSON_LIMIT_OPTIONS: Array<{ id: PersonLimitType; label: string }> = [
+  { id: '1_person', label: '1 person' },
+  { id: 'no_limit', label: 'No limit' },
+];
+
+export const PERSON_DEFAULT_OPTIONS: Array<{
+  id: PersonDefaultType;
+  label: string;
+}> = [
+  { id: 'none', label: 'No default' },
+  { id: 'created_by', label: 'Created by' },
+];
+
+export const PERSON_NOTIFICATION_OPTIONS: Array<{
+  id: PersonNotificationsType;
+  label: string;
+}> = [
+  { id: 'individuals_groups', label: 'Individuals & groups' },
+  { id: 'individuals_only', label: 'Individuals only' },
+  { id: 'none', label: 'None' },
+];
+
+export const DEFAULT_DATE_CONFIG: DatePropertyConfig = {
+  format: 'full',
+  timeFormat: '12h',
+  notifications: 'none',
+};
+
+export const DEFAULT_PERSON_CONFIG: PersonPropertyConfig = {
+  limit: 'no_limit',
+  defaultValue: 'none',
+  notifications: 'individuals_only',
+};
+
+export function getLocalTimezoneLabel(): string {
+  const offset = -new Date().getTimezoneOffset();
+  const sign = offset >= 0 ? '+' : '-';
+  const abs = Math.abs(offset);
+  const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+  const mm = String(abs % 60).padStart(2, '0');
+  return `GMT${sign}${hh}:${mm}`;
+}
+
+export function parseDateParts(raw: string): { date: string; time?: string } {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return { date: '' };
+  if (trimmed.includes('T')) {
+    const [d, t] = trimmed.split('T');
+    return { date: d, time: t?.slice(0, 5) };
+  }
+  return { date: trimmed };
+}
+
+export function normalizeDateValue(value: any): DatePropertyValue {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return {
+      start: String(value.start || ''),
+      end: value.end ? String(value.end) : undefined,
+      includeTime: !!value.includeTime,
+      startTime: value.startTime,
+      endTime: value.endTime,
+      remind: value.remind,
+    };
+  }
+  const str = typeof value === 'string' ? value : '';
+  const { date, time } = parseDateParts(str);
+  return {
+    start: date,
+    includeTime: !!time,
+    startTime: time,
+  };
+}
+
+export function formatTimeOfDay(
+  hhmm: string | undefined,
+  timeFormat: DateTimeFormatType = '12h'
+): string {
+  if (!hhmm) return '';
+  const [hRaw, mRaw] = hhmm.split(':');
+  const h = Number(hRaw);
+  const m = Number(mRaw || 0);
+  if (Number.isNaN(h)) return hhmm;
+  if (timeFormat === '24h') {
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return m ? `${h12}:${String(m).padStart(2, '0')} ${suffix}` : `${h12}:00 ${suffix}`;
+}
+
+export function parseTimeInput(text: string): string | undefined {
+  const trimmed = text.trim().toUpperCase().replace(/\s+/g, ' ');
+  const match12 = trimmed.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/);
+  if (match12) {
+    let h = Number(match12[1]) % 12;
+    if (match12[3] === 'PM') h += 12;
+    const m = Number(match12[2] || 0);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+  const match24 = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+  if (match24) {
+    const h = Number(match24[1]);
+    const m = Number(match24[2]);
+    if (h <= 23 && m <= 59) {
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+  }
+  return undefined;
+}
+
+function getRelativeDateLabel(dateStr: string): string {
+  const target = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(target.getTime())) return dateStr;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round(
+    (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+  );
+  if (diffDays === 0) return 'Today';
+  if (diffDays === 1) return 'Tomorrow';
+  if (diffDays === -1) return 'Yesterday';
+  if (diffDays > 1 && diffDays < 7) return `in ${diffDays} days`;
+  if (diffDays < -1 && diffDays > -7) return `${Math.abs(diffDays)} days ago`;
+  if (diffDays >= 7 && diffDays < 30) {
+    const weeks = Math.round(diffDays / 7);
+    return weeks === 1 ? 'in 1 week' : `in ${weeks} weeks`;
+  }
+  if (diffDays <= -7 && diffDays > -30) {
+    const weeks = Math.round(Math.abs(diffDays) / 7);
+    return weeks === 1 ? '1 week ago' : `${weeks} weeks ago`;
+  }
+  return target.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function formatDatePart(
+  dateStr: string,
+  format: DateFormatType = 'full'
+): string {
+  if (!dateStr) return '';
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  switch (format) {
+    case 'short':
+      return d.toLocaleDateString([], {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    case 'mdy':
+      return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+    case 'dmy':
+      return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+    case 'ymd':
+      return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+    case 'relative':
+      return getRelativeDateLabel(dateStr);
+    case 'full':
+    default:
+      return d.toLocaleDateString([], {
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric',
+      });
+  }
+}
+
+export function formatDatePropertyValue(
+  value: any,
+  config?: DatePropertyConfig
+): string {
+  const normalized = normalizeDateValue(value);
+  if (!normalized.start) return '';
+  const format = config?.format || 'full';
+  const timeFormat = config?.timeFormat || '12h';
+  const showTime = normalized.includeTime && timeFormat !== 'hidden';
+  let text = formatDatePart(normalized.start, format);
+  if (normalized.end && normalized.end !== normalized.start) {
+    text += ` — ${formatDatePart(normalized.end, format)}`;
+  }
+  if (showTime) {
+    const startTime = formatTimeOfDay(normalized.startTime || '09:00', timeFormat);
+    if (normalized.end && normalized.end !== normalized.start) {
+      const endTime = formatTimeOfDay(normalized.endTime || '09:00', timeFormat);
+      text += ` ${startTime} — ${endTime}`;
+    } else {
+      text += ` ${startTime}`;
+    }
+  }
+  return text;
+}
+
 export function extractPagePlainText(page: Page): string {
   const lines: string[] = [];
   if (page.title && page.title !== 'Untitled') {
@@ -218,6 +454,12 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
     | 'displayAs'
     | 'optionEdit'
     | 'statusEdit'
+    | 'dateFormat'
+    | 'timeFormat'
+    | 'dateRemind'
+    | 'personLimit'
+    | 'personDefault'
+    | 'personNotifications'
   >('none');
   const [formatSearch, setFormatSearch] = useState('');
   const [addingSelectOption, setAddingSelectOption] = useState(false);
@@ -256,6 +498,18 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
         ...patch,
       },
     });
+  };
+
+  const dateCfg: DatePropertyConfig = property.dateConfig || DEFAULT_DATE_CONFIG;
+  const personCfg: PersonPropertyConfig =
+    property.personConfig || DEFAULT_PERSON_CONFIG;
+
+  const updateDateCfg = (patch: Partial<DatePropertyConfig>) => {
+    onUpdate({ dateConfig: { ...dateCfg, ...patch } });
+  };
+
+  const updatePersonCfg = (patch: Partial<PersonPropertyConfig>) => {
+    onUpdate({ personConfig: { ...personCfg, ...patch } });
   };
 
   const currentFormatLabel =
@@ -320,6 +574,161 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
               {property.locked ? 'Locked' : 'Editable'}
             </span>
           </button>
+
+          {/* Date-specific settings matching Notion Date property menu */}
+          {property.type === 'date' && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(subView === 'dateFormat' ? 'none' : 'dateFormat')
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Calendar className="w-4 h-4 text-neutral-500" />
+                  <span>Date format</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {
+                      DATE_FORMAT_OPTIONS.find(
+                        (o) => o.id === (dateCfg.format || 'full')
+                      )?.label
+                    }
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(subView === 'timeFormat' ? 'none' : 'timeFormat')
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Clock className="w-4 h-4 text-neutral-500" />
+                  <span>Time format</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {
+                      DATE_TIME_FORMAT_OPTIONS.find(
+                        (o) => o.id === (dateCfg.timeFormat || '12h')
+                      )?.label
+                    }
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(subView === 'dateRemind' ? 'none' : 'dateRemind')
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Bell className="w-4 h-4 text-neutral-500" />
+                  <span>Notifications</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {
+                      DATE_REMIND_OPTIONS.find(
+                        (o) => o.id === (dateCfg.notifications || 'none')
+                      )?.label
+                    }
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            </>
+          )}
+
+          {/* Person-specific settings matching Notion Person property menu */}
+          {property.type === 'person' && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(subView === 'personLimit' ? 'none' : 'personLimit')
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Hash className="w-4 h-4 text-neutral-500" />
+                  <span>Limit</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {
+                      PERSON_LIMIT_OPTIONS.find(
+                        (o) => o.id === (personCfg.limit || 'no_limit')
+                      )?.label
+                    }
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(
+                    subView === 'personDefault' ? 'none' : 'personDefault'
+                  )
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <User className="w-4 h-4 text-neutral-500" />
+                  <span>Default</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {
+                      PERSON_DEFAULT_OPTIONS.find(
+                        (o) => o.id === (personCfg.defaultValue || 'none')
+                      )?.label
+                    }
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setSubView(
+                    subView === 'personNotifications'
+                      ? 'none'
+                      : 'personNotifications'
+                  )
+                }
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Users className="w-4 h-4 text-neutral-500" />
+                  <span>Notifications</span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-neutral-400">
+                  <span>
+                    {
+                      PERSON_NOTIFICATION_OPTIONS.find(
+                        (o) =>
+                          o.id === (personCfg.notifications || 'individuals_only')
+                      )?.label
+                    }
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            </>
+          )}
 
           {(property.type === 'text' ||
             property.type === 'select' ||
@@ -914,6 +1323,123 @@ export const PropertyEditPopover: React.FC<PropertyEditPopoverProps> = ({
                 </button>
               );
             })}
+
+          {subView === 'dateFormat' &&
+            DATE_FORMAT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  updateDateCfg({ format: opt.id });
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                {(dateCfg.format || 'full') === opt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
+
+          {subView === 'timeFormat' &&
+            DATE_TIME_FORMAT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  updateDateCfg({ timeFormat: opt.id });
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                {(dateCfg.timeFormat || '12h') === opt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
+
+          {subView === 'dateRemind' &&
+            DATE_REMIND_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  updateDateCfg({ notifications: opt.id });
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                {(dateCfg.notifications || 'none') === opt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
+
+          {subView === 'personLimit' &&
+            PERSON_LIMIT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  const shouldTruncate =
+                    opt.id === '1_person' &&
+                    Array.isArray(property.value) &&
+                    property.value.length > 1;
+                  onUpdate({
+                    personConfig: { ...personCfg, limit: opt.id },
+                    ...(shouldTruncate
+                      ? { value: (property.value as any[])[0] }
+                      : {}),
+                  });
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                {(personCfg.limit || 'no_limit') === opt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
+
+          {subView === 'personDefault' &&
+            PERSON_DEFAULT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  updatePersonCfg({ defaultValue: opt.id });
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                {(personCfg.defaultValue || 'none') === opt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
+
+          {subView === 'personNotifications' &&
+            PERSON_NOTIFICATION_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  updatePersonCfg({ notifications: opt.id });
+                  setSubView('none');
+                }}
+                className="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-neutral-100 dark:hover:bg-neutral-800 text-left cursor-pointer"
+              >
+                <span>{opt.label}</span>
+                {(personCfg.notifications || 'individuals_only') === opt.id && (
+                  <Check className="w-3.5 h-3.5 text-blue-600" />
+                )}
+              </button>
+            ))}
         </div>
       )}
 

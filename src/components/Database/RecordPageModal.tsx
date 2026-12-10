@@ -9,14 +9,27 @@ import {
   Hash,
   Link,
   ChevronRight,
+  Paperclip,
 } from 'lucide-react';
-import type { DatabaseColumn, DatabaseRecord } from '../../types/notion';
+import type {
+  DatabaseColumn,
+  DatabaseRecord,
+  PageProperty,
+  PagePropertyType,
+} from '../../types/notion';
+import { useNotion } from '../../context/NotionContext';
+import {
+  DateValueCell,
+  FilesValueCell,
+  PersonValueCell,
+} from '../Editor/PropertyValueEditors';
 
 interface RecordPageModalProps {
   record: DatabaseRecord | null;
   columns: DatabaseColumn[];
   onClose: () => void;
   onUpdateRecord: (updated: DatabaseRecord) => void;
+  onUpdateColumn?: (colId: string, patch: Partial<DatabaseColumn>) => void;
 }
 
 export const RecordPageModal: React.FC<RecordPageModalProps> = ({
@@ -24,7 +37,9 @@ export const RecordPageModal: React.FC<RecordPageModalProps> = ({
   columns,
   onClose,
   onUpdateRecord,
+  onUpdateColumn,
 }) => {
+  const { settings } = useNotion();
   if (!record) return null;
 
   const titleCol = columns.find((c) => c.type === 'title') || columns[0];
@@ -40,6 +55,21 @@ export const RecordPageModal: React.FC<RecordPageModalProps> = ({
     });
   };
 
+  const handleEditorUpdate =
+    (col: DatabaseColumn) => (updates: Partial<PageProperty>) => {
+      if (updates.dateConfig || updates.personConfig) {
+        onUpdateColumn?.(col.id, {
+          ...(updates.dateConfig ? { dateConfig: updates.dateConfig } : {}),
+          ...(updates.personConfig
+            ? { personConfig: updates.personConfig }
+            : {}),
+        });
+      }
+      if ('value' in updates) {
+        handleCellChange(col.id, updates.value);
+      }
+    };
+
   const getColIcon = (type: DatabaseColumn['type']) => {
     switch (type) {
       case 'number':
@@ -50,6 +80,8 @@ export const RecordPageModal: React.FC<RecordPageModalProps> = ({
         return <CheckSquare className="w-3.5 h-3.5 text-neutral-400" />;
       case 'person':
         return <User className="w-3.5 h-3.5 text-neutral-400" />;
+      case 'files':
+        return <Paperclip className="w-3.5 h-3.5 text-neutral-400" />;
       case 'url':
         return <Link className="w-3.5 h-3.5 text-neutral-400" />;
       case 'multi-select':
@@ -152,12 +184,38 @@ export const RecordPageModal: React.FC<RecordPageModalProps> = ({
                           className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-700 outline-hidden"
                         />
                       ) : col.type === 'date' ? (
-                        <input
-                          type="text"
-                          value={val || ''}
-                          onChange={(e) => handleCellChange(col.id, e.target.value)}
-                          placeholder="Add date (e.g. Nov 10)"
-                          className="w-full px-2 py-1 rounded bg-transparent border border-neutral-200 dark:border-neutral-700 outline-hidden"
+                        <DateValueCell
+                          property={{
+                            id: col.id,
+                            name: col.name,
+                            type: col.type as PagePropertyType,
+                            value: val,
+                            dateConfig: col.dateConfig,
+                          }}
+                          onUpdateProperty={handleEditorUpdate(col)}
+                        />
+                      ) : col.type === 'person' ? (
+                        <PersonValueCell
+                          property={{
+                            id: col.id,
+                            name: col.name,
+                            type: col.type as PagePropertyType,
+                            value: val,
+                            personConfig: col.personConfig,
+                          }}
+                          currentUserName={settings.name || 'Surya'}
+                          workspaceName={settings.name || 'SNI'}
+                          onUpdateProperty={handleEditorUpdate(col)}
+                        />
+                      ) : col.type === 'files' ? (
+                        <FilesValueCell
+                          property={{
+                            id: col.id,
+                            name: col.name,
+                            type: col.type as PagePropertyType,
+                            value: val,
+                          }}
+                          onUpdateProperty={handleEditorUpdate(col)}
                         />
                       ) : (
                         <input

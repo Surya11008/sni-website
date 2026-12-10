@@ -31,16 +31,31 @@ import {
   X,
   WrapText,
   SlidersHorizontal,
+  Paperclip,
 } from 'lucide-react';
 import type {
   Page,
   DatabaseColumn,
   DatabaseRecord,
   DatabaseViewType,
+  PageProperty,
+  PagePropertyType,
   PropertyType,
 } from '../../types/notion';
 import { useNotion } from '../../context/NotionContext';
 import { RecordPageModal } from './RecordPageModal';
+import {
+  DateValueCell,
+  FilesValueCell,
+  PersonValueCell,
+  getFileItems,
+  getPersonNames,
+} from '../Editor/PropertyValueEditors';
+import {
+  DEFAULT_DATE_CONFIG,
+  DEFAULT_PERSON_CONFIG,
+  formatDatePropertyValue,
+} from '../Editor/PagePropertyConfigModal';
 
 interface NotionDatabaseViewProps {
   page: Page;
@@ -64,7 +79,7 @@ const DEFAULT_RECORDS: DatabaseRecord[] = [
       'col-status': 'Done',
       'col-priority': 'High',
       'col-tags': ['Frontend', 'UI'],
-      'col-date': 'Nov 02',
+      'col-date': '2026-11-02',
       'col-done': true,
     },
     notes: 'Implement full block-based interactions and drag handles with BlockNote.',
@@ -77,7 +92,7 @@ const DEFAULT_RECORDS: DatabaseRecord[] = [
       'col-status': 'In progress',
       'col-priority': 'High',
       'col-tags': ['Database', 'Core'],
-      'col-date': 'Nov 05',
+      'col-date': '2026-11-05',
       'col-done': false,
     },
     notes: 'Table, Kanban Board, List, and Gallery views with filtering and calculations.',
@@ -90,7 +105,7 @@ const DEFAULT_RECORDS: DatabaseRecord[] = [
       'col-status': 'Not started',
       'col-priority': 'Medium',
       'col-tags': ['Team'],
-      'col-date': 'Nov 10',
+      'col-date': '2026-11-10',
       'col-done': false,
     },
     notes: 'Add real-time threaded discussion below page title.',
@@ -103,7 +118,7 @@ const DEFAULT_RECORDS: DatabaseRecord[] = [
       'col-status': 'Done',
       'col-priority': 'Low',
       'col-tags': ['Theme', 'Design'],
-      'col-date': 'Nov 01',
+      'col-date': '2026-11-01',
       'col-done': true,
     },
     notes: 'Exact charcoal and cream color schemes.',
@@ -203,7 +218,7 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
         'col-status': initialStatus || 'Not started',
         'col-priority': initialPriority || 'Medium',
         'col-tags': ['General'],
-        'col-date': 'Today',
+        'col-date': new Date().toISOString().slice(0, 10),
         'col-done': false,
       },
     };
@@ -218,6 +233,42 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
       )
     );
   };
+
+  // Adapter: reuse page-property Date/Person/Files editors inside database cells.
+  // Value updates go to the record cell; config updates go to the column.
+  const makeCellProperty = (col: DatabaseColumn, val: any): PageProperty => ({
+    id: col.id,
+    name: col.name,
+    type: col.type as PagePropertyType,
+    value: val,
+    dateConfig: col.dateConfig,
+    personConfig: col.personConfig,
+  });
+
+  const handleCellEditorUpdate =
+    (recordId: string, col: DatabaseColumn) =>
+    (updates: Partial<PageProperty>) => {
+      if (updates.dateConfig || updates.personConfig) {
+        handleUpdateColumns(
+          columns.map((c) =>
+            c.id === col.id
+              ? {
+                  ...c,
+                  ...(updates.dateConfig
+                    ? { dateConfig: updates.dateConfig }
+                    : {}),
+                  ...(updates.personConfig
+                    ? { personConfig: updates.personConfig }
+                    : {}),
+                }
+              : c
+          )
+        );
+      }
+      if ('value' in updates) {
+        handleCellChange(recordId, col.id, updates.value);
+      }
+    };
 
   const handleDeleteRecord = (id: string) => {
     handleUpdateRecords(records.filter((r) => r.id !== id));
@@ -282,7 +333,10 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
       id: `col-${Date.now()}`,
       name: name || `New ${type}`,
       type,
-      width: 140,
+      width: type === 'files' ? 200 : 140,
+      dateConfig: type === 'date' ? { ...DEFAULT_DATE_CONFIG } : undefined,
+      personConfig:
+        type === 'person' ? { ...DEFAULT_PERSON_CONFIG } : undefined,
     };
     handleUpdateColumns([...columns, newCol]);
     setShowAddColMenu(false);
@@ -302,7 +356,22 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
 
   const handleChangeColumnType = (colId: string, newType: PropertyType) => {
     handleUpdateColumns(
-      columns.map((c) => (c.id === colId ? { ...c, type: newType } : c))
+      columns.map((c) =>
+        c.id === colId
+          ? {
+              ...c,
+              type: newType,
+              dateConfig:
+                newType === 'date' && !c.dateConfig
+                  ? { ...DEFAULT_DATE_CONFIG }
+                  : c.dateConfig,
+              personConfig:
+                newType === 'person' && !c.personConfig
+                  ? { ...DEFAULT_PERSON_CONFIG }
+                  : c.personConfig,
+            }
+          : c
+      )
     );
     setActiveColMenu(null);
   };
@@ -333,7 +402,26 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
     const headers = visibleColumns.map((c) => `"${c.name}"`).join(',');
     const rowsText = records.map((r) =>
       visibleColumns
-        .map((c) => `"${String(r.cells[c.id] || '').replace(/"/g, '""')}"`)
+        .map((c) => {
+          const val = r.cells[c.id];
+          let text = '';
+          if (val !== undefined && val !== null && val !== '') {
+            if (c.type === 'date') {
+              text = formatDatePropertyValue(val, c.dateConfig);
+            } else if (c.type === 'person') {
+              text = getPersonNames(val).join(', ');
+            } else if (c.type === 'files') {
+              text = getFileItems(val)
+                .map((i) => i.name)
+                .join('; ');
+            } else if (Array.isArray(val)) {
+              text = val.join(', ');
+            } else {
+              text = String(val);
+            }
+          }
+          return `"${text.replace(/"/g, '""')}"`;
+        })
         .join(',')
     ).join('\n');
     const csv = `${headers}\n${rowsText}`;
@@ -414,6 +502,8 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
         return <CheckSquare className="w-3.5 h-3.5 text-neutral-400" />;
       case 'person':
         return <User className="w-3.5 h-3.5 text-neutral-400" />;
+      case 'files':
+        return <Paperclip className="w-3.5 h-3.5 text-neutral-400" />;
       case 'url':
         return <LinkIcon className="w-3.5 h-3.5 text-neutral-400" />;
       case 'multi-select':
@@ -866,6 +956,7 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
                             <option value="date">Date</option>
                             <option value="checkbox">Checkbox</option>
                             <option value="person">Person</option>
+                            <option value="files">Files & media</option>
                             <option value="url">URL</option>
                           </select>
                         </div>
@@ -961,6 +1052,7 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
                           { type: 'date', label: 'Date', icon: <Calendar className="w-3.5 h-3.5" /> },
                           { type: 'checkbox', label: 'Checkbox', icon: <CheckSquare className="w-3.5 h-3.5" /> },
                           { type: 'person', label: 'Person', icon: <User className="w-3.5 h-3.5" /> },
+                          { type: 'files', label: 'Files & media', icon: <Paperclip className="w-3.5 h-3.5" /> },
                           { type: 'url', label: 'URL', icon: <LinkIcon className="w-3.5 h-3.5" /> },
                         ].map((item) => (
                           <button
@@ -1200,21 +1292,48 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
                                 );
                               }
 
-                              // 7. Date Column
+                              // 7. Date Column (calendar picker)
                               if (col.type === 'date') {
                                 return (
                                   <td
                                     key={col.id}
                                     className="py-1.5 px-3 border-r border-neutral-100 dark:border-neutral-800/80 text-neutral-500"
                                   >
-                                    <input
-                                      type="text"
-                                      value={val || ''}
-                                      onChange={(e) =>
-                                        handleCellChange(record.id, col.id, e.target.value)
-                                      }
-                                      placeholder="Add date..."
-                                      className="w-full bg-transparent outline-hidden"
+                                    <DateValueCell
+                                      property={makeCellProperty(col, val)}
+                                      onUpdateProperty={handleCellEditorUpdate(record.id, col)}
+                                    />
+                                  </td>
+                                );
+                              }
+
+                              // 8. Person Column (people picker)
+                              if (col.type === 'person') {
+                                return (
+                                  <td
+                                    key={col.id}
+                                    className="py-1.5 px-3 border-r border-neutral-100 dark:border-neutral-800/80"
+                                  >
+                                    <PersonValueCell
+                                      property={makeCellProperty(col, val)}
+                                      currentUserName={settings.name || 'Surya'}
+                                      workspaceName={settings.name || 'SNI'}
+                                      onUpdateProperty={handleCellEditorUpdate(record.id, col)}
+                                    />
+                                  </td>
+                                );
+                              }
+
+                              // 9. Files & Media Column (upload / link)
+                              if (col.type === 'files') {
+                                return (
+                                  <td
+                                    key={col.id}
+                                    className="py-1.5 px-3 border-r border-neutral-100 dark:border-neutral-800/80"
+                                  >
+                                    <FilesValueCell
+                                      property={makeCellProperty(col, val)}
+                                      onUpdateProperty={handleCellEditorUpdate(record.id, col)}
                                     />
                                   </td>
                                 );
@@ -1598,6 +1717,11 @@ export const NotionDatabaseView: React.FC<NotionDatabaseViewProps> = ({ page }) 
         onUpdateRecord={(updated) => {
           handleUpdateRecords(records.map((r) => (r.id === updated.id ? updated : r)));
           setActivePeekRecord(updated);
+        }}
+        onUpdateColumn={(colId, patch) => {
+          handleUpdateColumns(
+            columns.map((c) => (c.id === colId ? { ...c, ...patch } : c))
+          );
         }}
       />
     </div>
