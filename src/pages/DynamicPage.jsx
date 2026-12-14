@@ -2364,25 +2364,25 @@ export default function DynamicPage() {
 
             {/* Notion-Style Organization Controls: Search, Add Content, Sort, and 5 Views */}
             <div className="border-b border-slate-200 pb-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-3">
                 {/* Search Bar + Add Content */}
-                <div className="flex items-center gap-2.5 flex-1 max-w-lg">
-                  <div className="relative flex-1">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 w-full md:max-w-lg">
+                  <div className="relative flex-1 min-w-[180px]">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       placeholder={isTelugu ? 'పేజీలో వెతకండి...' : `Search in ${pageTitle}...`}
-                      className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C59B27]/40 transition"
+                      className="w-full pl-8 pr-8 py-2 sm:py-1.5 rounded-xl border border-slate-200 text-base sm:text-xs bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#C59B27]/40 transition"
                     />
                     {searchTerm && (
                       <button
                         type="button"
                         onClick={() => setSearchTerm('')}
-                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700"
                       >
-                        <X className="w-3 h-3" />
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
@@ -2391,7 +2391,7 @@ export default function DynamicPage() {
                     <button
                       type="button"
                       onClick={handleOpenAddForm}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold uppercase tracking-wider transition shadow-xs cursor-pointer shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                       <span>Add Content</span>
@@ -2400,11 +2400,11 @@ export default function DynamicPage() {
                 </div>
 
                 {/* Sort & View Switcher */}
-                <div className="flex items-center gap-2 self-end sm:self-auto">
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full md:w-auto">
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none font-semibold cursor-pointer shadow-2xs"
+                    className="flex-1 sm:flex-initial min-w-[140px] px-2.5 py-2 sm:py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none font-semibold cursor-pointer shadow-2xs"
                   >
                     <option value="newest">Newest First</option>
                     <option value="oldest">Oldest First</option>
@@ -2519,7 +2519,7 @@ export default function DynamicPage() {
 
                       {isAdmin && (
                         <div
-                          className="absolute top-2 right-2 flex items-center gap-1 bg-white/95 backdrop-blur-xs rounded px-1.5 py-1 shadow-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="absolute top-2 right-2 flex items-center gap-1 bg-white/95 backdrop-blur-xs rounded px-1.5 py-1 shadow-xs opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button

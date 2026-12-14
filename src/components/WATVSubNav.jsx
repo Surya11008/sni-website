@@ -244,7 +244,7 @@ export default function WATVSubNav({
       {/* ════════════════════════════════════════════════════════════════════
           TIER 1: Root / Parent Pages Bar
           ════════════════════════════════════════════════════════════════════ */}
-      <div className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 md:px-8">
+      <div className="w-full max-w-[1200px] mx-auto px-3 sm:px-6 md:px-8">
         <nav
           ref={rootContainerRef}
           className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none text-[13px] select-none"
@@ -358,7 +358,7 @@ export default function WATVSubNav({
           TIER 2: Subpages of Active Root Page (SUBPAGES: Overview | 26-May ...)
           ════════════════════════════════════════════════════════════════════ */}
       {showTier2Row && (
-        <div className="bg-slate-50/80 border-t border-slate-200/80 py-1.5 px-4 sm:px-6 md:px-8 select-none">
+        <div className="bg-slate-50/80 border-t border-slate-200/80 py-1.5 px-3 sm:px-6 md:px-8 select-none">
           <div
             ref={tier2ContainerRef}
             className="w-full max-w-[1200px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[12px]"
@@ -478,7 +478,7 @@ export default function WATVSubNav({
           TIER 3: Child Pages of Active Subpage (SUBPAGES: Overview | Lesson 1 ...)
           ════════════════════════════════════════════════════════════════════ */}
       {showTier3Row && (
-        <div className="bg-slate-100/70 border-t border-slate-200/70 py-1.5 px-4 sm:px-6 md:px-8 select-none">
+        <div className="bg-slate-100/70 border-t border-slate-200/70 py-1.5 px-3 sm:px-6 md:px-8 select-none">
           <div
             ref={tier3ContainerRef}
             className="w-full max-w-[1200px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[11px]"
@@ -582,11 +582,11 @@ export default function WATVSubNav({
         <div
           style={{
             position: 'fixed',
-            top: `${hoveredFlyout.rect.bottom + 4}px`,
-            left: `${Math.max(12, Math.min(hoveredFlyout.rect.left, window.innerWidth - 320))}px`,
+            top: `${Math.min(hoveredFlyout.rect.bottom + 4, window.innerHeight - 160)}px`,
+            left: `${Math.max(12, Math.min(hoveredFlyout.rect.left, window.innerWidth - Math.min(320, window.innerWidth - 24) - 12))}px`,
             zIndex: 999999,
           }}
-          className="min-w-[220px] max-w-[320px] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
+          className="min-w-[220px] max-w-[min(320px,calc(100vw-24px))] animate-in fade-in zoom-in-95 duration-150 pointer-events-auto"
           onMouseEnter={() => {
             if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
           }}
@@ -617,7 +617,7 @@ export default function WATVSubNav({
             </div>
 
             {/* Subpages list */}
-            <div className="flex flex-col gap-0.5 max-h-[280px] overflow-y-auto pr-0.5">
+            <div className="flex flex-col gap-0.5 max-h-[min(280px,calc(100dvh-160px))] overflow-y-auto pr-0.5">
               {hoveredFlyout.subpages.map((child) => {
                 const childTitle = child.title || (isTelugu ? child.titleTe : child.titleEn);
                 const grandChildren = getSubpages

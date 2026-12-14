@@ -489,8 +489,8 @@ export default function Navbar() {
       {/* TIER 1: WHITE UTILITY HEADER (Brand Left | Whole Service & Search)*/}
       {/* ================================================================ */}
       <div className="bg-white border-b border-slate-200/90">
-        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="flex items-center justify-between h-11 gap-3">
+        <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10">
+          <div className="flex items-center justify-between min-h-11 py-1 gap-2 sm:gap-3">
             {/* Left Brand */}
             <Link
               to="/"
@@ -512,7 +512,7 @@ export default function Navbar() {
             </Link>
 
             {/* Right Utility Controls */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
               {/* Whole Service Dropdown Trigger + Popover Card */}
               <div className="relative" ref={wholeServiceRef}>
                 <button
@@ -521,9 +521,10 @@ export default function Navbar() {
                     setWholeServiceOpen((prev) => !prev);
                     setUserMenuOpen(false);
                   }}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition cursor-pointer"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-[11px] sm:text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition cursor-pointer"
                 >
-                  <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />
+                  <LayoutGrid className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                  <span className="sm:hidden">Services</span>
                   <span className="hidden sm:inline">Whole Service</span>
                   <ChevronDown
                     className={`w-3 h-3 text-slate-400 transition-transform ${
@@ -534,21 +535,21 @@ export default function Navbar() {
 
                 {/* WATV-Style White Multi-Column Whole Service Mega-Menu */}
                 {wholeServiceOpen && (
-                  <div className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full sm:mt-2 w-[calc(100vw-16px)] sm:w-[740px] md:w-[860px] lg:w-[960px] max-w-[96vw] rounded-2xl overflow-hidden shadow-[0_24px_60px_rgba(15,41,74,0.22)] border border-slate-200 z-50 animate-in fade-in zoom-in-95 duration-150 bg-[#F8FAFC]">
+                  <div className="fixed inset-x-2 sm:inset-x-4 md:inset-x-auto md:right-6 top-12 sm:top-13 md:w-[min(940px,calc(100vw-32px))] max-h-[calc(100dvh-64px)] flex flex-col rounded-2xl overflow-hidden shadow-[0_24px_60px_rgba(15,41,74,0.22)] border border-slate-200 z-50 animate-in fade-in zoom-in-95 duration-150 bg-[#F8FAFC]">
                     {/* Top Search & Header Row */}
-                    <div className="bg-white px-4 py-3 flex items-center justify-between gap-3 border-b border-slate-200">
-                      <div className="relative flex-1 max-w-sm">
+                    <div className="bg-white px-3.5 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-b border-slate-200 shrink-0">
+                      <div className="relative flex-1 w-full sm:max-w-sm">
                         <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           value={wholeServiceSearch}
                           onChange={(e) => setWholeServiceSearch(e.target.value)}
                           placeholder={isTelugu ? 'అన్ని పేజీలు & సర్వీసులలో వెతకండి...' : 'Search all pages, subpages & services...'}
-                          className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+                          className="w-full pl-8 pr-3 py-2 sm:py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-base sm:text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
                         />
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900">
                           <LayoutGrid className="w-3.5 h-3.5 text-indigo-600" />
                           <span>Whole Service</span>
@@ -559,7 +560,7 @@ export default function Navbar() {
                         <button
                           type="button"
                           onClick={() => setWholeServiceOpen(false)}
-                          className="p-1 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+                          className="p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
                           title="Close"
                         >
                           <X className="w-4 h-4" />
@@ -568,7 +569,7 @@ export default function Navbar() {
                     </div>
 
                     {/* Multi-Section Formatted All-Pages & Services Directory */}
-                    <div className="p-4 sm:p-5 max-h-[72vh] overflow-y-auto space-y-5">
+                    <div className="p-3.5 sm:p-5 flex-1 overflow-y-auto space-y-5">
                       {wholeServiceTree.apps.length === 0 && wholeServiceTree.categories.length === 0 ? (
                         <p className="text-center py-10 text-xs text-slate-500">
                           No matching pages or services found.
@@ -581,7 +582,7 @@ export default function Navbar() {
                               <div className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 px-0.5">
                                 {isTelugu ? 'SNI పోర్టల్స్ & టూల్స్' : 'Services & Portals'}
                               </div>
-                              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
                                 {wholeServiceTree.apps.map((svc) => {
                                   const IconComp = svc.icon;
                                   return (
@@ -705,12 +706,13 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={handleInstallAppClick}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F294A] hover:bg-[#173B6B] text-white text-[11px] font-bold transition shadow-2xs cursor-pointer"
+                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-full bg-[#0F294A] hover:bg-[#173B6B] text-white text-[11px] font-bold transition shadow-2xs cursor-pointer"
                   aria-label="Install SNI App"
                   title={isTelugu ? 'ఫోన్‌లో యాప్‌లా ఇన్‌స్టాల్ చేయండి' : 'Install SNI as an App'}
                 >
-                  <Download className="w-3.5 h-3.5 text-[#F4B942]" />
-                  <span>{isTelugu ? 'యాప్ ఇన్‌స్టాల్' : 'Install App'}</span>
+                  <Download className="w-3.5 h-3.5 text-[#F4B942] shrink-0" />
+                  <span className="sm:hidden">{isTelugu ? 'యాప్' : 'Install'}</span>
+                  <span className="hidden sm:inline">{isTelugu ? 'యాప్ ఇన్‌స్టాల్' : 'Install App'}</span>
                 </button>
               )}
 
@@ -975,7 +977,7 @@ export default function Navbar() {
       {/* MOBILE DRAWER MENU                                               */}
       {/* ================================================================ */}
       {mobileMenuOpen && (
-        <div className="xl:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-2.5 shadow-xl max-h-[85vh] overflow-y-auto">
+        <div className="xl:hidden border-t border-slate-200 bg-white px-3 sm:px-5 pt-3 pb-6 space-y-3 shadow-xl max-h-[calc(100dvh-52px)] overflow-y-auto">
           {!isStandalone && (
             <button
               type="button"
@@ -989,6 +991,72 @@ export default function Navbar() {
               <span>{isTelugu ? 'SNI యాప్‌ని ఫోన్‌లో ఇన్‌స్టాల్ చేయండి' : 'Install SNI App on Your Phone'}</span>
             </button>
           )}
+
+          {/* Mobile & Tablet Quick Options Grid (always accessible < 1280px) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setSearchModalOpen(true);
+              }}
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+            >
+              <Search className="w-4 h-4 text-slate-600 shrink-0" />
+              <span className="truncate">{isTelugu ? 'వెతకండి' : 'Search'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setWholeServiceOpen(true);
+              }}
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+            >
+              <LayoutGrid className="w-4 h-4 text-indigo-600 shrink-0" />
+              <span className="truncate">Whole Service</span>
+            </button>
+
+            <Link
+              to="/page/worship/new-songs"
+              onClick={(e) => handleNavClick(e, '/page/worship/new-songs')}
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800"
+            >
+              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+              <span className="truncate">{isTelugu ? 'నూతన కీర్తనలు' : 'New Song'}</span>
+            </Link>
+
+            <a
+              href="/videos.html"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800"
+            >
+              <Video className="w-4 h-4 text-rose-600 shrink-0" />
+              <span className="truncate">{isTelugu ? 'వీడియోలు' : 'Videos'}</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+            >
+              <Globe className="w-4 h-4 text-sky-600 shrink-0" />
+              <span className="truncate">{isTelugu ? 'English' : 'తెలుగు'}</span>
+            </button>
+
+            {currentUser && isAdmin && (
+              <Link
+                to="/admin"
+                onClick={(e) => handleNavClick(e, '/admin')}
+                className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-900"
+              >
+                <Shield className="w-4 h-4 text-amber-700 shrink-0" />
+                <span className="truncate">{t('navAdmin')}</span>
+              </Link>
+            )}
+          </div>
+
           <div className="space-y-1.5">
             {localCategories.map((cat) => {
               const catTitle = isTelugu ? cat.titleTe : cat.titleEn;
@@ -1058,14 +1126,14 @@ export default function Navbar() {
       {/* ================================================================ */}
       {searchModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-start justify-center pt-16 sm:pt-24 p-4"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-start justify-center pt-12 sm:pt-20 p-3 sm:p-4"
           onClick={() => setSearchModalOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl w-full max-w-xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            className="bg-white rounded-2xl w-full max-w-xl max-h-[calc(100dvh-4rem)] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200">
+            <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-200 shrink-0">
               <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 ref={searchInputRef}
@@ -1073,18 +1141,18 @@ export default function Navbar() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={isTelugu ? 'విభాగాలు & పేజీలను వెతకండి...' : 'What would you like to know? Search categories & pages...'}
-                className="flex-1 text-sm text-slate-900 placeholder-slate-400 focus:outline-none"
+                className="flex-1 text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setSearchModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="max-h-80 overflow-y-auto p-2">
+            <div className="flex-1 overflow-y-auto p-2">
               {!searchQuery.trim() ? (
                 <div className="p-4 text-center space-y-3">
                   <p className="text-xs text-slate-500">Popular topics across SNI</p>
