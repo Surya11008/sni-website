@@ -6,7 +6,9 @@ import { usePortal } from '../context/PortalContext';
 import { useLongPressReorder } from '../hooks/useLongPressReorder';
 import { launchEcosystemApp } from '../utils/sso';
 import PortalIcon from './PortalIcon';
+import InstallAppModal, { usePwaInstall } from './InstallAppModal';
 import {
+  Download,
   LogIn,
   LogOut,
   Menu,
@@ -163,6 +165,10 @@ export default function Navbar() {
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const { isStandalone, triggerInstall } = usePwaInstall();
+
+  const handleInstallAppClick = () => triggerInstall(() => setInstallModalOpen(true));
 
   // Change Password Modal states
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
@@ -694,6 +700,20 @@ export default function Navbar() {
                 )}
               </div>
 
+              {/* Install SNI App Button (Visible on Phone & Desktop when not already installed) */}
+              {!isStandalone && (
+                <button
+                  type="button"
+                  onClick={handleInstallAppClick}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F294A] hover:bg-[#173B6B] text-white text-[11px] font-bold transition shadow-2xs cursor-pointer"
+                  aria-label="Install SNI App"
+                  title={isTelugu ? 'ఫోన్‌లో యాప్‌లా ఇన్‌స్టాల్ చేయండి' : 'Install SNI as an App'}
+                >
+                  <Download className="w-3.5 h-3.5 text-[#F4B942]" />
+                  <span>{isTelugu ? 'యాప్ ఇన్‌స్టాల్' : 'Install App'}</span>
+                </button>
+              )}
+
               {/* Search Trigger */}
               <button
                 type="button"
@@ -956,6 +976,19 @@ export default function Navbar() {
       {/* ================================================================ */}
       {mobileMenuOpen && (
         <div className="xl:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-2.5 shadow-xl max-h-[85vh] overflow-y-auto">
+          {!isStandalone && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                handleInstallAppClick();
+              }}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#071B3B] to-[#173B6B] text-white text-xs font-bold shadow-sm cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-[#F4B942]" />
+              <span>{isTelugu ? 'SNI యాప్‌ని ఫోన్‌లో ఇన్‌స్టాల్ చేయండి' : 'Install SNI App on Your Phone'}</span>
+            </button>
+          )}
           <div className="space-y-1.5">
             {localCategories.map((cat) => {
               const catTitle = isTelugu ? cat.titleTe : cat.titleEn;
@@ -1215,6 +1248,10 @@ export default function Navbar() {
           </div>
         </div>
       )}
+      <InstallAppModal
+        isOpen={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+      />
     </header>
   );
 }

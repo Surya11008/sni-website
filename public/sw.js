@@ -1,24 +1,19 @@
-// Star Galaxy Service Worker - Clean PWA Compliant
-const CACHE_NAME = 'star-galaxy-v2';
+// SNI Portal Service Worker - PWA Compliant (Non-interfering network pass-through)
+const CACHE_NAME = 'sni-pwa-v1';
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          return caches.delete(key);
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
 });
 
-// Non-interfering fetch listener: ensures Chrome PWA criteria without hijacking Firebase/Firestore network streams
-self.addEventListener('fetch', (event) => {
-  // Pass through all requests natively to prevent connection drops with Firestore WebChannel or Auth
+// Pass through all requests natively to avoid stale bundles or Firestore/Auth interference
+self.addEventListener('fetch', () => {
   return;
 });

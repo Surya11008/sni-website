@@ -1,11 +1,12 @@
 {
   "id": "/",
-  "name": "S Natural Intelligence",
+  "name": "Super Natural Intelligence (SNI)",
   "short_name": "SNI",
-  "description": "S Natural Intelligence - Innovation, Technology and Creative Ideas.",
+  "description": "Super Natural Intelligence (SNI) - Official Portal, Sermons, Worship & Programs.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#f5f8ff",
   "theme_color": "#071b3b",
   "icons": [
@@ -13,13 +14,25 @@
       "src": "/Images/pwa-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/Images/pwa-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/Images/pwa-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/Images/pwa-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
