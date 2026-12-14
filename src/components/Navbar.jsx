@@ -30,7 +30,6 @@ import {
   BookOpen,
   Video,
   Sparkles,
-  Globe,
   Pause,
   Play,
 } from 'lucide-react';
@@ -151,7 +150,7 @@ export default function Navbar() {
     isCategoryPermitted,
     isPagePermitted,
   } = useAuth();
-  const { t, isTelugu, toggleLanguage } = useLanguage();
+  const { t, isTelugu } = useLanguage();
   const { portalStructure, saveCategoryOrder, getSubpages } = usePortal();
   const location = useLocation();
 
@@ -944,32 +943,6 @@ export default function Navbar() {
               );
             })}
           </nav>
-
-          {/* Right Quick Links on Dark Nav Bar (matching WATV: New Song | Videos | Language) */}
-          <div className="flex items-center gap-4 text-xs font-medium text-slate-300 shrink-0">
-            <Link
-              to="/page/worship/new-songs"
-              onClick={(e) => handleNavClick(e, '/page/worship/new-songs')}
-              className="hover:text-white transition whitespace-nowrap"
-            >
-              {isTelugu ? 'నూతన కీర్తనలు' : 'New Song'}
-            </Link>
-            <a
-              href="/videos.html"
-              className="hover:text-white transition whitespace-nowrap"
-            >
-              {isTelugu ? 'వీడియోలు' : 'Videos'}
-            </a>
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white transition cursor-pointer whitespace-nowrap"
-              title="Switch Language"
-            >
-              <Globe className="w-3.5 h-3.5 text-slate-400" />
-              <span>{isTelugu ? 'తెలుగు' : 'English'}</span>
-            </button>
-          </div>
         </div>
       </div>
 
@@ -1016,33 +989,6 @@ export default function Navbar() {
             >
               <LayoutGrid className="w-4 h-4 text-indigo-600 shrink-0" />
               <span className="truncate">Whole Service</span>
-            </button>
-
-            <Link
-              to="/page/worship/new-songs"
-              onClick={(e) => handleNavClick(e, '/page/worship/new-songs')}
-              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800"
-            >
-              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-              <span className="truncate">{isTelugu ? 'నూతన కీర్తనలు' : 'New Song'}</span>
-            </Link>
-
-            <a
-              href="/videos.html"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800"
-            >
-              <Video className="w-4 h-4 text-rose-600 shrink-0" />
-              <span className="truncate">{isTelugu ? 'వీడియోలు' : 'Videos'}</span>
-            </a>
-
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
-            >
-              <Globe className="w-4 h-4 text-sky-600 shrink-0" />
-              <span className="truncate">{isTelugu ? 'English' : 'తెలుగు'}</span>
             </button>
 
             {currentUser && isAdmin && (
