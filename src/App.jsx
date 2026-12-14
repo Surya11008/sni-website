@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { PortalProvider } from './context/PortalContext';
 import Navbar from './components/Navbar';
+import MobileBottomNav from './components/MobileBottomNav';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTopButton from './components/ScrollToTopButton';
@@ -152,6 +153,7 @@ function AppRoutes() {
       </main>
       <ScrollToTopButton />
       <Footer />
+      <MobileBottomNav />
     </div>
   );
 }
