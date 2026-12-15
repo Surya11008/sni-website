@@ -398,14 +398,14 @@ export default function Home() {
       {/* 1. ADAPTIVE FULL-HD PHOTO HERO BANNER (PHONE / TAB / PC)       */}
       {/* ============================================================== */}
       <section
-        className="relative w-full min-h-[160px] overflow-hidden bg-[#0F294A] select-none group"
+        className="relative w-full min-h-[160px] overflow-hidden bg-[#071B3B] select-none group"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        {/* Layered Photos Sized Naturally to Device Width & Photo Dimensions */}
+        {/* Layered Photos Sized Proportionally to Screen Width & Viewport Height */}
         {heroSettings.bgImages.map((rawUrl, idx) => {
           const imgUrl = upgradeToFullHdUrl(rawUrl, 2560);
           const isActive = idx === currentSlideIndex;
@@ -414,10 +414,20 @@ export default function Home() {
               key={idx}
               className={
                 isActive
-                  ? 'relative z-0 w-full opacity-100 transition-opacity duration-700 ease-in-out'
-                  : 'absolute inset-0 z-0 opacity-0 pointer-events-none transition-opacity duration-700 ease-in-out'
+                  ? 'relative z-0 w-full flex items-center justify-center opacity-100 transition-opacity duration-700 ease-in-out'
+                  : 'absolute inset-0 z-0 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-700 ease-in-out'
               }
             >
+              {/* Soft Ambient Wide-Screen Fill (for wide PC monitors) */}
+              {!isHeroVideo(imgUrl) && (
+                <img
+                  src={imgUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="hidden sm:block absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none"
+                />
+              )}
+
               {isHeroVideo(imgUrl) ? (
                 <video
                   src={imgUrl}
@@ -425,7 +435,7 @@ export default function Home() {
                   loop
                   muted
                   playsInline
-                  className="w-full h-auto block select-none"
+                  className="relative z-1 w-auto max-w-full h-auto max-h-[68dvh] sm:max-h-[70dvh] lg:max-h-[min(72dvh,560px)] mx-auto block select-none"
                 />
               ) : (
                 <img
@@ -434,7 +444,7 @@ export default function Home() {
                   loading={idx === 0 || isActive ? 'eager' : 'lazy'}
                   fetchPriority={idx === 0 || isActive ? 'high' : 'auto'}
                   decoding="async"
-                  className="w-full h-auto block select-none"
+                  className="relative z-1 w-auto max-w-full h-auto max-h-[68dvh] sm:max-h-[70dvh] lg:max-h-[min(72dvh,560px)] mx-auto block select-none shadow-2xl"
                 />
               )}
             </div>
