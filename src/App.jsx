@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { PortalProvider } from './context/PortalContext';
@@ -45,6 +45,25 @@ function RedirectToAuthJoin() {
         Opening Join page...
       </p>
     </div>
+  );
+}
+
+function EcosystemRoute() {
+  const { appSlug } = useParams();
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const isPublicWordSearch =
+    (appSlug || '').toLowerCase().trim() === 'wordsearch' &&
+    (params.get('free') === '1' || params.has('fmode') || params.has('mode'));
+
+  if (isPublicWordSearch) {
+    return <EcosystemAppPage />;
+  }
+
+  return (
+    <ProtectedRoute>
+      <EcosystemAppPage />
+    </ProtectedRoute>
   );
 }
 
@@ -124,7 +143,7 @@ function AppRoutes() {
           />
           <Route
             path="/app/:appSlug"
-            element={<ProtectedRoute><EcosystemAppPage /></ProtectedRoute>}
+            element={<EcosystemRoute />}
           />
           <Route
             path="/content/:contentId"

@@ -64,7 +64,7 @@
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>body { padding-top: 0 !important; }</style>
-    <script>if(window.top===window.self&&!location.search.includes('embed=1')){location.replace('/app/wordsearch'+location.search+location.hash);}</script>
+    <script>if(window.top===window.self&&!location.search.includes('embed=1')&&!location.search.includes('free=1')&&!location.search.includes('fmode=')&&!location.search.includes('mode=')){location.replace('/app/wordsearch'+location.search+location.hash);}</script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col justify-between transition-colors duration-300">
 
@@ -1054,6 +1054,13 @@
         // DOM Elements
         const themeToggleBtn = document.getElementById('themeToggleBtn');
         const authModal = document.getElementById('authModal');
+        try {
+            const _initP = new URLSearchParams(window.location.search);
+            if (authModal && (_initP.get('free') === '1' || _initP.has('fmode') || _initP.has('mode'))) {
+                authModal.classList.add('hidden');
+                authModal.style.display = 'none';
+            }
+        } catch (e) {}
         const authForm = document.getElementById('authForm');
         const authTitle = document.getElementById('authTitle');
         const authSubtitle = document.getElementById('authSubtitle');
