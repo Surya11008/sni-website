@@ -70,6 +70,39 @@ const PRESET_COVERS = [
  * Smart URL normalizer:
  * Extracts real image links from Google search wrappers, Google Drive, Dropbox, or any web URL
  */
+export function upgradeToFullHdUrl(input, targetWidth = 2560) {
+  if (!input || typeof input !== 'string') return '';
+  let url = normalizeImageUrl(input);
+  if (!url || url.startsWith('data:') || url.startsWith('blob:')) return url;
+
+  if (url.includes('lh3.googleusercontent.com/d/')) {
+    url = url.replace(/=[sw]\d+[^&?]*/i, '');
+    return `${url}=s${targetWidth}`;
+  }
+  if (url.includes('drive.google.com/thumbnail')) {
+    const idMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (idMatch && idMatch[1]) {
+      return `https://lh3.googleusercontent.com/d/${idMatch[1]}=s${targetWidth}`;
+    }
+  }
+  if (url.includes('images.unsplash.com')) {
+    try {
+      const parsed = new URL(url);
+      const curW = parseInt(parsed.searchParams.get('w') || '0', 10);
+      if (!curW || curW < targetWidth) {
+        parsed.searchParams.set('w', String(targetWidth));
+      }
+      parsed.searchParams.set('q', '95');
+      if (!parsed.searchParams.has('auto')) parsed.searchParams.set('auto', 'format');
+      if (!parsed.searchParams.has('fit')) parsed.searchParams.set('fit', 'crop');
+      return parsed.toString();
+    } catch {
+      return url;
+    }
+  }
+  return url;
+}
+
 export function normalizeImageUrl(input) {
   if (!input) return '';
   let url = input.trim();
@@ -159,7 +192,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
         const canvas = document.createElement('canvas');
         let width = img.width;
         let height = img.height;
-        const maxDim = 1920;
+        const maxDim = 2560;
 
         if (width > maxDim || height > maxDim) {
           if (width > height) {
@@ -173,10 +206,14 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
 
         canvas.width = width;
         canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, width, height);
+        }
 
-        const compressed = canvas.toDataURL('image/jpeg', 0.85);
+        const compressed = canvas.toDataURL('image/jpeg', 0.94);
         onChange(compressed);
         setIsUploading(false);
         setShowPicker(false);

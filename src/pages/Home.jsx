@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import HomeCategoryCards from '../components/HomeCategoryCards';
-import { normalizeImageUrl } from '../components/notion/NotionCover';
+import { normalizeImageUrl, upgradeToFullHdUrl } from '../components/notion/NotionCover';
 import {
   Image as ImageIcon,
   Pencil,
@@ -395,58 +395,58 @@ export default function Home() {
   return (
     <div className="bg-white text-slate-900 font-sans">
       {/* ============================================================== */}
-      {/* 1. WATV-STYLE FULL-WIDTH EDITORIAL PHOTO HERO BANNER           */}
+      {/* 1. ADAPTIVE FULL-HD PHOTO HERO BANNER (PHONE / TAB / PC)       */}
       {/* ============================================================== */}
       <section
-        className="relative w-full min-h-[480px] sm:min-h-[550px] lg:h-[600px] overflow-hidden flex flex-col justify-end bg-[#0F294A] select-none group"
+        className="relative w-full min-h-[160px] overflow-hidden bg-[#0F294A] select-none group"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        {/* Layered Photos with Ultra HD Clarity */}
-        {heroSettings.bgImages.map((imgUrl, idx) => (
-          <div
-            key={idx}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-              idx === currentSlideIndex
-                ? 'opacity-100 z-0'
-                : 'opacity-0 pointer-events-none'
-            }`}
-          >
-            {isHeroVideo(imgUrl) ? (
-              <video
-                src={imgUrl}
-                autoPlay
-                loop
-                muted
-                playsInline
-                className="w-full h-full object-cover object-center select-none"
-              />
-            ) : (
-              <img
-                src={imgUrl}
-                alt={`Hero slide ${idx + 1}`}
-                loading={idx === 0 ? 'eager' : 'lazy'}
-                fetchPriority={idx === 0 ? 'high' : 'low'}
-                decoding="async"
-                className="w-full h-full object-cover object-center select-none"
-                style={{
-                  imageRendering: '-webkit-optimize-contrast',
-                  filter: 'contrast(1.02) saturate(1.04) brightness(0.95)',
-                }}
-              />
-            )}
-          </div>
-        ))}
+        {/* Layered Photos Sized Naturally to Device Width & Photo Dimensions */}
+        {heroSettings.bgImages.map((rawUrl, idx) => {
+          const imgUrl = upgradeToFullHdUrl(rawUrl, 2560);
+          const isActive = idx === currentSlideIndex;
+          return (
+            <div
+              key={idx}
+              className={
+                isActive
+                  ? 'relative z-0 w-full opacity-100 transition-opacity duration-700 ease-in-out'
+                  : 'absolute inset-0 z-0 opacity-0 pointer-events-none transition-opacity duration-700 ease-in-out'
+              }
+            >
+              {isHeroVideo(imgUrl) ? (
+                <video
+                  src={imgUrl}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  className="w-full h-auto block select-none"
+                />
+              ) : (
+                <img
+                  src={imgUrl}
+                  alt={`Hero slide ${idx + 1}`}
+                  loading={idx === 0 || isActive ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 || isActive ? 'high' : 'auto'}
+                  decoding="async"
+                  className="w-full h-auto block select-none"
+                />
+              )}
+            </div>
+          );
+        })}
 
         {/* Subtle Bottom Gradient Scrim for Slide Controls */}
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 via-black/10 to-transparent pointer-events-none z-1" />
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 via-black/10 to-transparent pointer-events-none z-10" />
 
         {/* Admin Edit Hero Button */}
         {isAdmin && (
-          <div className="absolute top-4 right-4 z-20">
+          <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20">
             <button
               type="button"
               onClick={() => {
@@ -467,7 +467,7 @@ export default function Home() {
 
         {/* Hero Slideshow Controls Bar */}
         {heroSettings.bgImages.length > 1 && (
-          <div className="relative z-10 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-6 sm:pb-8 flex items-center justify-between gap-4">
+          <div className="absolute inset-x-0 bottom-0 z-20 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-3 sm:pb-5 flex items-center justify-between gap-4">
             {/* Left Compact Circular Arrow Controls + Pause Button */}
             <div className="flex items-center gap-2">
               <button

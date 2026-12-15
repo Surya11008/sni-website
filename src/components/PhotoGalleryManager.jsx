@@ -13,7 +13,7 @@ import {
 import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { normalizeImageUrl } from './notion/NotionCover';
+import { normalizeImageUrl, upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   Image as ImageIcon,
   Plus,
@@ -294,7 +294,7 @@ export default function PhotoGalleryManager({
           const canvas = document.createElement('canvas');
           let width = img.width;
           let height = img.height;
-          const maxDim = 1920;
+          const maxDim = 2560;
           if (width > maxDim || height > maxDim) {
             if (width > height) {
               height = Math.round((height * maxDim) / width);
@@ -306,9 +306,13 @@ export default function PhotoGalleryManager({
           }
           canvas.width = width;
           canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.85));
+          const ctx = canvas.getContext('2d', { alpha: false });
+          if (ctx) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(img, 0, 0, width, height);
+          }
+          resolve(canvas.toDataURL('image/jpeg', 0.94));
         };
         img.onerror = reject;
         img.src = event.target.result;
@@ -1429,31 +1433,32 @@ export default function PhotoGalleryManager({
           <div
             ref={sliderRef}
             onScroll={checkSliderScroll}
-            className="flex items-stretch gap-5 overflow-x-auto scrollbar-none scroll-smooth pb-4 px-1"
+            className="flex items-start gap-5 overflow-x-auto scrollbar-none scroll-smooth pb-4 px-1"
           >
             {displayedPhotos.map((photo, idx) => {
               const photoTitle = isTelugu ? photo.titleTe || photo.titleEn : photo.titleEn || photo.titleTe;
               const photoCaption = isTelugu ? photo.captionTe || photo.captionEn : photo.captionEn || photo.captionTe;
+              const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1920);
 
               return (
                 <div
                   key={photo.id}
                   onClick={() => setPreviewPhotoIndex(idx)}
-                  className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between shrink-0 w-[280px] sm:w-[320px] md:w-[360px]"
+                  className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between shrink-0 w-[260px] sm:w-[320px] md:w-[360px]"
                 >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                  <div className="relative w-full overflow-hidden bg-slate-100">
                     {isVideoUrl(photo.imageUrl) ? (
                       <video
                         src={photo.imageUrl}
-                        className="w-full h-full object-cover"
+                        className="w-full h-auto block"
                         muted
                         playsInline
                       />
                     ) : (
                       <img
-                        src={photo.imageUrl}
+                        src={fullHdSrc}
                         alt={photoTitle || 'Photo'}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        className="w-full h-auto block group-hover:scale-105 transition-transform duration-500 ease-out"
                         loading="lazy"
                       />
                     )}
@@ -1521,31 +1526,32 @@ export default function PhotoGalleryManager({
           </div>
         </div>
       ) : (
-        /* GRID VIEW */
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+        /* RESPONSIVE NATURAL-SIZE MASONRY GRID VIEW */
+        <div className="columns-1 sm:columns-2 md:columns-3 lg:columns-4 xl:columns-5 gap-5 space-y-5">
           {displayedPhotos.map((photo, idx) => {
             const photoTitle = isTelugu ? photo.titleTe || photo.titleEn : photo.titleEn || photo.titleTe;
             const photoCaption = isTelugu ? photo.captionTe || photo.captionEn : photo.captionEn || photo.captionTe;
+            const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1920);
 
             return (
               <div
                 key={photo.id}
                 onClick={() => setPreviewPhotoIndex(idx)}
-                className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between"
+                className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer break-inside-avoid mb-5"
               >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                <div className="relative w-full overflow-hidden bg-slate-100">
                   {isVideoUrl(photo.imageUrl) ? (
                     <video
                       src={photo.imageUrl}
-                      className="w-full h-full object-cover"
+                      className="w-full h-auto block"
                       muted
                       playsInline
                     />
                   ) : (
                     <img
-                      src={photo.imageUrl}
+                      src={fullHdSrc}
                       alt={photoTitle || 'Photo'}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                      className="w-full h-auto block group-hover:scale-105 transition-transform duration-500 ease-out"
                       loading="lazy"
                     />
                   )}
@@ -1767,7 +1773,7 @@ export default function PhotoGalleryManager({
                 />
               ) : (
                 <img
-                  src={currentPreviewPhoto.imageUrl}
+                  src={upgradeToFullHdUrl(currentPreviewPhoto.imageUrl, 2560)}
                   alt="Enlarged"
                   className="max-h-[72vh] w-auto max-w-full object-contain"
                 />

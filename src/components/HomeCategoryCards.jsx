@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
 import { ExamIcon } from '../config/ecosystemApps';
+import { upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   ArrowRight,
   BookOpen,
@@ -20,32 +21,32 @@ import {
 } from 'lucide-react';
 
 const CATEGORY_IMAGES = {
-  worship: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=85',
-  'bible-truth': 'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=1000&q=85',
-  family: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1000&q=85',
-  grow: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=85',
-  'go-come': 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1000&q=85',
-  program: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1000&q=85',
-  home: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1000&q=85',
-  more: 'https://images.unsplash.com/photo-1458668383970-8ddd3927deed?auto=format&fit=crop&w=1000&q=85',
+  worship: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=95',
+  'bible-truth': 'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=1920&q=95',
+  family: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1920&q=95',
+  grow: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=95',
+  'go-come': 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=95',
+  program: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1920&q=95',
+  home: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1920&q=95',
+  more: 'https://images.unsplash.com/photo-1458668383970-8ddd3927deed?auto=format&fit=crop&w=1920&q=95',
 };
 
 const DEFAULT_FALLBACK_IMAGES = [
-  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1000&q=85',
-  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=85',
+  'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=95',
+  'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=1920&q=95',
+  'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1920&q=95',
+  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=95',
 ];
 
 function extractMediaThumb(post, fallbackIdx = 0) {
-  if (post?.imageUrl) return post.imageUrl;
+  if (post?.imageUrl) return upgradeToFullHdUrl(post.imageUrl, 1920);
   const html = post?.content || post?.contentEn || '';
   const ytMatch = html.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=))([\w-]{11})/);
   if (ytMatch) {
     return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
   }
   const imgMatch = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-  if (imgMatch) return imgMatch[1];
+  if (imgMatch) return upgradeToFullHdUrl(imgMatch[1], 1920);
   return (
     CATEGORY_IMAGES[(post?.categorySlug || '').toLowerCase()] ||
     DEFAULT_FALLBACK_IMAGES[fallbackIdx % DEFAULT_FALLBACK_IMAGES.length]
@@ -182,7 +183,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
     title: cat.title,
     desc: cat.desc,
     date: `${cat.rootPages.length} Core Modules`,
-    image: cat.image || DEFAULT_FALLBACK_IMAGES[idx % DEFAULT_FALLBACK_IMAGES.length],
+    image: upgradeToFullHdUrl(cat.image, 1920) || DEFAULT_FALLBACK_IMAGES[idx % DEFAULT_FALLBACK_IMAGES.length],
     url: cat.targetUrl,
   }));
 
