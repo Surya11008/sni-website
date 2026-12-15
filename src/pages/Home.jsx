@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
@@ -20,7 +19,6 @@ import {
   Play,
   Pause,
   ArrowLeft,
-  ArrowRight,
   Sparkles,
 } from 'lucide-react';
 
@@ -55,37 +53,6 @@ const DEFAULT_HERO_PHOTOS = [
   'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=2560&q=95',
 ];
 
-const HERO_SLIDE_META = [
-  {
-    titleEn: 'Super Natural Intelligence',
-    titleTe: 'సూపర్ నేచురల్ ఇంటెలిజెన్స్',
-    subEn: 'A unified portal bringing together sacred worship resources, scripture study, fellowship updates, and connected ministry applications.',
-    subTe: 'ఆరాధన, సత్య వాక్య అధ్యయనం, కుటుంబ ఐక్యత మరియు సంస్థ అనుసంధానిత సేవలన్నింటికీ ఒకే ఏకీకృత కేంద్రం.',
-    target: '#portal-cards',
-  },
-  {
-    titleEn: 'Worship & Sacred Feasts',
-    titleTe: 'ఆరాధన & పవిత్ర పండుగలు',
-    subEn: 'Explore weekly Sabbath observances, annual feasts, New Songs praise collection, and reverent service orders.',
-    subTe: 'వారపు విశ్రాంతి దిన ఆరాధనలు, వార్షిక పండుగలు, నూతన కీర్తనలు మరియు ఆరాధనా క్రమములను వీక్షించండి.',
-    target: '/category/worship',
-  },
-  {
-    titleEn: 'Scripture & Truth',
-    titleTe: 'లేఖనముల సత్యం',
-    subEn: 'Dive into biblical prophecies, preaching outlines, clarifying truths, and structured personal reading plans.',
-    subTe: 'బైబిల్ ప్రవచనములు, సువార్త ప్రకటనా గ్రంథం మరియు దైనందిన బైబిల్ పఠన ప్రణాళికలను అధ్యయనం చేయండి.',
-    target: '/category/bible-truth',
-  },
-  {
-    titleEn: 'Global Mission & Programs',
-    titleTe: 'సువార్త సేవ & కార్యక్రమాలు',
-    subEn: 'Stay connected with Star Galaxy, Gospel Diary, sermons archive, and community activity milestones.',
-    subTe: 'స్టార్ గెలాక్సీ, సువార్త డైరీ, ప్రసంగాల లైబ్రరీ మరియు సంఘ కార్యక్రమాలతో ఎప్పుడూ అనుసంధానమై ఉండండి.',
-    target: '/category/program',
-  },
-];
-
 const getCachedHeroSettings = () => {
   try {
     const raw = localStorage.getItem(HERO_CACHE_KEY);
@@ -111,7 +78,6 @@ const getCachedHeroSettings = () => {
 export default function Home() {
   const { currentUser, userProfile } = useAuth();
   const { isTelugu } = useLanguage();
-  const navigate = useNavigate();
 
   const isAdmin =
     (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&
@@ -426,24 +392,6 @@ export default function Home() {
     setHeroForm((prev) => ({ ...prev, bgImages: newImages }));
   };
 
-  const handleScrollTo = (id) => {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const activeMeta = HERO_SLIDE_META[currentSlideIndex % HERO_SLIDE_META.length];
-
-  const nextStepItem = recentUpdates[0];
-  const nextStepUrl = nextStepItem
-    ? `/Home/${nextStepItem.categorySlug || 'worship'}/${nextStepItem.pageSlug || 'sermons'}/${nextStepItem.id}`
-    : '/app/videos';
-  const nextStepTitle = nextStepItem
-    ? (nextStepItem.title || nextStepItem.titleEn || nextStepItem.titleTe)
-    : (isTelugu ? 'SNI వీడియోలు & ప్రసంగాలు' : 'Worship & Message Archive');
-  const nextStepImage =
-    nextStepItem?.imageUrl ||
-    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=85';
-
   return (
     <div className="bg-white text-slate-900 font-sans">
       {/* ============================================================== */}
@@ -493,9 +441,8 @@ export default function Home() {
           </div>
         ))}
 
-        {/* Clean Dark Bottom-Left Gradient Scrim for Crisp White Typography */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/10 pointer-events-none z-1" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/20 to-transparent pointer-events-none z-1" />
+        {/* Subtle Bottom Gradient Scrim for Slide Controls */}
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/35 via-black/10 to-transparent pointer-events-none z-1" />
 
         {/* Admin Edit Hero Button */}
         {isAdmin && (
@@ -518,128 +465,57 @@ export default function Home() {
           </div>
         )}
 
-        {/* Main WATV Hero Content Row (Left Headline + Read more + Controls | Right Video Intro Card) */}
-        <div className="relative z-10 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-8 sm:pb-10 pt-24">
-          <div className="flex flex-col lg:flex-row items-start lg:items-end justify-between gap-6">
-            {/* Left Copy Stack */}
-            <div className="max-w-xl space-y-3">
-              <h1
-                className={`text-3xl sm:text-5xl lg:text-[46px] font-bold text-white leading-[1.12] tracking-tight drop-shadow ${
-                  isTelugu ? 'font-krishna' : ''
-                }`}
+        {/* Hero Slideshow Controls Bar */}
+        {heroSettings.bgImages.length > 1 && (
+          <div className="relative z-10 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-6 sm:pb-8 flex items-center justify-between gap-4">
+            {/* Left Compact Circular Arrow Controls + Pause Button */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePrevSlide}
+                aria-label="Previous slide"
+                className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
               >
-                {isTelugu ? activeMeta.titleTe : activeMeta.titleEn}
-              </h1>
-
-              <p
-                className={`text-xs sm:text-[15px] text-white/90 leading-relaxed max-w-lg ${
-                  isTelugu ? 'font-telugu' : ''
-                }`}
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNextSlide}
+                aria-label="Next slide"
+                className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
               >
-                {isTelugu ? activeMeta.subTe : activeMeta.subEn}
-              </p>
-
-              {/* Outlined White "Read more ->" Pill Button (WATV Signature) */}
-              <div className="pt-1 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeMeta.target.startsWith('#')) {
-                      handleScrollTo(activeMeta.target.slice(1));
-                    } else {
-                      navigate(activeMeta.target);
-                    }
-                  }}
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/15 hover:bg-white text-white hover:text-slate-900 border border-white/60 backdrop-blur-sm font-semibold text-xs sm:text-[13px] transition cursor-pointer"
-                >
-                  <span className={isTelugu ? 'font-telugu' : ''}>
-                    {isTelugu ? 'మరిన్ని చూడండి' : 'Read more'}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              {/* Left Compact Circular Arrow Controls + Pause Button */}
-              {heroSettings.bgImages.length > 1 && (
-                <div className="flex items-center gap-2 pt-3">
-                  <button
-                    type="button"
-                    onClick={handlePrevSlide}
-                    aria-label="Previous slide"
-                    className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextSlide}
-                    aria-label="Next slide"
-                    className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsManuallyPaused((p) => !p)}
-                    aria-label={isManuallyPaused ? 'Play slideshow' : 'Pause slideshow'}
-                    className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
-                  >
-                    {isManuallyPaused ? (
-                      <Play className="w-2.5 h-2.5 fill-current" />
-                    ) : (
-                      <Pause className="w-2.5 h-2.5 fill-current" />
-                    )}
-                  </button>
-                </div>
-              )}
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsManuallyPaused((p) => !p)}
+                aria-label={isManuallyPaused ? 'Play slideshow' : 'Pause slideshow'}
+                className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
+              >
+                {isManuallyPaused ? (
+                  <Play className="w-2.5 h-2.5 fill-current" />
+                ) : (
+                  <Pause className="w-2.5 h-2.5 fill-current" />
+                )}
+              </button>
             </div>
 
-            {/* Bottom-Center Carousel Bars (Desktop) */}
-            {heroSettings.bgImages.length > 1 && (
-              <div className="hidden lg:flex items-center gap-1.5 pb-1">
-                {heroSettings.bgImages.map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setCurrentSlideIndex(idx)}
-                    className={`h-1 rounded-full transition-all cursor-pointer ${
-                      idx === currentSlideIndex ? 'w-6 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'
-                    }`}
-                    aria-label={`Go to slide ${idx + 1}`}
-                  />
-                ))}
-              </div>
-            )}
-
-            {/* Bottom-Right Miniature Intro Video / Latest Card (WATV "Church Intro. Video") */}
-            <div
-              onClick={() => {
-                if (nextStepUrl.endsWith('.html')) {
-                  window.location.href = nextStepUrl;
-                } else {
-                  navigate(nextStepUrl);
-                }
-              }}
-              className="hidden sm:flex flex-col items-end shrink-0 cursor-pointer group/vid"
-            >
-              <div className="relative w-44 h-26 rounded-lg overflow-hidden border border-white/30 shadow-2xl bg-slate-900">
-                <img
-                  src={nextStepImage}
-                  alt={nextStepTitle}
-                  className="w-full h-full object-cover group-hover/vid:scale-105 transition-transform duration-500"
+            {/* Bottom Carousel Bars */}
+            <div className="flex items-center gap-1.5">
+              {heroSettings.bgImages.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setCurrentSlideIndex(idx)}
+                  className={`h-1 rounded-full transition-all cursor-pointer ${
+                    idx === currentSlideIndex ? 'w-6 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'
+                  }`}
+                  aria-label={`Go to slide ${idx + 1}`}
                 />
-                <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
-                  <span className="w-8 h-8 rounded-full bg-white/90 text-slate-900 flex items-center justify-center shadow group-hover/vid:scale-110 transition-transform">
-                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                  </span>
-                </div>
-              </div>
-              <span className="mt-1.5 text-[11px] font-semibold text-white/95 line-clamp-1 max-w-[176px]">
-                {nextStepItem ? nextStepTitle : 'SNI Intro. Video'}
-              </span>
+              ))}
             </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* ============================================================== */}
