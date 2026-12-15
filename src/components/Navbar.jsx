@@ -41,6 +41,7 @@ function HierarchicalDropdownItem({
   onNavigate,
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const navigate = useNavigate();
   const pageTitle = isTelugu ? page.titleTe || page.titleEn : page.titleEn || page.titleTe;
 
   const childPages = allPages.filter(
@@ -51,7 +52,7 @@ function HierarchicalDropdownItem({
   const handleNavClick = (e, url) => {
     e.preventDefault();
     if (onNavigate) onNavigate();
-    window.location.href = url;
+    navigate(url);
   };
 
   return (
@@ -235,7 +236,7 @@ export default function Navbar() {
     setUserMenuOpen(false);
     setWholeServiceOpen(false);
     setSearchModalOpen(false);
-    window.location.href = url;
+    navigate(url);
   };
 
   const handleLogout = async () => {

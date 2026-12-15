@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Plus, GripVertical, ChevronDown, FolderOpen } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,6 +27,7 @@ export default function WATVSubNav({
   activePageSlug = '',
   className = '',
 }) {
+  const navigate = useNavigate();
   const { isTelugu } = useLanguage();
   const { isPagePermitted, userProfile, currentUser } = useAuth();
   const {
@@ -40,12 +41,10 @@ export default function WATVSubNav({
   } = usePortal();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  // Use direct href navigation to guarantee page content updates on every click.
-  // React Router SPA navigation was silently failing to trigger re-renders;
-  // window.location.href forces a full page load which always works correctly.
+  // Navigate via React Router so PortalContext real-time onSnapshot listeners stay live seamlessly
   const handleItemClick = (e, url) => {
     e.preventDefault();
-    window.location.href = url;
+    navigate(url);
   };
   const [modalParentSlug, setModalParentSlug] = useState('');
   const [modalParentTitle, setModalParentTitle] = useState('');
@@ -573,7 +572,7 @@ export default function WATVSubNav({
         parentPageTitle={modalParentTitle}
         onSuccess={(created) => {
           setIsAddModalOpen(false);
-          window.location.href = `/page/${categorySlug}/${created.pageSlug}`;
+          navigate(`/page/${categorySlug}/${created.pageSlug}`);
         }}
       />
 
