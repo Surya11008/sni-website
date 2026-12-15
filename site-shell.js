@@ -1,4 +1,9 @@
 // SNI Site Shell & Global App Controller
+if (new URLSearchParams(window.location.search).get("embed") === "1") {
+    const embedStyle = document.createElement("style");
+    embedStyle.textContent = ".site-header, .site-footer { display: none !important; } body { padding-top: 0 !important; }";
+    document.head.appendChild(embedStyle);
+}
 const installButton = document.getElementById("site-install-button");
 const isPortalPage = /^\/(star|support|evaluation)(\/|$)/.test(window.location.pathname);
 const rootPrefix = isPortalPage ? "../" : "./";

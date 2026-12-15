@@ -16,6 +16,7 @@ import AdminPanel from './pages/AdminPanel';
 import DynamicPage from './pages/DynamicPage';
 import CategoryPage from './pages/CategoryPage';
 import ContentDetailPage from './pages/ContentDetailPage';
+import EcosystemAppPage from './pages/EcosystemAppPage';
 
 function RedirectToAuthSignIn() {
   useEffect(() => {
@@ -120,6 +121,10 @@ function AppRoutes() {
           <Route
             path="/program/stars"
             element={<Navigate to="/page/program/stars" replace />}
+          />
+          <Route
+            path="/app/:appSlug"
+            element={<ProtectedRoute><EcosystemAppPage /></ProtectedRoute>}
           />
           <Route
             path="/content/:contentId"

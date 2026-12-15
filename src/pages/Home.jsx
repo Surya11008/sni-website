@@ -436,7 +436,7 @@ export default function Home() {
   const nextStepItem = recentUpdates[0];
   const nextStepUrl = nextStepItem
     ? `/Home/${nextStepItem.categorySlug || 'worship'}/${nextStepItem.pageSlug || 'sermons'}/${nextStepItem.id}`
-    : '/videos.html';
+    : '/app/videos';
   const nextStepTitle = nextStepItem
     ? (nextStepItem.title || nextStepItem.titleEn || nextStepItem.titleTe)
     : (isTelugu ? 'SNI వీడియోలు & ప్రసంగాలు' : 'Worship & Message Archive');

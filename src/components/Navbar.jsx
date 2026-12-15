@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import { useLongPressReorder } from '../hooks/useLongPressReorder';
 import { launchEcosystemApp } from '../utils/sso';
+import { ECOSYSTEM_APPS } from '../config/ecosystemApps';
 import PortalIcon from './PortalIcon';
 import InstallAppModal, { usePwaInstall } from './InstallAppModal';
 import {
@@ -25,11 +26,6 @@ import {
   AlertCircle,
   Search,
   LayoutGrid,
-  Award,
-  ClipboardCheck,
-  BookOpen,
-  Video,
-  Sparkles,
   Pause,
   Play,
 } from 'lucide-react';
@@ -153,6 +149,7 @@ export default function Navbar() {
   const { t, isTelugu } = useLanguage();
   const { portalStructure, saveCategoryOrder, getSubpages } = usePortal();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -336,50 +333,17 @@ export default function Navbar() {
     return results.slice(0, 10);
   }, [searchQuery, visibleCategories, isTelugu, isPagePermitted]);
 
-  const ecosystemServices = useMemo(() => [
-    {
-      name: 'Star Galaxy',
-      url: 'https://star.sni.org.in',
-      icon: Sparkles,
-      color: 'text-amber-600 bg-amber-50',
-      external: true,
-    },
-    {
-      name: 'Eva Portal',
-      url: 'https://eva.sni.org.in',
-      icon: Award,
-      color: 'text-indigo-600 bg-indigo-50',
-      external: true,
-    },
-    {
-      name: 'Evaluation',
-      url: '/evaluation/',
-      icon: ClipboardCheck,
-      color: 'text-emerald-600 bg-emerald-50',
-      external: false,
-    },
-    {
-      name: 'Gospel Diary',
-      url: '/diary.html',
-      icon: BookOpen,
-      color: 'text-sky-600 bg-sky-50',
-      external: false,
-    },
-    {
-      name: 'Videos Library',
-      url: '/videos.html',
-      icon: Video,
-      color: 'text-rose-600 bg-rose-50',
-      external: false,
-    },
-    {
-      name: 'Word Search',
-      url: '/wordsearch.html',
-      icon: Search,
-      color: 'text-violet-600 bg-violet-50',
-      external: false,
-    },
-  ], []);
+  const ecosystemServices = useMemo(
+    () =>
+      ECOSYSTEM_APPS.map((app) => ({
+        name: app.name,
+        url: `/app/${app.slug}`,
+        icon: app.icon,
+        color: app.color,
+        external: false,
+      })),
+    []
+  );
 
   const wholeServiceTree = useMemo(() => {
     const q = wholeServiceSearch.trim().toLowerCase();
@@ -590,7 +554,7 @@ export default function Navbar() {
                                       type="button"
                                       onClick={() => {
                                         setWholeServiceOpen(false);
-                                        launchEcosystemApp(svc.url, currentUser, userProfile);
+                                        launchEcosystemApp(svc.url, currentUser, userProfile, navigate);
                                       }}
                                       className="flex items-center gap-2 p-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-slate-300 shadow-2xs text-left transition cursor-pointer group"
                                     >

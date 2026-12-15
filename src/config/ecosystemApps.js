@@ -1,0 +1,76 @@
+import { Sparkles, Award, ClipboardCheck, BookOpen, Video, Search } from 'lucide-react';
+
+export const ECOSYSTEM_APPS = [
+  {
+    slug: 'star-galaxy',
+    name: 'Star Galaxy',
+    iframeSrc: 'https://star.sni.org.in',
+    standaloneUrl: 'https://star.sni.org.in',
+    icon: Sparkles,
+    color: 'text-amber-600 bg-amber-50',
+    isExternalHost: true,
+  },
+  {
+    slug: 'eva-portal',
+    name: 'Eva Portal',
+    iframeSrc: 'https://eva.sni.org.in',
+    standaloneUrl: 'https://eva.sni.org.in',
+    icon: Award,
+    color: 'text-indigo-600 bg-indigo-50',
+    isExternalHost: true,
+  },
+  {
+    slug: 'evaluation',
+    name: 'Evaluation',
+    iframeSrc: '/evaluation/?embed=1',
+    standaloneUrl: '/evaluation/',
+    icon: ClipboardCheck,
+    color: 'text-emerald-600 bg-emerald-50',
+    isExternalHost: false,
+  },
+  {
+    slug: 'diary',
+    name: 'Gospel Diary',
+    iframeSrc: '/diary.html?embed=1',
+    standaloneUrl: '/diary.html',
+    icon: BookOpen,
+    color: 'text-sky-600 bg-sky-50',
+    isExternalHost: false,
+  },
+  {
+    slug: 'videos',
+    name: 'Videos Library',
+    iframeSrc: '/videos.html?embed=1',
+    standaloneUrl: '/videos.html',
+    icon: Video,
+    color: 'text-rose-600 bg-rose-50',
+    isExternalHost: false,
+  },
+  {
+    slug: 'wordsearch',
+    name: 'Word Search',
+    iframeSrc: '/wordsearch.html?embed=1',
+    standaloneUrl: '/wordsearch.html',
+    icon: Search,
+    color: 'text-violet-600 bg-violet-50',
+    isExternalHost: false,
+  },
+];
+
+export function findEcosystemAppBySlug(slug) {
+  const clean = (slug || '').toLowerCase().trim();
+  return ECOSYSTEM_APPS.find((app) => app.slug === clean) || null;
+}
+
+export function resolveEcosystemRoute(url = '') {
+  const normalized = (url || '').toLowerCase().trim();
+  if (!normalized) return null;
+  if (normalized.startsWith('/app/')) return normalized;
+  if (normalized.includes('star.sni.org.in')) return '/app/star-galaxy';
+  if (normalized.includes('eva.sni.org.in')) return '/app/eva-portal';
+  if (normalized.includes('/evaluation')) return '/app/evaluation';
+  if (normalized.includes('diary')) return '/app/diary';
+  if (normalized.includes('videos')) return '/app/videos';
+  if (normalized.includes('wordsearch')) return '/app/wordsearch';
+  return null;
+}

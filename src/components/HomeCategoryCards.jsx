@@ -191,29 +191,29 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
     {
       title: 'Star Galaxy',
       desc: 'Explore interactive spiritual milestones, fellowship coordination, and Star Galaxy tools.',
-      url: 'https://star.sni.org.in',
-      external: true,
+      url: '/app/star-galaxy',
+      external: false,
       icon: Sparkles,
     },
     {
       title: 'Eva Portal',
       desc: 'Access connected Eva ministry workflows, member resources, and community announcements.',
-      url: 'https://eva.sni.org.in',
-      external: true,
+      url: '/app/eva-portal',
+      external: false,
       icon: Globe,
     },
     {
       title: 'Gospel Diary',
       desc: 'Record testimonies, daily spiritual reflections, and ministry goals alongside fellowship events.',
-      url: '/gospel-diary',
-      external: true,
+      url: '/app/diary',
+      external: false,
       icon: BookOpen,
     },
     {
       title: 'SNI Videos Archive',
       desc: 'Watch curated sermons, worship sessions, choir recordings, and featured fellowship videos.',
-      url: '/videos.html',
-      external: true,
+      url: '/app/videos',
+      external: false,
       icon: Tv,
     },
   ];
@@ -285,7 +285,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       ],
       sermons: [
         { id: 's1', title: 'Telugu & English Sermon Messages', badge: 'SERMONS', image: CATEGORY_IMAGES['bible-truth'], url: '/page/worship/sermons' },
-        { id: 's2', title: 'Worship Audio & Video Archive', badge: 'VIDEOS', image: CATEGORY_IMAGES.worship, url: '/videos.html' },
+        { id: 's2', title: 'Worship Audio & Video Archive', badge: 'VIDEOS', image: CATEGORY_IMAGES.worship, url: '/app/videos' },
         { id: 's3', title: 'Festival Prophetic Sermons', badge: 'FEASTS', image: CATEGORY_IMAGES.program, url: '/page/worship/yearly-feasts' },
         { id: 's4', title: 'Sabbath Service Expositions', badge: 'SABBATH', image: CATEGORY_IMAGES.more, url: '/page/worship/weekly-feasts' },
       ],
@@ -347,8 +347,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       title: isTelugu ? 'SNI వీడియో కాస్ట్' : 'SNI Media Cast',
       desc: 'Watch worship broadcasts, sermons, and special events anytime online.',
       image: CATEGORY_IMAGES.family,
-      url: '/videos.html',
-      external: true,
+      url: '/app/videos',
+      external: false,
       tint: 'from-sky-50/70 to-slate-100',
     },
     {
@@ -701,12 +701,12 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
             </div>
 
             <div className="pt-1">
-              <a
-                href="/videos.html"
+              <Link
+                to="/app/videos"
                 className="text-xs font-bold text-slate-600 hover:text-[#0F294A] inline-flex items-center gap-1"
               >
                 <span>View all ›</span>
-              </a>
+              </Link>
             </div>
           </div>
         </div>

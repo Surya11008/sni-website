@@ -1,3 +1,5 @@
+import { resolveEcosystemRoute } from '../config/ecosystemApps';
+
 /**
  * Preserves unified SSO state across SNI web applications
  * (Diary, Evaluation, Word Search, Videos, and eva.sni.org.in)
@@ -32,15 +34,22 @@ export const syncSSOSession = (currentUser, userProfile) => {
   }
 };
 
-export const launchEcosystemApp = (url, currentUser, userProfile) => {
+export const launchEcosystemApp = (url, currentUser, userProfile, navigateFn = null) => {
   syncSSOSession(currentUser, userProfile);
 
-  // If external URL and logged in, can append parameters or open cleanly
+  const internalRoute = resolveEcosystemRoute(url);
+  if (internalRoute) {
+    if (typeof navigateFn === 'function') {
+      navigateFn(internalRoute);
+    } else {
+      window.location.assign(internalRoute);
+    }
+    return;
+  }
+
   if (url.startsWith('http')) {
     window.open(url, '_blank', 'noopener,noreferrer');
   } else {
-    // Relative internal web app
-    window.location.href = url;
+    window.location.assign(url);
   }
 };
-
