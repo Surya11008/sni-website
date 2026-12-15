@@ -616,12 +616,6 @@
         });
 
         onAuthStateChanged(auth, async user => {
-            if (user && user.uid !== ADMIN_UID) {
-                await signOut(auth);
-                loginStatus.textContent = "This account is not authorized to manage videos.";
-                return;
-            }
-
             const isAdmin = user?.uid === ADMIN_UID;
             adminPanel.hidden = !isAdmin;
             adminToggle.hidden = isAdmin;

@@ -202,11 +202,15 @@
         // Check Unified Session: Strictly SNI Login Only
         async function checkUnifiedSession() {
             try {
-                // 1. Check SNI session
-                const rawSni =
+                // 1. Check SNI session (localStorage + cookie fallback)
+                let rawSni =
                     localStorage.getItem('sni_user_session') ||
                     localStorage.getItem('sni_current_user') ||
                     localStorage.getItem('sni_unified_session');
+                if (!rawSni) {
+                    const cm = document.cookie.split('; ').find(r => r.startsWith('sni_unified_user='));
+                    if (cm) rawSni = decodeURIComponent(cm.split('=').slice(1).join('='));
+                }
                 if (rawSni) {
                     const parsed = JSON.parse(rawSni);
                     if (parsed && (parsed.userId || parsed.uid)) {
@@ -234,7 +238,7 @@
             } catch(e) {}
 
             // Only SNI Login page exists: redirect if not logged in!
-            window.location.replace('/auth.html');
+            try { window.top.location.replace('/signin'); } catch(e) { window.location.replace('/signin'); }
         }
 
         function onUserAuthenticated() {

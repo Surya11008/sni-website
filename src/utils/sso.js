@@ -7,11 +7,14 @@ import { resolveEcosystemRoute } from '../config/ecosystemApps';
 export const syncSSOSession = (currentUser, userProfile) => {
   if (!currentUser) return;
 
+  const displayName = userProfile?.displayName || currentUser.email?.split('@')[0] || 'User';
   const sessionData = {
     userId: currentUser.uid,
     uid: currentUser.uid,
+    identifier: currentUser.uid,
     email: currentUser.email || '',
-    fullName: userProfile?.displayName || currentUser.email?.split('@')[0] || 'User',
+    name: displayName,
+    fullName: displayName,
     role: userProfile?.role || 'member',
     syncedAt: new Date().toISOString(),
   };

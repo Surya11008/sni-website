@@ -21,36 +21,59 @@ export const useAuth = () => {
   return context;
 };
 
-function getInitialSession() {
-  if (typeof window === 'undefined') return { user: null, profile: null };
+function readUnifiedSessionFromStorageOrCookie() {
+  if (typeof window === 'undefined') return null;
   try {
-    const stored =
+    const rawStorage =
       localStorage.getItem('sni_user_session') ||
       localStorage.getItem('sni_current_user') ||
       localStorage.getItem('sni_unified_session');
-    if (stored) {
-      const u = JSON.parse(stored);
-      if (u && (u.userId || u.uid)) {
-        const id = u.userId || u.uid;
-        const email = u.email || `${id}@sni.org.in`;
-        const isAdmin = String(id).toLowerCase() === 'surya11008' || u.role === 'admin';
-        const rawRole = u.role || 'MEM';
-        const role = isAdmin ? 'admin' : (rawRole.toLowerCase() === 'member' ? 'MEM' : rawRole);
-        return {
-          user: {
-            uid: id,
-            email: email,
-            displayName: u.fullName || u.displayName || id,
-          },
-          profile: {
-            uid: id,
-            email: email,
-            displayName: u.fullName || u.displayName || id,
-            role: role,
-            status: u.status || 'approved',
-          },
-        };
+    if (rawStorage) {
+      const parsed = JSON.parse(rawStorage);
+      if (parsed && (parsed.userId || parsed.uid)) return parsed;
+    }
+    const cookieMatch = document.cookie
+      .split('; ')
+      .find((row) => row.startsWith('sni_unified_user='));
+    if (cookieMatch) {
+      const val = decodeURIComponent(cookieMatch.split('=').slice(1).join('='));
+      const parsed = JSON.parse(val);
+      if (parsed && (parsed.userId || parsed.uid)) {
+        const serialized = JSON.stringify(parsed);
+        localStorage.setItem('sni_user_session', serialized);
+        localStorage.setItem('sni_current_user', serialized);
+        localStorage.setItem('sni_unified_session', serialized);
+        return parsed;
       }
+    }
+  } catch (e) {}
+  return null;
+}
+
+function getInitialSession() {
+  if (typeof window === 'undefined') return { user: null, profile: null };
+  try {
+    const u = readUnifiedSessionFromStorageOrCookie();
+    if (u && (u.userId || u.uid)) {
+      const id = u.userId || u.uid;
+      const email = u.email || `${id}@sni.org.in`;
+      const isAdmin = String(id).toLowerCase() === 'surya11008' || u.role === 'admin';
+      const rawRole = u.role || 'MEM';
+      const role = isAdmin ? 'admin' : (rawRole.toLowerCase() === 'member' ? 'MEM' : rawRole);
+      return {
+        user: {
+          uid: id,
+          email: email,
+          displayName: u.fullName || u.displayName || id,
+        },
+        profile: {
+          uid: id,
+          email: email,
+          displayName: u.fullName || u.displayName || id,
+          role: role,
+          status: u.status || 'approved',
+        },
+      };
     }
   } catch (e) {}
   return { user: null, profile: null };
@@ -66,67 +89,55 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     let logoutTimer = null;
 
-    // 1. Check if there is an active unified session from auth.html
-    const storedUnifiedSession =
-      localStorage.getItem('sni_user_session') ||
-      localStorage.getItem('sni_current_user') ||
-      localStorage.getItem('sni_unified_session');
+    // 1. Check if there is an active unified session from auth.html (localStorage or cookie)
+    const u = readUnifiedSessionFromStorageOrCookie();
 
-    if (storedUnifiedSession) {
+    if (u && (u.userId || u.uid)) {
       try {
-        const u = JSON.parse(storedUnifiedSession);
-        if (u && (u.userId || u.uid)) {
-          const id = u.userId || u.uid;
-          const email = u.email || `${id}@sni.org.in`;
-          const isAdmin =
-            String(id).toLowerCase() === 'surya11008' ||
-            email === 'surya11008@sni.org.in' ||
-            email === 'admin@sni.org.in';
+        const id = u.userId || u.uid;
+        const email = u.email || `${id}@sni.org.in`;
+        const isAdmin =
+          String(id).toLowerCase() === 'surya11008' ||
+          email === 'surya11008@sni.org.in' ||
+          email === 'admin@sni.org.in';
 
-          // Strictly enforce admin clean-up if not an admin
-          if (!isAdmin) {
-            localStorage.removeItem('sni_admin_active');
-            sessionStorage.removeItem('sni_admin_active');
-          }
+        // Strictly enforce admin clean-up if not an admin
+        if (!isAdmin) {
+          localStorage.removeItem('sni_admin_active');
+          sessionStorage.removeItem('sni_admin_active');
+        }
 
-          const rawRole = u.role || 'MEM';
-          const userRole = isAdmin ? 'admin' : (rawRole.toLowerCase() === 'member' ? 'MEM' : rawRole);
-          const unifiedUser = {
-            uid: id,
-            email: email,
-            displayName: u.fullName || u.displayName || id,
-          };
-          setCurrentUser(unifiedUser);
-          setUserProfile({
-            uid: id,
-            email: email,
-            displayName: u.fullName || u.displayName || id,
-            role: userRole,
-            status: u.status || 'approved',
-          });
-          setLoading(false);
+        const rawRole = u.role || 'MEM';
+        const userRole = isAdmin ? 'admin' : (rawRole.toLowerCase() === 'member' ? 'MEM' : rawRole);
+        const unifiedUser = {
+          uid: id,
+          email: email,
+          displayName: u.fullName || u.displayName || id,
+        };
+        setCurrentUser(unifiedUser);
+        setUserProfile({
+          uid: id,
+          email: email,
+          displayName: u.fullName || u.displayName || id,
+          role: userRole,
+          status: u.status || 'approved',
+        });
+        setLoading(false);
 
-          // Real-time listener on user doc in Firestore to capture live role / status updates
-          const unsubUserDoc = onSnapshot(
-            doc(db, 'users', id),
-            (snap) => {
-              if (snap.exists()) {
-                const data = snap.data();
-                const updatedRawRole = data.role || userRole;
-                const updatedRole = isAdmin
-                  ? 'admin'
-                  : (updatedRawRole.toLowerCase() === 'member' ? 'MEM' : updatedRawRole);
+        // Real-time listener on user doc in Firestore to capture live role / status updates
+        const unsubUserDoc = onSnapshot(
+          doc(db, 'users', id),
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              const updatedRawRole = data.role || userRole;
+              const updatedRole = isAdmin
+                ? 'admin'
+                : (updatedRawRole.toLowerCase() === 'member' ? 'MEM' : updatedRawRole);
+              setUserProfile((prev) => {
                 const updatedStatus = data.status || prev?.status || 'approved';
-                setUserProfile((prev) => ({
-                  ...prev,
-                  ...data,
-                  role: updatedRole,
-                  status: updatedStatus,
-                }));
-
-                // Sync to localStorage so reload/navigation never gets stuck in pending
                 try {
-                  ['sni_user_session', 'sni_current_user', 'sni_unified_session'].forEach(k => {
+                  ['sni_user_session', 'sni_current_user', 'sni_unified_session'].forEach((k) => {
                     const raw = localStorage.getItem(k);
                     if (raw) {
                       const parsed = JSON.parse(raw);
@@ -136,15 +147,35 @@ export const AuthProvider = ({ children }) => {
                     }
                   });
                 } catch (e) {}
-              }
-            },
-            (err) => console.warn('User doc listener error:', err)
-          );
+                return {
+                  ...prev,
+                  ...data,
+                  role: updatedRole,
+                  status: updatedStatus,
+                };
+              });
+            }
+          },
+          (err) => console.warn('User doc listener error:', err)
+        );
 
-          // If Firebase Auth currentUser is someone else (e.g. residual admin), sign out Firebase Auth!
-          if (auth.currentUser && !auth.currentUser.email?.toLowerCase().startsWith(String(id).toLowerCase())) {
-            signOut(auth).catch(() => {});
-          }
+        // Keep word_search_current_user normalized with name & identifier
+        try {
+          const wsDisplay = u.fullName || u.displayName || id;
+          localStorage.setItem('word_search_current_user', JSON.stringify({
+            ...u,
+            userId: id,
+            uid: id,
+            identifier: id,
+            name: wsDisplay,
+            fullName: wsDisplay,
+            role: userRole,
+          }));
+        } catch (e) {}
+
+        // If Firebase Auth currentUser is someone else (e.g. residual admin), sign out Firebase Auth!
+        if (auth.currentUser && !auth.currentUser.email?.toLowerCase().startsWith(String(id).toLowerCase())) {
+          signOut(auth).catch(() => {});
         }
       } catch (err) {
         console.warn('Failed to parse unified session:', err);
@@ -316,9 +347,7 @@ export const AuthProvider = ({ children }) => {
       } else {
         const hasSession =
           localStorage.getItem('sni_temp_session') ||
-          localStorage.getItem('sni_user_session') ||
-          localStorage.getItem('sni_current_user') ||
-          localStorage.getItem('sni_unified_session');
+          readUnifiedSessionFromStorageOrCookie();
 
         if (!hasSession) {
           if (unsubscribeFirestore) {

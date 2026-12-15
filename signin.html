@@ -1295,7 +1295,14 @@
                 localStorage.setItem('live_counter_current_user', JSON.stringify(user));
                 localStorage.setItem('wlh_current_user', JSON.stringify({ userId: user.userId, name: user.fullName || user.userId, role: user.role || 'user' }));
                 sessionStorage.setItem('l_support_session_active', 'true');
-                localStorage.setItem('word_search_current_user', JSON.stringify(user));
+                const wsUid = user.userId || user.uid || user.id || 'user';
+                const wsName = user.fullName || user.displayName || user.name || wsUid;
+                localStorage.setItem('word_search_current_user', JSON.stringify({
+                    ...user,
+                    identifier: user.identifier || wsUid,
+                    name: wsName,
+                    fullName: wsName
+                }));
 
                 // STAR GALAXY UNIFIED SESSION SYNC:
                 // Whoever logs into SNI, their profile/login must be active in Star Galaxy!

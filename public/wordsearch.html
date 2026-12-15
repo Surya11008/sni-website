@@ -1345,15 +1345,40 @@
             const isMultiplayerGuest = urlParams.has('mode') && (urlParams.get('mode') === 'help' || urlParams.get('mode') === 'battle' || urlParams.get('mode') === 'group');
 
             try {
-                currentAuthUser = JSON.parse(safeGetStorage('word_search_current_user') || 'null');
-                // Unified Single Sign-On check across website
+                let rawUser = JSON.parse(safeGetStorage('word_search_current_user') || 'null');
+                if (rawUser && (rawUser.name || rawUser.fullName || rawUser.displayName || rawUser.userId || rawUser.uid || rawUser.identifier)) {
+                    const resolvedId = rawUser.identifier || rawUser.userId || rawUser.uid || 'user';
+                    const resolvedName = rawUser.name || rawUser.fullName || rawUser.displayName || resolvedId;
+                    currentAuthUser = {
+                        ...rawUser,
+                        name: resolvedName,
+                        identifier: resolvedId,
+                        maxStage: rawUser.maxStage || 1,
+                        role: rawUser.role || 'member'
+                    };
+                    safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
+                } else {
+                    currentAuthUser = null;
+                }
+                // Unified Single Sign-On check across website (localStorage + cookie fallback)
                 try {
                     if (!currentAuthUser) {
-                        const unified = JSON.parse(localStorage.getItem('sni_unified_session') || 'null');
-                        if (unified && unified.userId) {
+                        let unified = JSON.parse(
+                            localStorage.getItem('sni_user_session') ||
+                            localStorage.getItem('sni_current_user') ||
+                            localStorage.getItem('sni_unified_session') ||
+                            'null'
+                        );
+                        if (!unified) {
+                            const cm = document.cookie.split('; ').find(r => r.startsWith('sni_unified_user='));
+                            if (cm) unified = JSON.parse(decodeURIComponent(cm.split('=').slice(1).join('=')));
+                        }
+                        if (unified && (unified.userId || unified.uid)) {
+                            const uid = unified.userId || unified.uid;
+                            const uname = unified.fullName || unified.displayName || unified.name || uid;
                             currentAuthUser = {
-                                name: unified.fullName || unified.userId,
-                                identifier: unified.userId,
+                                name: uname,
+                                identifier: uid,
                                 maxStage: 1,
                                 role: unified.role || 'member'
                             };
