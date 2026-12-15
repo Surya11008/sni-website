@@ -5,7 +5,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>Word Search - 1000 Stages | SNI</title>
     <!-- Tailwind CSS with Dark Mode support -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -847,7 +847,7 @@
 
     <div id="mpChatDrawer" class="fixed bottom-4 right-4 z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border-2 border-indigo-500/50 rounded-3xl shadow-2xl overflow-hidden hidden flex flex-col transition-all duration-200" style="z-index: 99999; max-height: 520px; height: 450px;">
         <!-- Chat Header (Drag handle for Floating Mode + Window Controls) -->
-        <div id="mpChatHeaderBar" class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-3.5 py-2.5 flex items-center justify-between shadow-sm cursor-grab active:cursor-grabbing select-none touch-none">
+        <div id="mpChatHeaderBar" class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-3.5 py-2 flex items-center justify-between shadow-sm cursor-grab active:cursor-grabbing select-none touch-none flex-shrink-0">
             <div class="flex items-center gap-2 min-w-0">
                 <span class="text-xs opacity-75 hidden sm:inline" title="Drag anywhere to float">⋮⋮</span>
                 <span class="text-base">💬</span>
@@ -868,7 +868,7 @@
         </div>
 
         <!-- Chat Messages Container -->
-        <div id="mpChatMessages" class="flex-grow p-3 overflow-y-auto space-y-2.5 bg-slate-50 dark:bg-slate-950/70 text-xs min-h-[120px]">
+        <div id="mpChatMessages" class="flex-1 min-h-[48px] p-2.5 sm:p-3 overflow-y-auto space-y-2 bg-slate-50 dark:bg-slate-950/70 text-xs">
             <div id="mpChatEmptyNotice" class="text-center text-slate-400 text-[11px] py-2">
                 🤝 Say hi to your game partner with messages &amp; emojis!
             </div>
@@ -5222,19 +5222,42 @@ window.hostStartFunnyBattleNow = function() {
         let activeChatEmojiCategory = 'all';
         let chatEmojiInstantSend = false;
 
+        function getChatViewportBox() {
+            const vv = window.visualViewport;
+            const winW = window.innerWidth || document.documentElement.clientWidth || 360;
+            const winH = window.innerHeight || document.documentElement.clientHeight || 640;
+            const width = vv ? Math.min(winW, vv.width) : winW;
+            const height = vv ? Math.min(winH, vv.height) : winH;
+            const left = vv ? vv.offsetLeft : 0;
+            const top = vv ? vv.offsetTop : 0;
+            return { width, height, left, top };
+        }
+
         function applyChatWindowClasses() {
             const drawer = document.getElementById('mpChatDrawer');
             const minPill = document.getElementById('mpChatMinimizedPill');
             const maxBtn = document.getElementById('chatMaxBtn');
             const floatBtn = document.getElementById('chatFloatBtn');
             const modeLabel = document.getElementById('chatModeStatusLabel');
+            const emojiGrid = document.getElementById('chatEmojiPickerGrid');
             if (!drawer) return;
+
+            const box = getChatViewportBox();
+            const isKeyboardTight = box.height < 430;
+
+            if (emojiGrid) {
+                emojiGrid.style.maxHeight = isKeyboardTight ? '78px' : '160px';
+            }
 
             if (isChatMinimized) {
                 drawer.classList.add('hidden');
                 if (minPill) {
                     minPill.classList.remove('hidden');
                     minPill.style.display = 'flex';
+                    const pillRight = Math.max(8, (window.innerWidth - (box.left + box.width)) + 12);
+                    const pillBottom = Math.max(8, (window.innerHeight - (box.top + box.height)) + 12);
+                    minPill.style.right = pillRight + 'px';
+                    minPill.style.bottom = pillBottom + 'px';
                 }
                 return;
             }
@@ -5244,43 +5267,80 @@ window.hostStartFunnyBattleNow = function() {
             }
 
             if (isChatFullscreen) {
-                drawer.style.left = '0px';
-                drawer.style.top = '0px';
-                drawer.style.right = '0px';
-                drawer.style.bottom = '0px';
-                drawer.style.width = '100vw';
-                drawer.style.maxWidth = '100vw';
-                drawer.style.height = '100dvh';
-                drawer.style.maxHeight = '100dvh';
+                drawer.style.left = box.left + 'px';
+                drawer.style.top = box.top + 'px';
+                drawer.style.right = 'auto';
+                drawer.style.bottom = 'auto';
+                drawer.style.width = box.width + 'px';
+                drawer.style.maxWidth = box.width + 'px';
+                drawer.style.height = box.height + 'px';
+                drawer.style.maxHeight = box.height + 'px';
                 drawer.classList.remove('rounded-3xl', 'bottom-4', 'right-4', 'w-80', 'sm:w-96', 'max-w-[calc(100vw-2rem)]');
                 drawer.classList.add('rounded-none');
                 if (maxBtn) maxBtn.textContent = '❐';
                 if (modeLabel) modeLabel.textContent = 'Full Screen';
             } else {
-                drawer.classList.remove('rounded-none');
-                drawer.classList.add('rounded-3xl', 'w-80', 'sm:w-96', 'max-w-[calc(100vw-2rem)]');
-                drawer.style.width = '';
-                drawer.style.maxWidth = '';
-                drawer.style.height = '450px';
-                drawer.style.maxHeight = 'min(520px, calc(100dvh - 2rem))';
+                const pad = box.width < 640 ? 6 : 16;
+                const targetW = Math.min(384, Math.max(240, box.width - pad * 2));
+                const maxAvailH = Math.max(170, box.height - pad * 2);
+                const targetH = Math.min(450, maxAvailH);
+
+                drawer.classList.remove('rounded-none', 'bottom-4', 'right-4', 'w-80', 'sm:w-96', 'max-w-[calc(100vw-2rem)]');
+                drawer.classList.add('rounded-3xl');
+                drawer.style.width = targetW + 'px';
+                drawer.style.maxWidth = (box.width - pad * 2) + 'px';
+                drawer.style.height = targetH + 'px';
+                drawer.style.maxHeight = maxAvailH + 'px';
+                drawer.style.right = 'auto';
+                drawer.style.bottom = 'auto';
+
+                const minLeft = box.left + pad;
+                const maxLeft = Math.max(minLeft, box.left + box.width - targetW - pad);
+                const minTop = box.top + pad;
+                const maxTop = Math.max(minTop, box.top + box.height - targetH - pad);
+
                 if (!isChatFloatingCustom) {
-                    drawer.style.left = '';
-                    drawer.style.top = '';
-                    drawer.style.right = '1rem';
-                    drawer.style.bottom = '1rem';
-                    drawer.classList.add('bottom-4', 'right-4');
-                    if (modeLabel) modeLabel.textContent = 'Docked • Drag to Float';
+                    drawer.style.left = maxLeft + 'px';
+                    drawer.style.top = maxTop + 'px';
+                    if (modeLabel) modeLabel.textContent = 'Floating';
                     if (floatBtn) floatBtn.classList.remove('bg-amber-400', 'text-slate-900');
                 } else {
-                    drawer.classList.remove('bottom-4', 'right-4');
-                    drawer.style.right = 'auto';
-                    drawer.style.bottom = 'auto';
-                    if (modeLabel) modeLabel.textContent = 'Floating (Drag anywhere)';
+                    const curLeft = parseFloat(drawer.style.left);
+                    const curTop = parseFloat(drawer.style.top);
+                    drawer.style.left = (isNaN(curLeft) ? maxLeft : Math.max(minLeft, Math.min(maxLeft, curLeft))) + 'px';
+                    drawer.style.top = (isNaN(curTop) ? maxTop : Math.max(minTop, Math.min(maxTop, curTop))) + 'px';
+                    if (modeLabel) modeLabel.textContent = 'Floating (Custom)';
                     if (floatBtn) floatBtn.classList.add('bg-amber-400', 'text-slate-900');
                 }
                 if (maxBtn) maxBtn.textContent = '⛶';
             }
         }
+
+        function syncChatLayoutForKeyboard() {
+            const drawer = document.getElementById('mpChatDrawer');
+            if (!drawer || (drawer.classList.contains('hidden') && !isChatMinimized)) return;
+            applyChatWindowClasses();
+            if (!isChatMinimized) scrollChatToBottom();
+        }
+
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncChatLayoutForKeyboard);
+            window.visualViewport.addEventListener('scroll', syncChatLayoutForKeyboard);
+        }
+        window.addEventListener('resize', syncChatLayoutForKeyboard);
+
+        (function bindChatInputKeyboardListeners() {
+            const input = document.getElementById('mpChatInput');
+            if (!input) return;
+            const scheduleSync = () => {
+                syncChatLayoutForKeyboard();
+                setTimeout(syncChatLayoutForKeyboard, 120);
+                setTimeout(syncChatLayoutForKeyboard, 320);
+                setTimeout(syncChatLayoutForKeyboard, 550);
+            };
+            input.addEventListener('focus', scheduleSync);
+            input.addEventListener('blur', () => setTimeout(syncChatLayoutForKeyboard, 150));
+        })();
 
         window.toggleMultiplayerChat = function(forceState) {
             const drawer = document.getElementById('mpChatDrawer');
@@ -5379,11 +5439,14 @@ window.hostStartFunnyBattleNow = function() {
 
             const moveDrag = (clientX, clientY) => {
                 if (!dragging) return;
+                const box = getChatViewportBox();
                 const rect = drawer.getBoundingClientRect();
-                const maxL = Math.max(8, window.innerWidth - rect.width - 8);
-                const maxT = Math.max(8, window.innerHeight - 60);
-                const nextL = Math.max(8, Math.min(maxL, clientX - offsetX));
-                const nextT = Math.max(8, Math.min(maxT, clientY - offsetY));
+                const minL = box.left + 6;
+                const minT = box.top + 6;
+                const maxL = Math.max(minL, box.left + box.width - rect.width - 6);
+                const maxT = Math.max(minT, box.top + box.height - rect.height - 6);
+                const nextL = Math.max(minL, Math.min(maxL, clientX - offsetX));
+                const nextT = Math.max(minT, Math.min(maxT, clientY - offsetY));
                 drawer.style.left = nextL + 'px';
                 drawer.style.top = nextT + 'px';
             };
@@ -5459,8 +5522,11 @@ window.hostStartFunnyBattleNow = function() {
             if (willOpen) {
                 renderChatEmojiPicker();
                 panel.classList.remove('hidden');
+                applyChatWindowClasses();
+                scrollChatToBottom();
             } else {
                 panel.classList.add('hidden');
+                applyChatWindowClasses();
             }
         };
 

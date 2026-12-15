@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -10,11 +10,39 @@ export default function EcosystemAppPage() {
   const location = useLocation();
   const { currentUser, userProfile } = useAuth();
   const app = findEcosystemAppBySlug(appSlug);
+  const [iframeViewportHeight, setIframeViewportHeight] = useState(null);
 
   useEffect(() => {
     syncSSOSession(currentUser, userProfile);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [appSlug, currentUser, userProfile]);
+
+  useEffect(() => {
+    const updateIframeHeight = () => {
+      const vv = window.visualViewport;
+      if (!vv) {
+        setIframeViewportHeight(null);
+        return;
+      }
+      const navOffset = window.innerWidth >= 1280 ? 132 : 116;
+      const available = Math.max(180, Math.floor(vv.height - (vv.height < window.innerHeight * 0.85 ? 64 : navOffset)));
+      setIframeViewportHeight(vv.height < window.innerHeight * 0.85 ? available : null);
+    };
+
+    updateIframeHeight();
+    window.addEventListener('resize', updateIframeHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', updateIframeHeight);
+      window.visualViewport.addEventListener('scroll', updateIframeHeight);
+    }
+    return () => {
+      window.removeEventListener('resize', updateIframeHeight);
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', updateIframeHeight);
+        window.visualViewport.removeEventListener('scroll', updateIframeHeight);
+      }
+    };
+  }, []);
 
   if (!app) {
     return (
@@ -52,7 +80,8 @@ export default function EcosystemAppPage() {
         key={`${app.slug}:${location.search}`}
         src={resolvedIframeSrc}
         title={app.name}
-        className="w-full h-[calc(100dvh-116px)] xl:h-[calc(100dvh-132px)] min-h-[480px] border-0 block bg-white"
+        style={iframeViewportHeight ? { height: `${iframeViewportHeight}px` } : undefined}
+        className="w-full h-[calc(100dvh-116px)] xl:h-[calc(100dvh-132px)] min-h-[180px] border-0 block bg-white"
         allow="camera; microphone; clipboard-read; clipboard-write; fullscreen"
       />
     </div>
