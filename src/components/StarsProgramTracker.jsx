@@ -105,24 +105,25 @@ export default function StarsProgramTracker() {
     }
   }, [currentUser, selectedMemberId]);
 
-  // Load all members for admin/leader dropdown
+  // Live listener for all members for admin/leader dropdown
   useEffect(() => {
     if (!isLeader) return;
 
-    const fetchUsers = async () => {
-      try {
-        const snap = await getDocs(collection(db, 'users'));
+    const unsub = onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
         const users = [];
         snap.forEach((d) => {
           users.push({ id: d.id, ...d.data() });
         });
         setMembersList(users);
-      } catch (err) {
-        console.warn('Could not load users list for stars tracker:', err);
+      },
+      (err) => {
+        console.warn('Could not listen to users list for stars tracker:', err);
       }
-    };
+    );
 
-    fetchUsers();
+    return () => unsub();
   }, [isLeader]);
 
   // Subscribe to selected member's stars data in Firestore

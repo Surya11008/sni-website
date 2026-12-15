@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
@@ -25,9 +23,9 @@ export default function CategoryPage() {
   const { isTelugu, getText, getPlainDesc } = useLanguage();
   const navigate = useNavigate();
 
-  const { portalStructure, allAvailablePages, getSubpages } = usePortal();
-  const [categoryContents, setCategoryContents] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { portalStructure, allAvailablePages, getSubpages, pageContents, pageContentsLoading } = usePortal();
+  const categoryContents = pageContents || [];
+  const loading = pageContentsLoading;
   const [collapsedSections, setCollapsedSections] = useState({});
 
   const getDescendantSlugs = (rootSlug) => {
@@ -71,42 +69,6 @@ export default function CategoryPage() {
       navigate('/', { replace: true });
     }
   }, [categorySlug, navigate]);
-
-  // Fetch all contents for this category (matching categorySlug or targetPages)
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchContents() {
-      if (!categorySlug) return;
-      setLoading(true);
-      try {
-        const snap = await getDocs(collection(db, 'page_contents'));
-        const items = [];
-        snap.forEach((d) => {
-          items.push({ id: d.id, ...d.data() });
-        });
-
-        // Sort by date or createdAt desc
-        items.sort((a, b) => {
-          const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds || 0);
-          const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds || 0);
-          return timeB - timeA;
-        });
-
-        if (isMounted) {
-          setCategoryContents(items);
-        }
-      } catch (err) {
-        console.warn('Error fetching category contents:', err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    }
-
-    fetchContents();
-    return () => {
-      isMounted = false;
-    };
-  }, [categorySlug]);
 
   // Find the category object in structure
   const currentCategory = portalStructure.find(

@@ -51,6 +51,10 @@ export function PortalProvider({ children }) {
   const [rawStructure, setRawStructure] = useState(DEFAULT_PORTAL_STRUCTURE);
   const [portalStructure, setPortalStructure] = useState(DEFAULT_PORTAL_STRUCTURE);
   const [customPages, setCustomPages] = useState([]);
+  const [pageContents, setPageContents] = useState([]);
+  const [pageContentsLoading, setPageContentsLoading] = useState(true);
+  const [announcements, setAnnouncements] = useState([]);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
 
   // Category and page order states
@@ -134,6 +138,62 @@ export function PortalProvider({ children }) {
       console.warn('PortalProvider listener setup error:', err);
       setRawStructure(DEFAULT_PORTAL_STRUCTURE);
       setLoading(false);
+    }
+  }, []);
+
+  // 3b. Listen to page_contents collection in real-time across the whole portal
+  useEffect(() => {
+    try {
+      const unsub = onSnapshot(
+        collection(db, 'page_contents'),
+        (snapshot) => {
+          const items = [];
+          snapshot.forEach((d) => items.push({ id: d.id, ...d.data() }));
+          items.sort((a, b) => {
+            const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds || 0);
+            const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds || 0);
+            return tB - tA;
+          });
+          setPageContents(items);
+          setPageContentsLoading(false);
+        },
+        (err) => {
+          console.warn('PortalProvider: page_contents listener error/offline:', err);
+          setPageContentsLoading(false);
+        }
+      );
+      return () => unsub();
+    } catch (err) {
+      console.warn('PortalProvider: page_contents setup error:', err);
+      setPageContentsLoading(false);
+    }
+  }, []);
+
+  // 3c. Listen to announcements collection in real-time
+  useEffect(() => {
+    try {
+      const unsub = onSnapshot(
+        collection(db, 'announcements'),
+        (snapshot) => {
+          const items = [];
+          snapshot.forEach((d) => items.push({ id: d.id, ...d.data() }));
+          items.sort((a, b) => {
+            const dA = a.date ? new Date(a.date).getTime() : (a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0));
+            const dB = b.date ? new Date(b.date).getTime() : (b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0));
+            return (Number.isNaN(dB) ? 0 : dB) - (Number.isNaN(dA) ? 0 : dA);
+          });
+          setAnnouncements(items);
+          setAnnouncementsLoading(false);
+        },
+        (err) => {
+          console.warn('PortalProvider: announcements listener error/offline:', err);
+          setAnnouncementsLoading(false);
+        }
+      );
+      return () => unsub();
+    } catch (err) {
+      console.warn('PortalProvider: announcements setup error:', err);
+      setAnnouncementsLoading(false);
     }
   }, []);
 
@@ -299,6 +359,10 @@ export function PortalProvider({ children }) {
       value={{
         portalStructure,
         customPages,
+        pageContents,
+        pageContentsLoading,
+        announcements,
+        announcementsLoading,
         loading,
         categoryOrder,
         pageOrders,

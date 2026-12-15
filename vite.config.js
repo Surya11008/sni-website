@@ -1,14 +1,30 @@
+import fs from 'fs'
+import path from 'path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+const BUILD_VERSION = Date.now().toString(36)
+
 export default defineConfig({
   define: {
-    __SNI_BUILD_VERSION__: JSON.stringify(Date.now().toString(36)),
+    __SNI_BUILD_VERSION__: JSON.stringify(BUILD_VERSION),
   },
   plugins: [
     react(),
     tailwindcss(),
+    {
+      name: 'sni-version-manifest',
+      writeBundle(options) {
+        const outDir = options?.dir || path.resolve('dist')
+        if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true })
+        fs.writeFileSync(
+          path.join(outDir, 'version.json'),
+          JSON.stringify({ version: BUILD_VERSION, builtAt: new Date().toISOString() }, null, 2) + '\n',
+          'utf8'
+        )
+      },
+    },
     {
       name: 'html-dev-transform',
       transformIndexHtml: {

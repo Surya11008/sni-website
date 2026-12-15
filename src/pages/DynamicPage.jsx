@@ -1,10 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   collection,
   query,
   where,
-  getDocs,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -160,14 +159,8 @@ const NOTION_EMOJIS = [
   '🌈', '⚓', '🔔', '✨', '🔥', '🌾', '☀️'
 ];
 
-// Global in-memory cache for page_contents across navigations
-let globalContentsCache = null;
-let globalContentsTimestamp = 0;
-
-export function invalidatePageContentsCache() {
-  globalContentsCache = null;
-  globalContentsTimestamp = 0;
-}
+// Kept as a no-op helper for backwards compatibility; page_contents now syncs live via PortalContext
+export function invalidatePageContentsCache() {}
 
 export default function DynamicPage() {
   const { categorySlug, pageSlug } = useParams();
@@ -176,6 +169,8 @@ export default function DynamicPage() {
   const {
     portalStructure,
     allAvailablePages,
+    pageContents,
+    pageContentsLoading,
     getPageInfo,
     getSubpages,
     getPageBreadcrumbChain,
@@ -192,7 +187,7 @@ export default function DynamicPage() {
   const getDescendantSlugs = (parentSlug) => {
     if (!parentSlug) return [];
     const pagesList = allAvailablePagesRef.current || [];
-    const result = [parentSlug];
+    const result = [pageSlug ? parentSlug : parentSlug];
     const queue = [parentSlug];
     while (queue.length > 0) {
       const curr = queue.shift();
@@ -209,39 +204,7 @@ export default function DynamicPage() {
     return result;
   };
 
-  const [contents, setContents] = useState(() => {
-    if (globalContentsCache && pageSlug) {
-      const relevantSlugs = [pageSlug];
-      const queue = [pageSlug];
-      while (queue.length > 0) {
-        const curr = queue.shift();
-        const children = (allAvailablePages || []).filter(
-          (p) => (p.parentPageSlug || '').toLowerCase() === (curr || '').toLowerCase()
-        );
-        for (const child of children) {
-          if (!relevantSlugs.includes(child.pageSlug)) {
-            relevantSlugs.push(child.pageSlug);
-            queue.push(child.pageSlug);
-          }
-        }
-      }
-
-      const items = [];
-      globalContentsCache.forEach((d) => {
-        const matchesSlug = relevantSlugs.includes(d.pageSlug);
-        const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => relevantSlugs.includes(tp));
-        if (matchesSlug || matchesTargetPages) {
-          items.push(d);
-        }
-      });
-      items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-      return items;
-    }
-    return [];
-  });
-  const [loading, setLoading] = useState(() => {
-    return !globalContentsCache;
-  });
+  const loading = pageContentsLoading;
   const [isAddSubpageModalOpen, setIsAddSubpageModalOpen] = useState(false);
 
   // View Mode: 'grid' | 'list' | 'compact'
@@ -461,100 +424,52 @@ export default function DynamicPage() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [categorySlug, pageSlug, portalStructure, isAdmin]);
 
-  // Track the currently-requested slug to discard stale async fetch results
-  const currentFetchSlugRef = useRef(pageSlug);
-
-  // Load page contents from Firestore `page_contents` (checking both pageSlug & targetPages)
-  const fetchPageContents = async (slugToFetch) => {
-    const slug = slugToFetch || pageSlug;
-    // Mark this as the active request
-    currentFetchSlugRef.current = slug;
-
-    if (!globalContentsCache) {
-      setLoading(true);
-    }
-    try {
-      const snapshot = await getDocs(collection(db, 'page_contents'));
-
-      // Discard result if a newer navigation has started
-      if (currentFetchSlugRef.current !== slug) return;
-
-      const relevantSlugs = getDescendantSlugs(slug);
-      const relevantSet = new Set(relevantSlugs.map((s) => s.toLowerCase()));
-      const allItems = [];
-      const matchingItems = [];
-      snapshot.forEach((d) => {
-        const itemObj = { id: d.id, ...d.data() };
-        allItems.push(itemObj);
-        const matchesSlug = itemObj.pageSlug && relevantSet.has(itemObj.pageSlug.toLowerCase());
-        const matchesTargetPages = Array.isArray(itemObj.targetPages) && itemObj.targetPages.some((tp) => tp && relevantSet.has(tp.toLowerCase()));
-        if (matchesSlug || matchesTargetPages) {
-          matchingItems.push(itemObj);
-        }
-      });
-
-      // Update in-memory global cache
-      globalContentsCache = allItems;
-      globalContentsTimestamp = Date.now();
-
-      matchingItems.sort((a, b) => {
-        const tA = a.createdAt?.seconds || 0;
-        const tB = b.createdAt?.seconds || 0;
-        return tB - tA;
-      });
-
-      setContents(matchingItems);
-
-      // Preload Google Fonts
-      matchingItems.forEach((item) => {
-        if (item.fontFamily) loadGoogleFont(item.fontFamily);
-        if (item.contentFontFamily) loadGoogleFont(item.contentFontFamily);
-      });
-    } catch (err) {
-      console.warn('Error fetching contents:', err);
-      if (!globalContentsCache) setContents([]);
-    } finally {
-      if (currentFetchSlugRef.current === slug) setLoading(false);
-    }
-  };
-
   const descendantSlugsKey = pageSlug ? getDescendantSlugs(pageSlug).join('|') : '';
+
+  // Compute live filtered contents whenever live Firestore pageContents or subpage tree changes
+  const contents = useMemo(() => {
+    if (!pageSlug || !Array.isArray(pageContents)) return [];
+    const relevantSet = new Set(descendantSlugsKey.split('|').filter(Boolean).map((s) => s.toLowerCase()));
+    if (relevantSet.size === 0) relevantSet.add(pageSlug.toLowerCase());
+    const matchingItems = pageContents.filter((itemObj) => {
+      const matchesSlug = itemObj.pageSlug && relevantSet.has(itemObj.pageSlug.toLowerCase());
+      const matchesTargetPages =
+        Array.isArray(itemObj.targetPages) &&
+        itemObj.targetPages.some((tp) => tp && relevantSet.has(tp.toLowerCase()));
+      return matchesSlug || matchesTargetPages;
+    });
+    matchingItems.sort((a, b) => {
+      const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds || 0);
+      const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds || 0);
+      return tB - tA;
+    });
+    return matchingItems;
+  }, [pageSlug, pageContents, descendantSlugsKey]);
+
+  // Preload fonts when live contents update
+  useEffect(() => {
+    contents.forEach((item) => {
+      if (item.fontFamily) loadGoogleFont(item.fontFamily);
+      if (item.contentFontFamily) loadGoogleFont(item.contentFontFamily);
+    });
+  }, [contents]);
+
+  // Keep activeArticle in sync with live edits/deletions from Firestore
+  useEffect(() => {
+    if (!activeArticle?.id) return;
+    const latest = (pageContents || []).find((c) => c.id === activeArticle.id);
+    if (!latest && !pageContentsLoading) {
+      setActiveArticle(null);
+    } else if (latest) {
+      setActiveArticle(latest);
+    }
+  }, [pageContents, pageContentsLoading, activeArticle?.id]);
 
   useEffect(() => {
     if (pageSlug) {
       setPrimaryPageSlug(pageSlug);
-      // Always clear first so stale content from previous page never shows
-      setContents([]);
-      setLoading(true);
-      // Then instantly repopulate from cache (including all descendant subpages) if available
-      if (globalContentsCache) {
-        const relevantSet = new Set(getDescendantSlugs(pageSlug).map((s) => s.toLowerCase()));
-        const items = globalContentsCache.filter((d) => {
-          const matchesSlug = d.pageSlug && relevantSet.has(d.pageSlug.toLowerCase());
-          const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => tp && relevantSet.has(tp.toLowerCase()));
-          return matchesSlug || matchesTargetPages;
-        });
-        items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-        setContents(items);
-        setLoading(false);
-      }
-      // Always pass the current pageSlug explicitly so the closure never reads a stale value
-      fetchPageContents(pageSlug);
     }
   }, [pageSlug]);
-
-  // Re-filter cached contents whenever portal_pages finishes loading and expands descendant subpage slugs
-  useEffect(() => {
-    if (!pageSlug || !globalContentsCache) return;
-    const relevantSet = new Set(getDescendantSlugs(pageSlug).map((s) => s.toLowerCase()));
-    const items = globalContentsCache.filter((d) => {
-      const matchesSlug = d.pageSlug && relevantSet.has(d.pageSlug.toLowerCase());
-      const matchesTargetPages = Array.isArray(d.targetPages) && d.targetPages.some((tp) => tp && relevantSet.has(tp.toLowerCase()));
-      return matchesSlug || matchesTargetPages;
-    });
-    items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
-    setContents(items);
-  }, [pageSlug, descendantSlugsKey]);
 
   // Open Form for Adding New Content (Supports pre-filling date from Calendar)
   const handleOpenAddForm = (initialDateStr = null) => {
@@ -780,11 +695,9 @@ export default function DynamicPage() {
         await addDoc(collection(db, 'page_contents'), payload);
       }
 
-      // Reset and close in-page editor
+      // Reset and close in-page editor (live onSnapshot in PortalContext syncs updates automatically)
       setIsFormOpen(false);
       setEditingItem(null);
-      invalidatePageContentsCache();
-      await fetchPageContents();
 
       if (wasShifted) {
         navigate(`/page/${destinationCategorySlug}/${destinationPageSlug}`);
@@ -826,8 +739,6 @@ export default function DynamicPage() {
     if (!window.confirm('Are you sure you want to delete this content item? This action cannot be undone.')) return;
     try {
       await deleteDoc(doc(db, 'page_contents', contentId));
-      invalidatePageContentsCache();
-      setContents((prev) => prev.filter((item) => item.id !== contentId));
       if (activeArticle?.id === contentId) {
         setActiveArticle(null);
       }

@@ -39,6 +39,17 @@ if (fs.existsSync(distIndex)) {
   console.log('[postbuild] Synced dist/index.html -> index.html, 404.html & admin.html');
 }
 
+// 3b. Sync dist/version.json to root and public so open browsers & PWAs auto-detect new builds
+const distVersion = path.join(distDir, 'version.json');
+if (fs.existsSync(distVersion)) {
+  const versionJson = fs.readFileSync(distVersion, 'utf8');
+  fs.writeFileSync(path.resolve('version.json'), versionJson, 'utf8');
+  if (fs.existsSync(path.resolve('public'))) {
+    fs.writeFileSync(path.resolve('public', 'version.json'), versionJson, 'utf8');
+  }
+  console.log('[postbuild] Synced dist/version.json -> version.json & public/version.json');
+}
+
 // 4. Copy static public files to dist if missing
 const publicDir = path.resolve('public');
 if (fs.existsSync(publicDir)) {

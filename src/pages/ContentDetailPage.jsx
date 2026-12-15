@@ -2,8 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   doc,
-  getDoc,
-  getDocs,
   updateDoc,
   deleteDoc,
   serverTimestamp,
@@ -108,8 +106,11 @@ export default function ContentDetailPage() {
   const [targetPages, setTargetPages] = useState([]);
   const [showMediaAttachments, setShowMediaAttachments] = useState(false);
   const [showMultiPageSelect, setShowMultiPageSelect] = useState(false);
-  const { portalStructure, allAvailablePages } = usePortal();
+  const { portalStructure, allAvailablePages, pageContents } = usePortal();
   const [showEmbedDrawer, setShowEmbedDrawer] = useState(false);
+  const viewIncrementedForIdRef = useRef(null);
+  const isEditingRef = useRef(isEditing);
+  isEditingRef.current = isEditing;
 
   const isAdmin =
     (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&
@@ -119,111 +120,126 @@ export default function ContentDetailPage() {
       userProfile?.email === 'surya11008@sni.org.in' ||
       userProfile?.email === 'admin@sni.org.in');
 
-  // Fetch article by ID
+  // Subscribe to article in real-time by ID (page_contents with live announcements fallback)
   useEffect(() => {
-    let isMounted = true;
-    async function loadArticle() {
-      if (!contentId) return;
-      setLoading(true);
+    if (!contentId) return;
+    setLoading(true);
+    setError('');
+
+    let unsubAnnouncement = null;
+
+    const applyPageContentData = (snap) => {
+      const rawData = snap.data();
+      const hasIncremented = viewIncrementedForIdRef.current === snap.id;
+      const currentViews = hasIncremented ? (rawData.viewsCount || 0) : (rawData.viewsCount || 0) + 1;
+      const data = { id: snap.id, ...rawData, viewsCount: currentViews };
+
+      if (!hasIncremented) {
+        viewIncrementedForIdRef.current = snap.id;
+        updateDoc(doc(db, 'page_contents', snap.id), {
+          viewsCount: increment(1),
+        }).catch((err) => console.warn('Could not increment viewsCount:', err));
+      }
+
+      setArticle(data);
+      setSourceCollection('page_contents');
       setError('');
-      try {
-        const docRef = doc(db, 'page_contents', contentId);
-        const snap = await getDoc(docRef);
 
-        if (snap.exists()) {
-          const rawData = snap.data();
-          const currentViews = (rawData.viewsCount || 0) + 1;
-          const data = { id: snap.id, ...rawData, viewsCount: currentViews };
-
-          // Increment real view count in Firestore
-          updateDoc(docRef, {
-            viewsCount: increment(1)
-          }).catch((err) => console.warn('Could not increment viewsCount:', err));
-
-          if (isMounted) {
-            setArticle(data);
-            setSourceCollection('page_contents');
-            setTitle(cleanObjectReplacementChars(data.title || data.titleEn || data.titleTe || ''));
-            setDesc(cleanObjectReplacementChars(data.desc || data.content || data.descEn || data.descTe || ''));
-            setIcon(data.icon || '📖');
-            setFontFamily(data.fontFamily || 'Inter');
-            setContentFontFamily(data.contentFontFamily || data.fontFamily || 'Inter');
-            if (data.fontFamily) loadGoogleFont(data.fontFamily);
-            if (data.contentFontFamily) loadGoogleFont(data.contentFontFamily);
-            setImageUrl(data.imageUrl || '');
-            setVideoUrl(data.videoUrl || '');
-            setAudioUrl(data.audioUrl || '');
-            setFileUrl(data.fileUrl || '');
-            setDownloadUrl(data.downloadUrl || '');
-            setWebsiteUrl(data.websiteUrl || data.embedUrl || '');
-            const initialItemPage = data.pageSlug || paramPageSlug;
-            setPrimaryPageSlug(initialItemPage);
-            setTargetPages(data.targetPages && data.targetPages.length > 0 ? data.targetPages : [initialItemPage]);
-
-            // Keep address bar in clean semantic format: sni.org.in/Home/Worship/Sermons/:contentId
-            const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
-            const cat = cap(data.categorySlug || paramCategorySlug || 'worship');
-            const page = cap(data.pageSlug || paramPageSlug || 'sermons');
-            const desiredUrl = `/Home/${cat}/${page}/${data.id}`;
-            if (window.location.pathname !== desiredUrl) {
-              window.history.replaceState(null, '', desiredUrl);
-            }
-          }
-        } else {
-          // Check announcements collection as fallback
-          const annRef = doc(db, 'announcements', contentId);
-          const annSnap = await getDoc(annRef);
-          if (annSnap.exists()) {
-            const data = { id: annSnap.id, ...annSnap.data(), categorySlug: 'home', pageSlug: 'announcements' };
-            if (isMounted) {
-              setArticle(data);
-              setSourceCollection('announcements');
-              setTitle(data.title || data.titleEn || data.titleTe || '');
-              setDesc(data.desc || data.content || data.descEn || data.descTe || '');
-              setImageUrl(data.imageUrl || '');
-            }
-          } else {
-            if (isMounted) setError('The requested article could not be found.');
-          }
-        }
-      } catch (err) {
-        console.error('Error fetching article:', err);
-        if (isMounted) setError('Failed to load content: ' + err.message);
-      } finally {
-        if (isMounted) setLoading(false);
+      if (!isEditingRef.current) {
+        setTitle(cleanObjectReplacementChars(data.title || data.titleEn || data.titleTe || ''));
+        setDesc(cleanObjectReplacementChars(data.desc || data.content || data.descEn || data.descTe || ''));
+        setIcon(data.icon || '📖');
+        setFontFamily(data.fontFamily || 'Inter');
+        setContentFontFamily(data.contentFontFamily || data.fontFamily || 'Inter');
+        setImageUrl(data.imageUrl || '');
+        setVideoUrl(data.videoUrl || '');
+        setAudioUrl(data.audioUrl || '');
+        setFileUrl(data.fileUrl || '');
+        setDownloadUrl(data.downloadUrl || '');
+        setWebsiteUrl(data.websiteUrl || data.embedUrl || '');
+        const initialItemPage = data.pageSlug || paramPageSlug;
+        setPrimaryPageSlug(initialItemPage);
+        setTargetPages(data.targetPages && data.targetPages.length > 0 ? data.targetPages : [initialItemPage]);
       }
-    }
 
-    loadArticle();
-    return () => {
-      isMounted = false;
+      if (data.fontFamily) loadGoogleFont(data.fontFamily);
+      if (data.contentFontFamily) loadGoogleFont(data.contentFontFamily);
+
+      const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+      const cat = cap(data.categorySlug || paramCategorySlug || 'worship');
+      const page = cap(data.pageSlug || paramPageSlug || 'sermons');
+      const desiredUrl = `/Home/${cat}/${page}/${data.id}`;
+      if (window.location.pathname !== desiredUrl) {
+        window.history.replaceState(null, '', desiredUrl);
+      }
+      setLoading(false);
     };
-  }, [contentId]);
 
-  // Fetch related posts from same category or page
-  useEffect(() => {
-    async function fetchRelated() {
-      if (!article?.pageSlug && !article?.categorySlug) return;
-      try {
-        const snap = await getDocs(collection(db, 'page_contents'));
-        const items = [];
-        snap.forEach((d) => {
-          if (d.id !== contentId) {
-            const data = d.data();
-            const samePage = data.pageSlug === article.pageSlug;
-            const sameCat = data.categorySlug === article.categorySlug;
-            if (samePage || sameCat) {
-              items.push({ id: d.id, ...data });
-            }
+    const unsubMain = onSnapshot(
+      doc(db, 'page_contents', contentId),
+      (snap) => {
+        if (snap.exists()) {
+          if (unsubAnnouncement) {
+            unsubAnnouncement();
+            unsubAnnouncement = null;
           }
-        });
-        setRelatedPosts(items.slice(0, 3));
-      } catch (e) {
-        console.warn('Error fetching related posts:', e);
+          applyPageContentData(snap);
+        } else if (!unsubAnnouncement) {
+          // Listen to announcements collection if not found in page_contents
+          unsubAnnouncement = onSnapshot(
+            doc(db, 'announcements', contentId),
+            (annSnap) => {
+              if (annSnap.exists()) {
+                const data = { id: annSnap.id, ...annSnap.data(), categorySlug: 'home', pageSlug: 'announcements' };
+                setArticle(data);
+                setSourceCollection('announcements');
+                setError('');
+                if (!isEditingRef.current) {
+                  setTitle(data.title || data.titleEn || data.titleTe || '');
+                  setDesc(data.desc || data.content || data.descEn || data.descTe || '');
+                  setImageUrl(data.imageUrl || '');
+                }
+              } else {
+                setArticle(null);
+                setError('The requested article could not be found.');
+              }
+              setLoading(false);
+            },
+            (annErr) => {
+              console.error('Error listening to announcement:', annErr);
+              setError('Failed to load content: ' + annErr.message);
+              setLoading(false);
+            }
+          );
+        }
+      },
+      (err) => {
+        console.error('Error listening to article:', err);
+        setError('Failed to load content: ' + err.message);
+        setLoading(false);
       }
+    );
+
+    return () => {
+      unsubMain();
+      if (unsubAnnouncement) unsubAnnouncement();
+    };
+  }, [contentId, paramCategorySlug, paramPageSlug]);
+
+  // Live related posts derived from shared PortalContext pageContents
+  useEffect(() => {
+    if (!article?.pageSlug && !article?.categorySlug) {
+      setRelatedPosts([]);
+      return;
     }
-    fetchRelated();
-  }, [article, contentId]);
+    const items = (pageContents || []).filter((d) => {
+      if (d.id === contentId) return false;
+      const samePage = d.pageSlug === article.pageSlug;
+      const sameCat = d.categorySlug === article.categorySlug;
+      return samePage || sameCat;
+    });
+    setRelatedPosts(items.slice(0, 3));
+  }, [article?.pageSlug, article?.categorySlug, contentId, pageContents]);
 
   // Real-time listener for comments on this content
   useEffect(() => {

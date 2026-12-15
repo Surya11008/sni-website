@@ -147,7 +147,7 @@ export default function Navbar() {
     isPagePermitted,
   } = useAuth();
   const { t, isTelugu } = useLanguage();
-  const { portalStructure, saveCategoryOrder, getSubpages } = usePortal();
+  const { portalStructure, saveCategoryOrder, getSubpages, pageContents } = usePortal();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -297,7 +297,7 @@ export default function Navbar() {
     },
   });
 
-  // Search index across all permitted categories and pages
+  // Live Search index across all permitted categories, pages, and published page_contents
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
@@ -330,8 +330,30 @@ export default function Navbar() {
         }
       }
     }
-    return results.slice(0, 10);
-  }, [searchQuery, visibleCategories, isTelugu, isPagePermitted]);
+    // Live published articles/sermons/posts from page_contents
+    for (const item of pageContents || []) {
+      if (results.length >= 15) break;
+      const itemTitle = item.title || item.titleEn || item.titleTe || '';
+      const itemDesc = (item.desc || item.content || '').replace(/<[^>]*>/g, ' ').trim();
+      const catSlug = item.categorySlug || 'worship';
+      const pgSlug = item.pageSlug || 'sermons';
+      const allowed =
+        (typeof isCategoryPermitted === 'function' ? isCategoryPermitted(catSlug) : true) &&
+        (typeof isPagePermitted === 'function' ? isPagePermitted(catSlug, pgSlug) : true);
+      if (!allowed) continue;
+      if (itemTitle.toLowerCase().includes(q) || itemDesc.toLowerCase().includes(q)) {
+        results.push({
+          type: `${catSlug} / ${pgSlug}`,
+          title: itemTitle,
+          subtitle: itemDesc.slice(0, 90),
+          url: `/content/${item.id}`,
+          external: false,
+          iconName: 'FileText',
+        });
+      }
+    }
+    return results.slice(0, 15);
+  }, [searchQuery, visibleCategories, pageContents, isTelugu, isCategoryPermitted, isPagePermitted]);
 
   const ecosystemServices = useMemo(
     () =>
@@ -1095,7 +1117,7 @@ export default function Navbar() {
                         if (res.external) {
                           window.open(res.url, '_blank', 'noopener,noreferrer');
                         } else {
-                          window.location.href = res.url;
+                          navigate(res.url);
                         }
                       }}
                       className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-left transition cursor-pointer group"

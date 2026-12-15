@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -60,34 +60,40 @@ export default function Dashboard() {
 
   const isAdmin = userProfile?.role === 'admin';
 
-  // Fetch member documents from Firestore member_docs collection
+  // Live real-time listener for member documents from Firestore member_docs collection
   useEffect(() => {
-    let isMounted = true;
-
-    async function fetchDocs() {
-      try {
-        const q = query(collection(db, 'member_docs'), orderBy('createdAt', 'desc'));
-        const snap = await getDocs(q);
+    let fallbackUnsub = null;
+    const q = query(collection(db, 'member_docs'), orderBy('createdAt', 'desc'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
         const docs = [];
         snap.forEach((d) => docs.push({ id: d.id, ...d.data() }));
-
-        if (isMounted) {
-          setMemberDocs(docs.length > 0 ? docs : DEFAULT_MEMBER_DOCS);
-          setLoading(false);
-        }
-      } catch (err) {
-        console.warn('Error fetching member_docs, showing curated defaults:', err);
-        if (isMounted) {
-          setMemberDocs(DEFAULT_MEMBER_DOCS);
-          setLoading(false);
-        }
+        setMemberDocs(docs.length > 0 ? docs : DEFAULT_MEMBER_DOCS);
+        setLoading(false);
+      },
+      (err) => {
+        console.warn('Error listening to member_docs with orderBy, trying unordered listener:', err);
+        fallbackUnsub = onSnapshot(
+          collection(db, 'member_docs'),
+          (snap) => {
+            const docs = [];
+            snap.forEach((d) => docs.push({ id: d.id, ...d.data() }));
+            setMemberDocs(docs.length > 0 ? docs : DEFAULT_MEMBER_DOCS);
+            setLoading(false);
+          },
+          (fallbackErr) => {
+            console.warn('Error listening to member_docs, showing curated defaults:', fallbackErr);
+            setMemberDocs(DEFAULT_MEMBER_DOCS);
+            setLoading(false);
+          }
+        );
       }
-    }
-
-    fetchDocs();
+    );
 
     return () => {
-      isMounted = false;
+      unsub();
+      if (fallbackUnsub) fallbackUnsub();
     };
   }, []);
 

@@ -494,21 +494,68 @@ export default function AdminPanel() {
     }
   }, []);
 
-  // Initial load + Realtime Firestore Listener on users collection
+  // Initial load + Real-time Firestore Listeners across ALL admin collections
   useEffect(() => {
     fetchUsers();
-    fetchRoles();
-    fetchPages();
-    fetchContents();
-    fetchAnnouncements();
 
-    // Live two-way sync: listen to Firestore users changes
-    const unsub = onSnapshot(collection(db, 'users'), () => {
-      fetchUsers();
-    }, (err) => console.warn('Firestore live listener error:', err));
+    const mergeRolesFromSnap = (snap) => {
+      const items = OFFICIAL_ROLES.map((r) => ({ ...r, allowedCategories: ['*'] }));
+      snap.forEach((d) => {
+        const data = d.data();
+        const docId = d.id;
+        const existingIdx = items.findIndex((r) => r.id.toLowerCase() === docId.toLowerCase());
+        if (existingIdx >= 0) {
+          items[existingIdx] = { ...items[existingIdx], ...data, id: items[existingIdx].id };
+        } else {
+          items.push({ id: docId, ...data });
+        }
+      });
+      setRolesList(items);
+    };
 
-    return () => unsub();
-  }, [fetchUsers, fetchRoles, fetchPages, fetchContents, fetchAnnouncements]);
+    const unsubs = [
+      onSnapshot(collection(db, 'users'), () => fetchUsers(), (err) => console.warn('users live listener error:', err)),
+      onSnapshot(collection(db, 'pending_registrations'), () => fetchUsers(), (err) => console.warn('pending_registrations live listener error:', err)),
+      onSnapshot(collection(db, 'roles'), mergeRolesFromSnap, (err) => console.warn('roles live listener error:', err)),
+      onSnapshot(
+        collection(db, 'portal_pages'),
+        (snap) => {
+          const items = [];
+          snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+          setCustomPagesList(items);
+        },
+        (err) => console.warn('portal_pages live listener error:', err)
+      ),
+      onSnapshot(
+        collection(db, 'page_contents'),
+        (snap) => {
+          const items = [];
+          snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+          setContentsList(items);
+        },
+        (err) => console.warn('page_contents live listener error:', err)
+      ),
+      onSnapshot(
+        query(collection(db, 'announcements'), orderBy('date', 'desc')),
+        (snap) => {
+          const items = [];
+          snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+          setAnnouncements(items);
+        },
+        (err) => console.warn('announcements live listener error:', err)
+      ),
+    ];
+
+    return () => {
+      unsubs.forEach((u) => {
+        try {
+          u();
+        } catch {
+          // ignore
+        }
+      });
+    };
+  }, [fetchUsers]);
 
   // ----------------------------------------------------
   // USER APPROVAL & ROLE HANDLERS

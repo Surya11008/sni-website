@@ -3,6 +3,9 @@
 
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <link rel="icon" type="image/png" href="/logo.png" />
   <link rel="apple-touch-icon" href="/Images/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -35,7 +38,7 @@
     });
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function() {
-        navigator.serviceWorker.register('/sw.js').catch(function() {});
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(function() {});
       });
     }
   </script>
@@ -82,7 +85,9 @@
   
   
   
-  <script type="module" crossorigin src="/assets/index-BlUFWDdn.js"></script>
+  
+  
+  <script type="module" crossorigin src="/assets/index-CwthJPSo.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/index-BIlRZN3t.css">
 </head>
 

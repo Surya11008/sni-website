@@ -197,6 +197,65 @@ export default function App() {
     }
   }, []);
 
+  // Automatically detect newly published website builds and hot-reload stale tabs/PWAs cleanly
+  useEffect(() => {
+    if (!import.meta.env.PROD) return;
+    // eslint-disable-next-line no-undef
+    const currentBuild = typeof __SNI_BUILD_VERSION__ !== 'undefined' ? __SNI_BUILD_VERSION__ : '';
+    if (!currentBuild) return;
+
+    let checking = false;
+    const checkLatestBuild = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const res = await fetch(`/version.json?_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const remoteVersion = data?.version;
+        if (remoteVersion && remoteVersion !== currentBuild) {
+          const alreadyReloadedFor = sessionStorage.getItem('sni_live_reloaded_version');
+          if (alreadyReloadedFor === remoteVersion) return;
+          sessionStorage.setItem('sni_live_reloaded_version', remoteVersion);
+
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg) await reg.update().catch(() => {});
+          }
+          window.location.reload();
+        }
+      } catch {
+        // Offline or transient network error — skip silently
+      } finally {
+        checking = false;
+      }
+    };
+
+    const initialTimer = setTimeout(checkLatestBuild, 2500);
+    const interval = setInterval(checkLatestBuild, 30000);
+    const onFocus = () => checkLatestBuild();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkLatestBuild();
+    };
+
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
+
   return (
     <LanguageProvider>
       <AuthProvider>

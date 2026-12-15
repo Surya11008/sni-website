@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { usePortal } from '../context/PortalContext';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import HomeCategoryCards from '../components/HomeCategoryCards';
 import { normalizeImageUrl, upgradeToFullHdUrl } from '../components/notion/NotionCover';
@@ -78,6 +79,7 @@ const getCachedHeroSettings = () => {
 export default function Home() {
   const { currentUser, userProfile } = useAuth();
   const { isTelugu } = useLanguage();
+  const { pageContents } = usePortal();
 
   const isAdmin =
     (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&
@@ -101,11 +103,13 @@ export default function Home() {
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isManuallyPaused, setIsManuallyPaused] = useState(false);
-  const [recentUpdates, setRecentUpdates] = useState([]);
-  const [totalPublishedCount, setTotalPublishedCount] = useState(0);
+  const recentUpdates = pageContents || [];
+  const totalPublishedCount = recentUpdates.length;
 
   // Modal State
   const [isHeroModalOpen, setIsHeroModalOpen] = useState(false);
+  const isHeroModalOpenRef = useRef(false);
+  isHeroModalOpenRef.current = isHeroModalOpen;
   const [heroForm, setHeroForm] = useState(() => ({
     bgImages: [...heroSettings.bgImages],
     slideInterval: heroSettings.slideInterval || 4500,
@@ -118,13 +122,12 @@ export default function Home() {
   const touchStartX = useRef(null);
   const touchEndX = useRef(null);
 
-  // 1. Fetch Hero Settings from Firestore & sync cache
+  // 1. Subscribe to Hero Settings from Firestore in real-time & sync cache
   useEffect(() => {
-    let isMounted = true;
-    async function loadHero() {
-      try {
-        const snap = await getDoc(doc(db, 'site_settings', 'home_hero'));
-        if (snap.exists() && isMounted) {
+    const unsub = onSnapshot(
+      doc(db, 'site_settings', 'home_hero'),
+      (snap) => {
+        if (snap.exists()) {
           const data = snap.data();
           let images = [];
           if (Array.isArray(data.bgImages) && data.bgImages.length > 0) {
@@ -144,48 +147,32 @@ export default function Home() {
             autoSlide: data.autoSlide !== false,
           };
           setHeroSettings(loaded);
-          setHeroForm(loaded);
+          if (!isHeroModalOpenRef.current) {
+            setHeroForm(loaded);
+          }
+          setCurrentSlideIndex((prev) => (prev >= loaded.bgImages.length ? 0 : prev));
           try {
             localStorage.setItem(HERO_CACHE_KEY, JSON.stringify(loaded));
           } catch (cacheErr) {
             console.warn('Hero cache write warning:', cacheErr);
           }
+        } else {
+          const fallback = {
+            bgImages: DEFAULT_HERO_PHOTOS,
+            slideInterval: 4500,
+            autoSlide: true,
+          };
+          setHeroSettings(fallback);
+          if (!isHeroModalOpenRef.current) {
+            setHeroForm(fallback);
+          }
         }
-      } catch (err) {
-        console.warn('Could not load hero settings:', err);
+      },
+      (err) => {
+        console.warn('Could not listen to hero settings:', err);
       }
-    }
-    loadHero();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Load latest 3 updates for the Recent Updates bar below hero
-  useEffect(() => {
-    let isMounted = true;
-    async function loadRecent() {
-      try {
-        const snap = await getDocs(collection(db, 'page_contents'));
-        const items = [];
-        snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
-        items.sort((a, b) => {
-          const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds || 0);
-          const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds || 0);
-          return tB - tA;
-        });
-        if (isMounted) {
-          setTotalPublishedCount(items.length);
-          setRecentUpdates(items);
-        }
-      } catch (err) {
-        console.warn('Could not load recent updates:', err);
-      }
-    }
-    loadRecent();
-    return () => {
-      isMounted = false;
-    };
+    );
+    return () => unsub();
   }, []);
 
   // Compress & upload multiple files with Ultra HD / 4K Clarity (Supports Photos & Videos)
