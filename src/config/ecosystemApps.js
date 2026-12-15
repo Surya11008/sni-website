@@ -1,7 +1,8 @@
 import { Sparkles, ClipboardCheck, BookOpen, Video, Search } from 'lucide-react';
 import ExamIcon from '../components/ExamIcon';
+import CountIcon from '../components/CountIcon';
 
-export { ExamIcon };
+export { ExamIcon, CountIcon };
 
 export const ECOSYSTEM_APPS = [
   {
@@ -59,6 +60,16 @@ export const ECOSYSTEM_APPS = [
     color: 'text-violet-600 bg-violet-50',
     isExternalHost: false,
   },
+  {
+    slug: 'count',
+    name: 'Count',
+    iframeSrc: 'https://count.sni.org.in',
+    standaloneUrl: 'https://count.sni.org.in',
+    icon: CountIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
+    isExternalHost: true,
+  },
 ];
 
 export function findEcosystemAppBySlug(slug) {
@@ -76,5 +87,6 @@ export function resolveEcosystemRoute(url = '') {
   if (normalized.includes('diary')) return '/app/diary';
   if (normalized.includes('videos')) return '/app/videos';
   if (normalized.includes('wordsearch')) return '/app/wordsearch';
+  if (normalized.includes('count.sni.org.in')) return '/app/count';
   return null;
 }

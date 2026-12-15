@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
-import { ExamIcon } from '../config/ecosystemApps';
+import { ExamIcon, CountIcon } from '../config/ecosystemApps';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   ArrowRight,
@@ -216,6 +216,14 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/videos',
       external: false,
       icon: Tv,
+    },
+    {
+      title: 'Count',
+      desc: 'Track preaching counters, calendar goals, and live multi-session QR sync at count.sni.org.in.',
+      url: '/app/count',
+      external: true,
+      icon: CountIcon,
+      fullBleed: true,
     },
   ];
 
@@ -490,8 +498,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
             ))}
           </div>
 
-          {/* 4 Ecosystem Boxes ("Official Website ↗" WATV Pattern) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-8 pt-8 border-t border-slate-200/70">
+          {/* 5 Ecosystem Boxes ("Official Website ↗" WATV Pattern) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mt-8 pt-8 border-t border-slate-200/70">
             {officialApps.map((app) => {
               const IconComp = app.icon;
               return (
@@ -511,8 +519,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                         {app.desc}
                       </p>
                     </div>
-                    <span className="w-9 h-9 rounded-lg bg-slate-100 text-[#0F294A] flex items-center justify-center shrink-0">
-                      <IconComp className="w-4 h-4" />
+                    <span className="w-9 h-9 rounded-lg bg-slate-100 text-[#0F294A] flex items-center justify-center shrink-0 overflow-hidden">
+                      <IconComp className={app.fullBleed ? 'w-9 h-9' : 'w-4 h-4'} />
                     </span>
                   </div>
                   <div className="mt-4 inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 group-hover:text-[#0F294A]">
