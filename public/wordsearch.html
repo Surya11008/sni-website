@@ -822,8 +822,11 @@
                         <label class="text-xs font-bold text-slate-700 dark:text-slate-200">Select Emoji (Beside Your Name)</label>
                         <span id="freeJoinSelectedEmojiBadge" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Selected: 😊</span>
                     </div>
-                    <div id="freeJoinEmojiGrid" class="grid grid-cols-8 gap-1.5 max-h-44 overflow-y-auto p-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl">
-                        <!-- 48 emojis injected dynamically -->
+                    <div id="freeJoinEmojiTabs" class="flex items-center gap-1 overflow-x-auto pb-1.5 mb-1.5 scrollbar-none">
+                        <!-- Emoji category tabs injected dynamically -->
+                    </div>
+                    <div id="freeJoinEmojiGrid" class="grid grid-cols-8 gap-1.5 max-h-56 overflow-y-auto p-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl">
+                        <!-- 260+ emojis injected dynamically -->
                     </div>
                 </div>
 
@@ -833,47 +836,84 @@
             </form>
         </div>
     </div>
-    <div id="mpChatDrawer" class="fixed bottom-4 right-4 z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border-2 border-indigo-500/50 rounded-3xl shadow-2xl overflow-hidden hidden flex flex-col transition-all duration-300" style="z-index: 99999; max-height: 480px; height: 420px;">
-        <!-- Chat Header -->
-        <div class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-2.5 flex items-center justify-between shadow-sm">
-            <div class="flex items-center gap-2">
+    <!-- Live Player Chat Box (Floating / Draggable, Minimizable, Fullscreen, Close + 260+ Emojis) -->
+    <div id="mpChatMinimizedPill" onclick="minimizeMultiplayerChat(false)" class="hidden fixed bottom-4 right-4 z-[99999] bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white px-3.5 py-2 rounded-full shadow-2xl border border-indigo-300/40 cursor-pointer items-center gap-2 select-none transition transform hover:scale-105" style="z-index: 99999;">
+        <span class="text-base">💬</span>
+        <span class="text-xs font-bold">Live Chat</span>
+        <span id="chatMinUnreadBadge" class="hidden px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black">0</span>
+        <button type="button" onclick="event.stopPropagation(); minimizeMultiplayerChat(false)" class="w-6 h-6 rounded-full bg-white/15 hover:bg-white/30 flex items-center justify-center text-xs font-bold" title="Restore Chat">▢</button>
+        <button type="button" onclick="event.stopPropagation(); toggleMultiplayerChat(false)" class="w-6 h-6 rounded-full bg-white/15 hover:bg-rose-500/80 flex items-center justify-center text-xs font-bold" title="Close Chat">&times;</button>
+    </div>
+
+    <div id="mpChatDrawer" class="fixed bottom-4 right-4 z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border-2 border-indigo-500/50 rounded-3xl shadow-2xl overflow-hidden hidden flex flex-col transition-all duration-200" style="z-index: 99999; max-height: 520px; height: 450px;">
+        <!-- Chat Header (Drag handle for Floating Mode + Window Controls) -->
+        <div id="mpChatHeaderBar" class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-3.5 py-2.5 flex items-center justify-between shadow-sm cursor-grab active:cursor-grabbing select-none touch-none">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs opacity-75 hidden sm:inline" title="Drag anywhere to float">⋮⋮</span>
                 <span class="text-base">💬</span>
-                <div>
-                    <h4 class="text-xs font-bold leading-tight">Live Player Chat</h4>
+                <div class="min-w-0">
+                    <h4 class="text-xs font-bold leading-tight truncate">Live Player Chat</h4>
                     <span id="mpChatHeaderStatus" class="text-[10px] text-indigo-100 flex items-center gap-1">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                        <span>Connected</span>
+                        <span id="chatModeStatusLabel">Floating</span>
                     </span>
                 </div>
             </div>
-            <button type="button" onclick="toggleMultiplayerChat(false)" class="w-6 h-6 rounded-full hover:bg-white/20 text-white flex items-center justify-center text-sm font-bold transition">&times;</button>
-        </div>
-
-        <!-- Chat Messages Container -->
-        <div id="mpChatMessages" class="flex-grow p-3 overflow-y-auto space-y-2.5 bg-slate-50 dark:bg-slate-950/70 text-xs">
-            <div id="mpChatEmptyNotice" class="text-center text-slate-400 text-[11px] py-2">
-                🤝 Say hi to your game partner with messages & emojis!
+            <div class="flex items-center gap-1 flex-shrink-0">
+                <button type="button" id="chatFloatBtn" onclick="toggleChatFloatingMode()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/30 text-white flex items-center justify-center text-xs font-bold transition" title="Toggle Floating / Reset Position">🧲</button>
+                <button type="button" id="chatMinBtn" onclick="minimizeMultiplayerChat(true)" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/30 text-white flex items-center justify-center text-sm font-black transition" title="Minimize Chat">&minus;</button>
+                <button type="button" id="chatMaxBtn" onclick="toggleChatFullscreen()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/30 text-white flex items-center justify-center text-xs font-bold transition" title="Full Screen / Restore">⛶</button>
+                <button type="button" id="chatCloseBtn" onclick="toggleMultiplayerChat(false)" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-rose-500/80 text-white flex items-center justify-center text-sm font-bold transition" title="Close Chat">&times;</button>
             </div>
         </div>
 
-        <!-- Quick Emojis Bar -->
-        <div class="px-2 py-1.5 bg-slate-100 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+        <!-- Chat Messages Container -->
+        <div id="mpChatMessages" class="flex-grow p-3 overflow-y-auto space-y-2.5 bg-slate-50 dark:bg-slate-950/70 text-xs min-h-[120px]">
+            <div id="mpChatEmptyNotice" class="text-center text-slate-400 text-[11px] py-2">
+                🤝 Say hi to your game partner with messages &amp; emojis!
+            </div>
+        </div>
+
+        <!-- Quick 1-Tap Emojis Strip -->
+        <div class="px-2 py-1.5 bg-slate-100 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex items-center gap-1 overflow-x-auto scrollbar-none flex-shrink-0">
             <button type="button" onclick="sendQuickEmoji('👍')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">👍</button>
             <button type="button" onclick="sendQuickEmoji('❤️')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">❤️</button>
             <button type="button" onclick="sendQuickEmoji('🔥')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🔥</button>
             <button type="button" onclick="sendQuickEmoji('😂')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">😂</button>
-            <button type="button" onclick="sendQuickEmoji('🎉')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🎉</button>
+            <button type="button" onclick="sendQuickEmoji('🥳')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🥳</button>
+            <button type="button" onclick="sendQuickEmoji('🥹')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🥹</button>
+            <button type="button" onclick="sendQuickEmoji('🫶')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🫶</button>
+            <button type="button" onclick="sendQuickEmoji('🫡')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🫡</button>
             <button type="button" onclick="sendQuickEmoji('✝️')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">✝️</button>
+            <button type="button" onclick="sendQuickEmoji('🙏')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🙏</button>
             <button type="button" onclick="sendQuickEmoji('👏')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">👏</button>
+            <button type="button" onclick="sendQuickEmoji('🎉')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🎉</button>
             <button type="button" onclick="sendQuickEmoji('⚡')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">⚡</button>
             <button type="button" onclick="sendQuickEmoji('🙌')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🙌</button>
-            <button type="button" onclick="sendQuickEmoji('🙏')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🙏</button>
+            <button type="button" onclick="sendQuickEmoji('🕊️')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🕊️</button>
+            <button type="button" onclick="sendQuickEmoji('👑')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">👑</button>
+            <button type="button" onclick="sendQuickEmoji('💯')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">💯</button>
+            <button type="button" onclick="sendQuickEmoji('🚀')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🚀</button>
+        </div>
+
+        <!-- Expandable Rich Emoji Picker Panel (260+ Emojis with Categories) -->
+        <div id="chatEmojiPickerPanel" class="hidden bg-slate-100 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 p-2 space-y-1.5 flex-shrink-0">
+            <div class="flex items-center justify-between gap-1.5">
+                <div id="chatEmojiCategoryTabs" class="flex items-center gap-1 overflow-x-auto scrollbar-none">
+                    <!-- Category tabs injected dynamically -->
+                </div>
+                <button type="button" id="chatEmojiSendModeBtn" onclick="toggleChatEmojiTapMode()" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-indigo-600 text-white whitespace-nowrap flex-shrink-0" title="Switch between Add to text or Instant send">✏️ Add</button>
+            </div>
+            <div id="chatEmojiPickerGrid" class="grid grid-cols-8 sm:grid-cols-9 gap-1 max-h-40 overflow-y-auto p-1 bg-white dark:bg-slate-950/80 rounded-xl border border-slate-200 dark:border-slate-800">
+                <!-- 260+ emojis injected dynamically -->
+            </div>
         </div>
 
         <!-- Chat Input Form -->
-        <form id="mpChatForm" onsubmit="handleSendMpChat(event)" class="p-2.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
-            <input type="text" id="mpChatInput" placeholder="Type a message or emoji..." maxlength="200" autocomplete="off" class="flex-grow bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs transition shadow-xs flex items-center justify-center">
+        <form id="mpChatForm" onsubmit="handleSendMpChat(event)" class="p-2 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center gap-1.5 flex-shrink-0">
+            <button type="button" id="chatEmojiPickerToggleBtn" onclick="toggleChatEmojiPicker()" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-base flex items-center justify-center transition flex-shrink-0 border border-slate-200 dark:border-slate-700" title="All Emojis (260+)">😊</button>
+            <input type="text" id="mpChatInput" placeholder="Type a message or emoji..." maxlength="200" autocomplete="off" class="flex-grow min-w-0 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs transition shadow-xs flex items-center justify-center flex-shrink-0">
                 <span>Send</span>
             </button>
         </form>
@@ -4413,14 +4453,73 @@ window.hostStartFunnyBattleNow = function() {
         // ==============================================================
         // ADMIN FREE GAME SHARE LINKS (1–1000 STAGES) + NAME/EMOJI JOIN
         // ==============================================================
-        const FREE_GAME_EMOJIS = [
-            '😊','😎','🤩','🥰','😇','🙌','💪','👏',
-            '🙏','✝️','🕊️','📖','👑','⭐','🌟','🔥',
-            '💎','🦁','🦅','🐑','🌿','🌸','🌺','🌻',
-            '❤️','💙','💜','💛','💚','🧡','🎯','🏆',
-            '🥇','⚡','🌈','☀️','🌙','🎵','🎶','🛡️',
-            '⚔️','🤝','🎉','🚀','🦋','🐬','🦊','🐼'
+        const SNI_EMOJI_CATEGORIES = [
+            {
+                key: 'new',
+                label: '✨ New',
+                emojis: [
+                    '🥹','🫶','🫠','🫡','🫣','🫨','🫥','🫂','🩷','🩵','🩶','🪽','🪻','🪷','🪼','🪩',
+                    '🫧','🫰','🫳','🫴','🫵','🫦','🪇','🪈','🪸','🪺','🫑','🫐','🧋','🪫','🪬','🩻',
+                    '🧌','🫠','🥹','🫶','🫣','🫡','🫨','🩵'
+                ]
+            },
+            {
+                key: 'faith',
+                label: '🙏 Faith',
+                emojis: [
+                    '🙏','✝️','🕊️','📖','⛪','🕯️','👑','💎','🌈','☀️','🌙','⭐','🌟','✨','💫','🔥',
+                    '🌅','🛐','🪔','🪷','📿','🫂','💝','🪽','🛡️','⚔️','🌿','🫒','🍇','🍞','🍷','🏆'
+                ]
+            },
+            {
+                key: 'faces',
+                label: '😀 Faces',
+                emojis: [
+                    '😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😌','😍','🥰',
+                    '😘','😗','😙','😚','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨',
+                    '😐','😑','😶','😏','😒','🙄','😬','😮‍💨','😌','😔','😪','🤤','😴','😷','🤒','🥳',
+                    '🤩','😎','🤓','🧐','🤯','😱','😳','🥺','😭','😤','😡','🤬','🤡','🤠','😈','👻'
+                ]
+            },
+            {
+                key: 'hands',
+                label: '🙌 Hands',
+                emojis: [
+                    '👍','👎','👏','🙌','👐','🤲','🤝','🙏','💪','✌️','🤞','🤟','🤘','👌','🤌','🤏',
+                    '👉','👈','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤙','🫶','🫰','✍️','🙋','🙋‍♂️',
+                    '🙋‍♀️','💃','🕺','🏃','🧗','🏅','🎖️','🥇'
+                ]
+            },
+            {
+                key: 'hearts',
+                label: '❤️ Hearts',
+                emojis: [
+                    '❤️','🧡','💛','💚','💙','💜','🩷','🩵','🩶','🤍','🤎','🖤','❣️','💕','💞','💓',
+                    '💗','💖','💘','💝','💟','❤️‍🔥','❤️‍🩹','💯','💥','💫','✨','🌟','⚡','🔥','🎉','🎊'
+                ]
+            },
+            {
+                key: 'animals',
+                label: '🦁 Nature',
+                emojis: [
+                    '🦁','🐯','🐻','🐼','🐨','🦊','🦝','🐮','🐷','🐸','🐵','🐔','🐧','🐦','🦅','🦉',
+                    '🕊️','🐝','🦋','🐞','🐢','🐍','🦎','🦖','🦕','🐙','🦑','🐬','🐳','🐋','🦈','🦭',
+                    '🦚','🦩','🦢','🐉','🐲','🦄','🐑','🐎','🌿','🌸','🌺','🌻','🌷','🌹','🍀','🌊'
+                ]
+            },
+            {
+                key: 'fun',
+                label: '🎮 Fun',
+                emojis: [
+                    '🎮','🎯','🎲','🧩','♟️','🏆','🥇','🥈','🥉','⚽','🏀','🏈','⚾','🥎','🎾','🏐',
+                    '🏏','🏸','🏓','🎳','🎵','🎶','🎤','🎧','🎸','🎹','🥁','🎺','🎻','🚀','✈️','🛸',
+                    '💎','🔮','💡','🔔','📣','🎭','🎨','📸','☕','🍰','🎂','🧁','🍩','🍕','🍉','🍓'
+                ]
+            }
         ];
+
+        const FREE_GAME_EMOJIS = Array.from(new Set(SNI_EMOJI_CATEGORIES.flatMap(c => c.emojis)));
+        let activeFreeEmojiCategory = 'all';
         window.freeGameLinksCache = window.freeGameLinksCache || {};
         let currentFreeShareStage = 1;
         let currentFreeQrMode = 'individual';
@@ -4593,11 +4692,36 @@ window.hostStartFunnyBattleNow = function() {
             if (badgeEl) badgeEl.textContent = `Selected: ${selectedFreeJoinEmoji}`;
         }
 
+        function renderFreeJoinEmojiTabs() {
+            const tabsEl = document.getElementById('freeJoinEmojiTabs');
+            if (!tabsEl) return;
+            const cats = [{ key: 'all', label: `🌟 All (${FREE_GAME_EMOJIS.length})` }, ...SNI_EMOJI_CATEGORIES];
+            tabsEl.innerHTML = cats.map(cat => {
+                const active = activeFreeEmojiCategory === cat.key;
+                return `<button type="button" onclick="selectFreeJoinEmojiCategory('${cat.key}')" class="px-2.5 py-1 rounded-xl text-[11px] font-bold whitespace-nowrap transition ${
+                    active
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-emerald-500/15'
+                }">${cat.label}</button>`;
+            }).join('');
+        }
+
+        window.selectFreeJoinEmojiCategory = function(catKey) {
+            activeFreeEmojiCategory = catKey || 'all';
+            renderFreeJoinEmojiTabs();
+            renderFreeJoinEmojiGrid();
+        };
+
         function renderFreeJoinEmojiGrid() {
+            renderFreeJoinEmojiTabs();
             const gridEl = document.getElementById('freeJoinEmojiGrid');
             if (!gridEl) return;
             gridEl.innerHTML = '';
-            FREE_GAME_EMOJIS.forEach((em) => {
+            const sourceList = activeFreeEmojiCategory === 'all'
+                ? FREE_GAME_EMOJIS
+                : Array.from(new Set((SNI_EMOJI_CATEGORIES.find(c => c.key === activeFreeEmojiCategory) || {}).emojis || FREE_GAME_EMOJIS));
+
+            sourceList.forEach((em) => {
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 const isSelected = em === selectedFreeJoinEmoji;
@@ -5077,19 +5201,101 @@ window.hostStartFunnyBattleNow = function() {
                 `;
             }
             unreadChatCount = 0;
+            isChatFullscreen = false;
+            isChatMinimized = false;
+            isChatFloatingCustom = false;
             updateChatUnreadBadge();
             const drawer = document.getElementById('mpChatDrawer');
+            const minPill = document.getElementById('mpChatMinimizedPill');
             if (drawer) {
                 drawer.classList.add('hidden');
             }
+            if (minPill) {
+                minPill.classList.add('hidden');
+                minPill.style.display = 'none';
+            }
         };
+
+        let isChatFullscreen = false;
+        let isChatMinimized = false;
+        let isChatFloatingCustom = false;
+        let activeChatEmojiCategory = 'all';
+        let chatEmojiInstantSend = false;
+
+        function applyChatWindowClasses() {
+            const drawer = document.getElementById('mpChatDrawer');
+            const minPill = document.getElementById('mpChatMinimizedPill');
+            const maxBtn = document.getElementById('chatMaxBtn');
+            const floatBtn = document.getElementById('chatFloatBtn');
+            const modeLabel = document.getElementById('chatModeStatusLabel');
+            if (!drawer) return;
+
+            if (isChatMinimized) {
+                drawer.classList.add('hidden');
+                if (minPill) {
+                    minPill.classList.remove('hidden');
+                    minPill.style.display = 'flex';
+                }
+                return;
+            }
+            if (minPill) {
+                minPill.classList.add('hidden');
+                minPill.style.display = 'none';
+            }
+
+            if (isChatFullscreen) {
+                drawer.style.left = '0px';
+                drawer.style.top = '0px';
+                drawer.style.right = '0px';
+                drawer.style.bottom = '0px';
+                drawer.style.width = '100vw';
+                drawer.style.maxWidth = '100vw';
+                drawer.style.height = '100dvh';
+                drawer.style.maxHeight = '100dvh';
+                drawer.classList.remove('rounded-3xl', 'bottom-4', 'right-4', 'w-80', 'sm:w-96', 'max-w-[calc(100vw-2rem)]');
+                drawer.classList.add('rounded-none');
+                if (maxBtn) maxBtn.textContent = '❐';
+                if (modeLabel) modeLabel.textContent = 'Full Screen';
+            } else {
+                drawer.classList.remove('rounded-none');
+                drawer.classList.add('rounded-3xl', 'w-80', 'sm:w-96', 'max-w-[calc(100vw-2rem)]');
+                drawer.style.width = '';
+                drawer.style.maxWidth = '';
+                drawer.style.height = '450px';
+                drawer.style.maxHeight = 'min(520px, calc(100dvh - 2rem))';
+                if (!isChatFloatingCustom) {
+                    drawer.style.left = '';
+                    drawer.style.top = '';
+                    drawer.style.right = '1rem';
+                    drawer.style.bottom = '1rem';
+                    drawer.classList.add('bottom-4', 'right-4');
+                    if (modeLabel) modeLabel.textContent = 'Docked • Drag to Float';
+                    if (floatBtn) floatBtn.classList.remove('bg-amber-400', 'text-slate-900');
+                } else {
+                    drawer.classList.remove('bottom-4', 'right-4');
+                    drawer.style.right = 'auto';
+                    drawer.style.bottom = 'auto';
+                    if (modeLabel) modeLabel.textContent = 'Floating (Drag anywhere)';
+                    if (floatBtn) floatBtn.classList.add('bg-amber-400', 'text-slate-900');
+                }
+                if (maxBtn) maxBtn.textContent = '⛶';
+            }
+        }
 
         window.toggleMultiplayerChat = function(forceState) {
             const drawer = document.getElementById('mpChatDrawer');
+            const minPill = document.getElementById('mpChatMinimizedPill');
             if (!drawer) return;
-            const willOpen = typeof forceState === 'boolean' ? forceState : drawer.classList.contains('hidden');
+            const currentlyClosed = drawer.classList.contains('hidden') && !isChatMinimized;
+            const willOpen = typeof forceState === 'boolean' ? forceState : currentlyClosed;
             if (willOpen) {
+                isChatMinimized = false;
                 drawer.classList.remove('hidden');
+                if (minPill) {
+                    minPill.classList.add('hidden');
+                    minPill.style.display = 'none';
+                }
+                applyChatWindowClasses();
                 unreadChatCount = 0;
                 updateChatUnreadBadge();
                 scrollChatToBottom();
@@ -5098,19 +5304,194 @@ window.hostStartFunnyBattleNow = function() {
                     if (input) input.focus();
                 }, 100);
             } else {
+                isChatMinimized = false;
+                isChatFullscreen = false;
                 drawer.classList.add('hidden');
+                if (minPill) {
+                    minPill.classList.add('hidden');
+                    minPill.style.display = 'none';
+                }
+            }
+        };
+
+        window.minimizeMultiplayerChat = function(minState) {
+            const drawer = document.getElementById('mpChatDrawer');
+            if (!drawer) return;
+            isChatMinimized = typeof minState === 'boolean' ? minState : !isChatMinimized;
+            if (!isChatMinimized) {
+                drawer.classList.remove('hidden');
+                unreadChatCount = 0;
+                updateChatUnreadBadge();
+                scrollChatToBottom();
+            }
+            applyChatWindowClasses();
+        };
+
+        window.toggleChatFullscreen = function() {
+            isChatMinimized = false;
+            isChatFullscreen = !isChatFullscreen;
+            const drawer = document.getElementById('mpChatDrawer');
+            if (drawer) drawer.classList.remove('hidden');
+            applyChatWindowClasses();
+            scrollChatToBottom();
+        };
+
+        window.toggleChatFloatingMode = function() {
+            if (isChatFullscreen) isChatFullscreen = false;
+            isChatFloatingCustom = !isChatFloatingCustom;
+            const drawer = document.getElementById('mpChatDrawer');
+            if (drawer && isChatFloatingCustom) {
+                const rect = drawer.getBoundingClientRect();
+                const startLeft = Math.max(8, Math.min(window.innerWidth - rect.width - 8, rect.left || (window.innerWidth - rect.width - 20)));
+                const startTop = Math.max(8, Math.min(window.innerHeight - rect.height - 8, rect.top || 70));
+                drawer.style.left = startLeft + 'px';
+                drawer.style.top = startTop + 'px';
+            }
+            applyChatWindowClasses();
+        };
+
+        (function initDraggableChatWindow() {
+            const header = document.getElementById('mpChatHeaderBar');
+            const drawer = document.getElementById('mpChatDrawer');
+            if (!header || !drawer) return;
+
+            let dragging = false;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            const startDrag = (clientX, clientY) => {
+                if (isChatFullscreen || isChatMinimized) return;
+                const rect = drawer.getBoundingClientRect();
+                dragging = true;
+                isChatFloatingCustom = true;
+                offsetX = clientX - rect.left;
+                offsetY = clientY - rect.top;
+                drawer.classList.remove('transition-all', 'duration-200', 'bottom-4', 'right-4');
+                drawer.style.right = 'auto';
+                drawer.style.bottom = 'auto';
+                drawer.style.left = rect.left + 'px';
+                drawer.style.top = rect.top + 'px';
+                const modeLabel = document.getElementById('chatModeStatusLabel');
+                if (modeLabel) modeLabel.textContent = 'Floating (Drag anywhere)';
+                const floatBtn = document.getElementById('chatFloatBtn');
+                if (floatBtn) floatBtn.classList.add('bg-amber-400', 'text-slate-900');
+            };
+
+            const moveDrag = (clientX, clientY) => {
+                if (!dragging) return;
+                const rect = drawer.getBoundingClientRect();
+                const maxL = Math.max(8, window.innerWidth - rect.width - 8);
+                const maxT = Math.max(8, window.innerHeight - 60);
+                const nextL = Math.max(8, Math.min(maxL, clientX - offsetX));
+                const nextT = Math.max(8, Math.min(maxT, clientY - offsetY));
+                drawer.style.left = nextL + 'px';
+                drawer.style.top = nextT + 'px';
+            };
+
+            const endDrag = () => {
+                if (!dragging) return;
+                dragging = false;
+                drawer.classList.add('transition-all', 'duration-200');
+            };
+
+            header.addEventListener('mousedown', (e) => {
+                if (e.target.closest('button')) return;
+                startDrag(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+            window.addEventListener('mouseup', endDrag);
+
+            header.addEventListener('touchstart', (e) => {
+                if (e.target.closest('button') || !e.touches[0]) return;
+                startDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (!dragging || !e.touches[0]) return;
+                moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            window.addEventListener('touchend', endDrag);
+        })();
+
+        function renderChatEmojiPicker() {
+            const tabsEl = document.getElementById('chatEmojiCategoryTabs');
+            const gridEl = document.getElementById('chatEmojiPickerGrid');
+            if (!tabsEl || !gridEl) return;
+
+            const cats = [{ key: 'all', label: `🌟 All (${FREE_GAME_EMOJIS.length})` }, ...SNI_EMOJI_CATEGORIES];
+            tabsEl.innerHTML = cats.map(cat => {
+                const active = activeChatEmojiCategory === cat.key;
+                return `<button type="button" onclick="selectChatEmojiCategory('${cat.key}')" class="px-2 py-0.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition ${
+                    active
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-indigo-500/15'
+                }">${cat.label}</button>`;
+            }).join('');
+
+            const sourceList = activeChatEmojiCategory === 'all'
+                ? FREE_GAME_EMOJIS
+                : Array.from(new Set((SNI_EMOJI_CATEGORIES.find(c => c.key === activeChatEmojiCategory) || {}).emojis || FREE_GAME_EMOJIS));
+
+            gridEl.innerHTML = '';
+            sourceList.forEach(em => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'h-8 w-full rounded-lg text-base hover:bg-indigo-500/20 flex items-center justify-center transition transform active:scale-90';
+                btn.textContent = em;
+                btn.addEventListener('click', () => {
+                    if (chatEmojiInstantSend) {
+                        sendQuickEmoji(em);
+                    } else {
+                        const input = document.getElementById('mpChatInput');
+                        if (input) {
+                            input.value = (input.value || '') + em;
+                            input.focus();
+                        }
+                    }
+                });
+                gridEl.appendChild(btn);
+            });
+        }
+
+        window.toggleChatEmojiPicker = function(forceOpen) {
+            const panel = document.getElementById('chatEmojiPickerPanel');
+            if (!panel) return;
+            const willOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+            if (willOpen) {
+                renderChatEmojiPicker();
+                panel.classList.remove('hidden');
+            } else {
+                panel.classList.add('hidden');
+            }
+        };
+
+        window.selectChatEmojiCategory = function(catKey) {
+            activeChatEmojiCategory = catKey || 'all';
+            renderChatEmojiPicker();
+        };
+
+        window.toggleChatEmojiTapMode = function() {
+            chatEmojiInstantSend = !chatEmojiInstantSend;
+            const modeBtn = document.getElementById('chatEmojiSendModeBtn');
+            if (modeBtn) {
+                modeBtn.textContent = chatEmojiInstantSend ? '⚡ Instant Send' : '✏️ Add';
+                modeBtn.className = chatEmojiInstantSend
+                    ? 'text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-600 text-white whitespace-nowrap flex-shrink-0'
+                    : 'text-[10px] font-bold px-2 py-1 rounded-lg bg-indigo-600 text-white whitespace-nowrap flex-shrink-0';
             }
         };
 
         function updateChatUnreadBadge() {
             const badge = document.getElementById('chatUnreadBadge');
-            if (!badge) return;
-            if (unreadChatCount > 0) {
-                badge.textContent = unreadChatCount > 9 ? '9+' : unreadChatCount;
-                badge.classList.remove('hidden');
-            } else {
-                badge.classList.add('hidden');
-            }
+            const minBadge = document.getElementById('chatMinUnreadBadge');
+            [badge, minBadge].forEach(b => {
+                if (!b) return;
+                if (unreadChatCount > 0) {
+                    b.textContent = unreadChatCount > 9 ? '9+' : unreadChatCount;
+                    b.classList.remove('hidden');
+                } else {
+                    b.classList.add('hidden');
+                }
+            });
         }
 
         function scrollChatToBottom() {
