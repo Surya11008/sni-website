@@ -44,8 +44,11 @@
         .grid-cell {
             touch-action: none;
         }
-        #authModal, #stageMapModal, #winModal {
+        #authModal, #stageMapModal, #winModal, #freeGameModal, #freeJoinModal {
             z-index: 100000 !important;
+        }
+        #freeJoinModal {
+            z-index: 100002 !important;
         }
     </style>
     <!-- QRCode Generator & Camera Scanner Library -->
@@ -61,7 +64,7 @@
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>body { padding-top: 0 !important; }</style>
-    <script>if(window.top===window.self&&!location.search.includes('embed=1')){location.replace('/app/wordsearch'+location.hash);}</script>
+    <script>if(window.top===window.self&&!location.search.includes('embed=1')){location.replace('/app/wordsearch'+location.search+location.hash);}</script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col justify-between transition-colors duration-300">
 
@@ -259,6 +262,9 @@
                     Reset Stage ↻
                 </button>
             </div>
+            <button id="openFreeGameModalBtn" type="button" onclick="openFreeGameModal(currentStage)" class="hidden w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-2.5 px-3 rounded-xl shadow-md transition text-xs items-center justify-center gap-1.5" title="Admin Only: Share Free Game link for any stage 1-1000">
+                <span>🎁 Free Game Link (Stage <span id="freeGameBtnStageNum">1</span>)</span>
+            </button>
 
             <hr class="border-slate-200 dark:border-slate-800">
 
@@ -304,7 +310,12 @@
                     <h2 class="text-xl font-bold text-blue-600 dark:text-blue-400">1000 Stages Quest Map</h2>
                     <p id="stageMapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Complete stages sequentially to unlock the journey up to level 1000</p>
                 </div>
-                <button id="closeStageMapBtn" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 w-8 h-8 rounded-full font-bold flex items-center justify-center transition border border-slate-200 dark:border-slate-700">X</button>
+                <div class="flex items-center gap-2">
+                    <button id="stageMapFreeGameBtn" type="button" onclick="openFreeGameModal(currentStage)" class="hidden items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow transition">
+                        🎁 Free Game Link
+                    </button>
+                    <button id="closeStageMapBtn" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 w-8 h-8 rounded-full font-bold flex items-center justify-center transition border border-slate-200 dark:border-slate-700">X</button>
+                </div>
             </div>
             
             <div id="stageMapGrid" class="grid grid-cols-5 sm:grid-cols-10 md:grid-cols-20 gap-1.5 overflow-y-auto p-2 flex-grow">
@@ -490,6 +501,9 @@
 
                 <!-- 4. ACTIONS & MODERATION -->
                 <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                    <button type="button" id="adminOpenFreeGameBtn" onclick="openFreeGameFromAdminPanel()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow flex items-center justify-center gap-2">
+                        <span>🎁 Free Game Share Links (Stages 1–1000)</span>
+                    </button>
                     <button type="button" id="adminOpenRankingsBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow flex items-center justify-center gap-2">
                         <span>🏆 Manage & Remove Players from Rankings</span>
                     </button>
@@ -680,7 +694,145 @@
         </div>
     </div>
 
-    <!-- 2-Player In-Game Live Chat Box -->
+    <!-- Admin-Only Free Game Share Modal (1-1000 Stages, 3 Link Types) -->
+    <div id="freeGameModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-start justify-center pt-16 sm:pt-20 pb-8 px-3 sm:px-4 overflow-y-auto hidden" style="z-index: 100001;">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-4 sm:p-6 max-w-xl w-full border border-emerald-500/40 max-h-[calc(100vh-5rem)] overflow-y-auto my-auto sm:my-0 space-y-4">
+            <div class="flex justify-between items-center pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">🎁</span>
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">Admin Free Game Links (1–1000)</h2>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">Anyone with the link can join using only their Name &amp; Emoji (No ID/Password)</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeFreeGameModal()" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 w-8 h-8 rounded-full font-bold flex items-center justify-center transition">&times;</button>
+            </div>
+
+            <!-- Stage Selector 1 to 1000 -->
+            <div class="bg-slate-50 dark:bg-slate-800/80 p-3 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label for="freeGameStageInput" class="text-xs font-bold text-slate-700 dark:text-slate-200">Select Stage (1 – 1000):</label>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="stepFreeGameStage(-1)" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-700 transition">−</button>
+                        <input type="number" id="freeGameStageInput" min="1" max="1000" value="1" oninput="onFreeGameStageInputChange()" class="w-20 text-center bg-white dark:bg-slate-900 border border-emerald-500/60 rounded-xl px-2 py-1.5 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="button" onclick="stepFreeGameStage(1)" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-700 transition">+</button>
+                        <button type="button" onclick="setFreeGameStage(currentStage)" class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition" title="Jump to currently open stage">Current</button>
+                        <button type="button" onclick="regenerateFreeGameRooms()" class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition" title="Generate fresh room codes for this stage">↻ New Room</button>
+                    </div>
+                </div>
+                <div class="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-3 py-1.5 flex items-center justify-between gap-2">
+                    <span id="freeGameStageThemePreview">Stage 1 / 1000 • Creation &amp; Genesis</span>
+                    <span id="freeGameWordsCountPreview" class="font-bold whitespace-nowrap">10 words</span>
+                </div>
+            </div>
+
+            <!-- 3 Link Types -->
+            <div class="space-y-3">
+                <!-- 1. Individual Complete -->
+                <div class="p-3.5 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-extrabold text-sky-700 dark:text-sky-300">🎯 1. Individual Complete</h3>
+                            <p class="text-[11px] text-slate-600 dark:text-slate-400">Each player completes this stage independently on their own board; live completion tracker shown.</p>
+                        </div>
+                        <button type="button" onclick="previewFreeGameQr('individual')" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-sky-300 dark:border-sky-700 text-sky-700 dark:text-sky-300 hover:bg-sky-100 transition whitespace-nowrap">QR Code</button>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="fgLinkIndividual" readonly class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 select-all focus:outline-none">
+                        <button type="button" id="fgCopyIndividualBtn" onclick="copyFreeGameLink('individual')" class="bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition whitespace-nowrap">Copy</button>
+                        <button type="button" onclick="shareFreeGameWhatsApp('individual')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Share via WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>
+                        <button type="button" onclick="adminLaunchFreeGameRoom('individual')" class="bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Open & test this link">▶ Open</button>
+                    </div>
+                </div>
+
+                <!-- 2. Battle (All Participants) -->
+                <div class="p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-extrabold text-purple-700 dark:text-purple-300">⚔️ 2. Battle (All Participants)</h3>
+                            <p class="text-[11px] text-slate-600 dark:text-slate-400">All joined players compete live on the same Stage board — whoever finds words faster wins points!</p>
+                        </div>
+                        <button type="button" onclick="previewFreeGameQr('battle')" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition whitespace-nowrap">QR Code</button>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="fgLinkBattle" readonly class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 select-all focus:outline-none">
+                        <button type="button" id="fgCopyBattleBtn" onclick="copyFreeGameLink('battle')" class="bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition whitespace-nowrap">Copy</button>
+                        <button type="button" onclick="shareFreeGameWhatsApp('battle')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Share via WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>
+                        <button type="button" onclick="adminLaunchFreeGameRoom('battle')" class="bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Join & play this Battle room">▶ Open</button>
+                    </div>
+                </div>
+
+                <!-- 3. Group Unity -->
+                <div class="p-3.5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">🤝 3. Group Unity</h3>
+                            <p class="text-[11px] text-slate-600 dark:text-slate-400">All participants play united as one team — every word found highlights live for everyone!</p>
+                        </div>
+                        <button type="button" onclick="previewFreeGameQr('group')" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition whitespace-nowrap">QR Code</button>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="fgLinkGroup" readonly class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 select-all focus:outline-none">
+                        <button type="button" id="fgCopyGroupBtn" onclick="copyFreeGameLink('group')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition whitespace-nowrap">Copy</button>
+                        <button type="button" onclick="shareFreeGameWhatsApp('group')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Share via WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>
+                        <button type="button" onclick="adminLaunchFreeGameRoom('group')" class="bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Join & play this Group Unity room">▶ Open</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- QR Preview Box -->
+            <div id="freeGameQrPreviewSection" class="text-center pt-2 border-t border-slate-200 dark:border-slate-800">
+                <span id="freeGameQrLabel" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-2">QR Code: Stage 1 • 1. Individual Complete</span>
+                <div class="inline-block bg-white p-3.5 rounded-2xl shadow-md">
+                    <div id="freeGameQrDiv" class="flex items-center justify-center mx-auto bg-white min-w-[180px] min-h-[180px]"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Free Game Participant Join Modal (Name + Emoji Only, No ID/Password) -->
+    <div id="freeJoinModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto hidden" style="z-index: 100002;">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-5 sm:p-7 max-w-md w-full border border-emerald-500/40 space-y-4 my-auto">
+            <div class="text-center space-y-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-[11px] font-extrabold uppercase tracking-wide">
+                    <span>🎁 Free Game • No ID / Password Needed</span>
+                </div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Join Word Search</h2>
+                <div class="flex flex-wrap items-center justify-center gap-2 text-xs">
+                    <span id="freeJoinStageBadge" class="px-2.5 py-1 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-300 font-bold border border-blue-500/30">Stage 1 / 1000</span>
+                    <span id="freeJoinModeBadge" class="px-2.5 py-1 rounded-xl bg-purple-500/15 text-purple-600 dark:text-purple-300 font-bold border border-purple-500/30">🎯 Individual Complete</span>
+                </div>
+                <p id="freeJoinModeDesc" class="text-[11px] text-slate-500 dark:text-slate-400">Enter your name and choose an emoji to appear beside your name!</p>
+            </div>
+
+            <form id="freeJoinForm" class="space-y-4">
+                <!-- Live Name + Emoji Preview -->
+                <div class="bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-2.5 flex items-center justify-between">
+                    <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Name Preview:</span>
+                    <span id="freeJoinLivePreview" class="text-sm font-extrabold text-slate-900 dark:text-white">Player 😊</span>
+                </div>
+
+                <div>
+                    <label for="freeJoinNameInput" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Your Name</label>
+                    <input type="text" id="freeJoinNameInput" required maxlength="24" placeholder="Enter your name..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-bold text-slate-700 dark:text-slate-200">Select Emoji (Beside Your Name)</label>
+                        <span id="freeJoinSelectedEmojiBadge" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Selected: 😊</span>
+                    </div>
+                    <div id="freeJoinEmojiGrid" class="grid grid-cols-8 gap-1.5 max-h-44 overflow-y-auto p-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-2xl">
+                        <!-- 48 emojis injected dynamically -->
+                    </div>
+                </div>
+
+                <button type="submit" id="freeJoinSubmitBtn" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold py-3 rounded-xl shadow-lg transition transform active:scale-95 text-sm">
+                    🚀 Join &amp; Play Stage 1
+                </button>
+            </form>
+        </div>
+    </div>
     <div id="mpChatDrawer" class="fixed bottom-4 right-4 z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border-2 border-indigo-500/50 rounded-3xl shadow-2xl overflow-hidden hidden flex flex-col transition-all duration-300" style="z-index: 99999; max-height: 480px; height: 420px;">
         <!-- Chat Header -->
         <div class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-4 py-2.5 flex items-center justify-between shadow-sm">
@@ -1376,6 +1528,7 @@
 
         function initAppSession() {
             const urlParams = new URLSearchParams(window.location.search);
+            const isFreeGameLink = urlParams.get('free') === '1' || urlParams.has('fmode');
             const isMultiplayerGuest = urlParams.has('mode') && (urlParams.get('mode') === 'help' || urlParams.get('mode') === 'battle' || urlParams.get('mode') === 'group');
 
             try {
@@ -1432,6 +1585,23 @@
                 currentAuthUser = null;
             }
 
+            // Free Game links NEVER require ID/Password login; checkUrlMultiplayerParams handles Name + Emoji join modal
+            if (isFreeGameLink) {
+                if (authModal) {
+                    authModal.classList.add('hidden');
+                    authModal.style.display = 'none';
+                }
+                if (currentAuthUser && isWordSearchAdmin()) {
+                    isAdminActive = true;
+                    maxUnlockedStage = 1000;
+                }
+                updateAdminUI();
+                if (typeof window.openFreeJoinModal === 'function') {
+                    checkUrlMultiplayerParams();
+                }
+                return;
+            }
+
             // If partner joined via QR scan or share link, NEVER block with login modal!
             if (!currentAuthUser && isMultiplayerGuest) {
                 currentAuthUser = {
@@ -1473,6 +1643,8 @@
             currentStage = stageNum;
             currentStageBadge.textContent = currentStage;
             stageNumTitle.textContent = currentStage;
+            const freeGameBtnStageNumEl = document.getElementById('freeGameBtnStageNum');
+            if (freeGameBtnStageNumEl) freeGameBtnStageNumEl.textContent = currentStage;
             
             const stageData = stageThemes[currentStage - 1];
             stageThemeTitle.textContent = stageData.theme;
@@ -1890,7 +2062,81 @@
         function triggerStageWin() {
             gameActive = false;
             playSound('win');
-            
+
+            if (freeGameActive) {
+                const elapsedSec = freeGameStartTime ? Math.max(1, Math.round((Date.now() - freeGameStartTime) / 1000)) : 0;
+                if (!connectedPlayers[myPlayerId]) {
+                    connectedPlayers[myPlayerId] = {
+                        id: myPlayerId,
+                        name: getMyPlayerName(),
+                        wordCount: foundWords.size,
+                        points: calculateCurrentPlayerPoints(),
+                        finished: true,
+                        elapsedSec: elapsedSec,
+                        isHost: mpIsHost,
+                        isMe: true
+                    };
+                } else {
+                    connectedPlayers[myPlayerId].finished = true;
+                    connectedPlayers[myPlayerId].elapsedSec = elapsedSec;
+                    connectedPlayers[myPlayerId].wordCount = foundWords.size;
+                }
+                updateParticipantsScoreUI();
+
+                if (mpRoomId) {
+                    sendMpEvent({
+                        type: 'FREE_PROGRESS',
+                        senderId: myPlayerId,
+                        senderName: getMyPlayerName(),
+                        wordCount: foundWords.size,
+                        points: connectedPlayers[myPlayerId].points || 0,
+                        finished: true,
+                        elapsedSec: elapsedSec,
+                        isHost: mpIsHost
+                    });
+                    const fieldKey = `p_${myPlayerId}`;
+                    fsPatchRoomFields(mpRoomId, {
+                        [fieldKey]: JSON.stringify(connectedPlayers[myPlayerId]),
+                        updatedAt: Date.now()
+                    });
+                }
+
+                const winTitleEl = document.getElementById('winModalTitle');
+                const winDescEl = document.getElementById('winModalDesc');
+                if (freeGameMode === 'individual') {
+                    if (winTitleEl) winTitleEl.textContent = `🎉 Stage ${currentStage} Completed!`;
+                    if (winDescEl) winDescEl.textContent = `${getMyPlayerName()} completed all ${currentWords.length} words in ${elapsedSec}s!`;
+                } else if (freeGameMode === 'group') {
+                    if (winTitleEl) winTitleEl.textContent = `🤝 Group Unity Completed Stage ${currentStage}!`;
+                    if (winDescEl) winDescEl.textContent = `Everyone finished Stage ${currentStage} together (${foundWords.size} words)!`;
+                } else {
+                    const topList = Object.values(connectedPlayers).sort((a, b) => (b.points || 0) - (a.points || 0));
+                    const winner = topList[0];
+                    if (winTitleEl) winTitleEl.textContent = `⚔️ Battle Stage ${currentStage} Complete!`;
+                    if (winDescEl) winDescEl.textContent = winner ? `🏆 Winner: ${winner.name} (${winner.points || 0} pts • ${winner.wordCount || 0} words)` : `All ${currentWords.length} words found!`;
+                }
+
+                winStageNum.textContent = currentStage;
+                winUnlockedCount.textContent = `${foundWords.size} / ${currentWords.length} Words`;
+                if (nextStageModalBtn) {
+                    nextStageModalBtn.textContent = 'View Board / Rankings';
+                }
+
+                winModal.classList.remove('hidden');
+                setTimeout(() => {
+                    winModal.classList.remove('opacity-0');
+                    winModalContent.classList.remove('scale-95');
+                    winModalContent.classList.add('scale-100');
+                }, 10);
+                return;
+            }
+
+            const winTitleEl = document.getElementById('winModalTitle');
+            const winDescEl = document.getElementById('winModalDesc');
+            if (winTitleEl) winTitleEl.textContent = 'Stage Completed!';
+            if (winDescEl) winDescEl.textContent = 'Great job! You unlocked the next stage.';
+            if (nextStageModalBtn) nextStageModalBtn.textContent = 'Next Stage';
+
             if (currentStage >= maxUnlockedStage && maxUnlockedStage < 1000) {
                 maxUnlockedStage = currentStage + 1;
                 if (currentAuthUser && currentAuthUser.identifier) {
@@ -1929,6 +2175,10 @@
         }
 
         nextStageModalBtn.addEventListener('click', () => {
+            if (freeGameActive) {
+                hideWinModal();
+                return;
+            }
             if (currentStage < 1000) {
                 loadStage(currentStage + 1);
             } else {
@@ -1977,18 +2227,32 @@
             const adminLoginForm = document.getElementById('adminLoginForm');
             const adminActivePanel = document.getElementById('adminActivePanel');
             const hintBtnEl = document.getElementById('hintBtn');
+            const openFreeGameModalBtnEl = document.getElementById('openFreeGameModalBtn');
+            const stageMapFreeGameBtnEl = document.getElementById('stageMapFreeGameBtn');
             const adminNow = isWordSearchAdmin();
             if (adminNow && !isAdminActive) isAdminActive = true;
 
-            if (hintBtnEl) {
+            [hintBtnEl, openFreeGameModalBtnEl].forEach(el => {
+                if (!el) return;
                 if (adminNow) {
-                    hintBtnEl.classList.remove('hidden');
-                    hintBtnEl.classList.add('flex');
-                    hintBtnEl.style.display = 'flex';
+                    el.classList.remove('hidden');
+                    el.classList.add('flex');
+                    el.style.display = 'flex';
                 } else {
-                    hintBtnEl.classList.add('hidden');
-                    hintBtnEl.classList.remove('flex');
-                    hintBtnEl.style.display = 'none';
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                    el.style.display = 'none';
+                }
+            });
+            if (stageMapFreeGameBtnEl) {
+                if (adminNow) {
+                    stageMapFreeGameBtnEl.classList.remove('hidden');
+                    stageMapFreeGameBtnEl.classList.add('inline-flex');
+                    stageMapFreeGameBtnEl.style.display = 'inline-flex';
+                } else {
+                    stageMapFreeGameBtnEl.classList.add('hidden');
+                    stageMapFreeGameBtnEl.classList.remove('inline-flex');
+                    stageMapFreeGameBtnEl.style.display = 'none';
                 }
             }
 
@@ -2605,8 +2869,26 @@
 
         let currentGroupDifficulty = 'normal';
         let connectedPlayers = {}; // { [playerId]: { id, name, wordCount, points, isHost, color } }
+        let freeGameActive = false;
+        let freeGameMode = null; // 'individual' | 'battle' | 'group'
+        let freeGameStage = 1;
+        let freeGamePlayer = null; // { id, name, emoji, displayName }
+        let freeGameStartTime = 0;
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function calculateCurrentPlayerPoints() {
+            let pts = 0;
+            foundWords.forEach(w => { pts += (w.length >= 6 ? 10 : 5); });
+            return pts;
+        }
 
         function getMyPlayerName() {
+            if (freeGameActive && freeGamePlayer && freeGamePlayer.displayName) {
+                return freeGamePlayer.displayName;
+            }
             if (typeof currentAuthUser !== 'undefined' && currentAuthUser) {
                 return currentAuthUser.name || currentAuthUser.identifier || ('Player ' + myPlayerId.substring(2, 6));
             }
@@ -2777,6 +3059,30 @@
                     else if (typeof v === 'boolean') fields[k] = { booleanValue: v };
                     else if (Array.isArray(v) || typeof v === 'object') fields[k] = { stringValue: JSON.stringify(v) };
                 }
+                const res = await fetch(url, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fields })
+                });
+                return res.ok;
+            } catch(e) {
+                return false;
+            }
+        }
+
+        async function fsPatchRoomFields(roomId, data) {
+            if (!roomId || !data) return false;
+            try {
+                const fields = {};
+                const maskParams = [];
+                for (const [k, v] of Object.entries(data)) {
+                    maskParams.push(`updateMask.fieldPaths=${encodeURIComponent(k)}`);
+                    if (typeof v === 'string') fields[k] = { stringValue: v };
+                    else if (typeof v === 'number') fields[k] = { integerValue: '' + Math.round(v) };
+                    else if (typeof v === 'boolean') fields[k] = { booleanValue: v };
+                    else if (Array.isArray(v) || typeof v === 'object') fields[k] = { stringValue: JSON.stringify(v) };
+                }
+                const url = `${FS_BASE_URL}/${roomId}?key=${FS_API_KEY}&${maskParams.join('&')}`;
                 const res = await fetch(url, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
@@ -3176,8 +3482,8 @@
                     }
                 }
 
-                // In-game: sync any new words from cloud
-                if (roomData.foundWordsJson) {
+                // In-game: sync any new words from cloud (except in Individual Complete mode where each board is private)
+                if (mpActiveMode !== 'free_individual' && roomData.foundWordsJson) {
                     try {
                         const fw = JSON.parse(roomData.foundWordsJson);
                         if (Array.isArray(fw)) {
@@ -3197,20 +3503,44 @@
                         }
                     } catch(e){}
                 }
+                let playersChanged = false;
+                for (const [key, val] of Object.entries(roomData)) {
+                    if (key.startsWith('p_') && typeof val === 'string') {
+                        try {
+                            const pdata = JSON.parse(val);
+                            const pid = pdata && pdata.id;
+                            if (pid && pid !== myPlayerId) {
+                                const prev = connectedPlayers[pid];
+                                if (!prev || prev.wordCount !== pdata.wordCount || prev.points !== pdata.points || prev.finished !== pdata.finished || prev.name !== pdata.name) {
+                                    connectedPlayers[pid] = Object.assign(prev || {}, pdata, { isMe: false });
+                                    playersChanged = true;
+                                }
+                            }
+                        } catch(e){}
+                    }
+                }
                 if (roomData.scoresJson) {
                     try {
                         const sc = JSON.parse(roomData.scoresJson);
-                        let changed = false;
                         for (const [pid, pdata] of Object.entries(sc)) {
                             if (pid !== myPlayerId) {
-                                if (!connectedPlayers[pid] || connectedPlayers[pid].wordCount !== pdata.wordCount || connectedPlayers[pid].points !== pdata.points) {
-                                    connectedPlayers[pid] = Object.assign(connectedPlayers[pid] || {}, pdata, { isMe: false });
-                                    changed = true;
+                                const prev = connectedPlayers[pid];
+                                if (!prev || (pdata.wordCount || 0) >= (prev.wordCount || 0)) {
+                                    if (!prev || prev.wordCount !== pdata.wordCount || prev.points !== pdata.points || prev.finished !== pdata.finished) {
+                                        connectedPlayers[pid] = Object.assign(prev || {}, pdata, { isMe: false });
+                                        playersChanged = true;
+                                    }
                                 }
                             }
                         }
-                        if (changed) updateParticipantsScoreUI();
                     } catch(e){}
+                }
+                if (playersChanged) {
+                    updateParticipantsScoreUI();
+                    const others = Object.values(connectedPlayers).filter(p => p.id !== myPlayerId);
+                    if (others.length > 0) {
+                        setPartnerStatus(true, `🟢 ${Object.keys(connectedPlayers).length} Active Players`);
+                    }
                 }
             };
 
@@ -3479,8 +3809,58 @@
                 }
             }
 
+            // 3.5 Free Game Participant Join & Progress Sync
+            if (data.type === 'FREE_PLAYER_JOIN' && freeGameActive) {
+                const pid = data.senderId;
+                const pname = data.senderName || 'Player';
+                if (pid) {
+                    connectedPlayers[pid] = Object.assign(connectedPlayers[pid] || {}, {
+                        id: pid,
+                        name: pname,
+                        wordCount: data.wordCount || 0,
+                        points: data.points || 0,
+                        finished: !!data.finished,
+                        elapsedSec: data.elapsedSec || 0,
+                        isHost: !!data.isHost,
+                        isMe: false
+                    });
+                    updateParticipantsScoreUI();
+                    setPartnerStatus(true, `🟢 ${Object.keys(connectedPlayers).length} Active Players`);
+                    sendMpEvent({
+                        type: 'FREE_PROGRESS',
+                        senderId: myPlayerId,
+                        senderName: getMyPlayerName(),
+                        wordCount: foundWords.size,
+                        points: calculateCurrentPlayerPoints(),
+                        finished: gameActive === false && foundWords.size >= currentWords.length,
+                        elapsedSec: connectedPlayers[myPlayerId]?.elapsedSec || 0,
+                        isHost: mpIsHost
+                    });
+                }
+            }
+
+            if (data.type === 'FREE_PROGRESS' && freeGameActive) {
+                const pid = data.senderId;
+                const pname = data.senderName || 'Player';
+                if (pid) {
+                    connectedPlayers[pid] = Object.assign(connectedPlayers[pid] || {}, {
+                        id: pid,
+                        name: pname,
+                        wordCount: data.wordCount || 0,
+                        points: data.points || 0,
+                        finished: !!data.finished,
+                        elapsedSec: data.elapsedSec || 0,
+                        isHost: !!data.isHost,
+                        isMe: false
+                    });
+                    updateParticipantsScoreUI();
+                    setPartnerStatus(true, `🟢 ${pname}: ${data.wordCount || 0}/${currentWords.length}${data.finished ? ' ✅ Done!' : ''}`);
+                }
+            }
+
             // 4. Word Found by Partner!
             if (data.type === 'WORD_FOUND') {
+                if (mpActiveMode === 'free_individual') return;
                 const word = data.word;
                 if (word && !foundWords.has(word)) {
                     foundWords.add(word);
@@ -3489,16 +3869,16 @@
                     renderGrid();
                     playSound('success');
 
-                    selectionStatusEl.textContent = `🎉 Partner found "${word}"!`;
+                    const pts = data.points || calculateWordPoints(word);
+                    const finderId = data.senderId || (data.isHost ? 'host' : 'guest');
+                    const finderName = data.senderName || (data.isHost ? 'Host' : 'Partner');
+
+                    selectionStatusEl.textContent = `🎉 ${finderName} found "${word}"!`;
                     selectionStatusEl.classList.add('text-teal-500', 'font-bold');
                     setTimeout(() => {
                         selectionStatusEl.classList.remove('text-teal-500', 'font-bold');
                         selectionStatusEl.textContent = 'Keep searching!';
                     }, 2200);
-
-                    const pts = data.points || calculateWordPoints(word);
-                    const finderId = data.senderId || (data.isHost ? 'host' : 'guest');
-                    const finderName = data.senderName || (data.isHost ? 'Host' : 'Partner');
 
                     if (!connectedPlayers[finderId]) {
                         connectedPlayers[finderId] = {
@@ -3574,15 +3954,22 @@
                 multiplayerBanner.style.display = 'block';
             }
 
+            if (freeGameActive && mpActiveMode === 'free_individual') {
+                if (mpModeIcon) mpModeIcon.textContent = '🎯';
+                if (mpModeTitle) mpModeTitle.textContent = `Individual Complete — Stage ${currentStage}`;
+                if (mpModeSubtitle) mpModeSubtitle.textContent = `Solve all ${currentWords.length} words on your own board! Live progress & completions update below.`;
+                updateParticipantsScoreUI();
+                return;
+            }
             if (mpActiveMode === 'battle') {
                 if (mpModeIcon) mpModeIcon.textContent = '⚔️';
-                if (mpModeTitle) mpModeTitle.textContent = `Biblical Battle (${currentBattleDifficulty.toUpperCase()})`;
-                if (mpModeSubtitle) mpModeSubtitle.textContent = 'Race live! Whoever finds more biblical words wins (Small = 5 pts, Big = 10 pts)';
+                if (mpModeTitle) mpModeTitle.textContent = freeGameActive ? `Battle (All Participants) — Stage ${currentStage}` : `Biblical Battle (${currentBattleDifficulty.toUpperCase()})`;
+                if (mpModeSubtitle) mpModeSubtitle.textContent = 'Race live! Whoever finds more words wins points (Small = 5 pts, Big = 10 pts)';
                 updateParticipantsScoreUI();
             } else if (mpActiveMode === 'group') {
-                if (mpModeIcon) mpModeIcon.textContent = '👥';
-                if (mpModeTitle) mpModeTitle.textContent = `Group Play (${currentGroupDifficulty.toUpperCase()})`;
-                if (mpModeSubtitle) mpModeSubtitle.textContent = 'Live Group Challenge! Word counts and scores update for all participants in real time.';
+                if (mpModeIcon) mpModeIcon.textContent = '🤝';
+                if (mpModeTitle) mpModeTitle.textContent = freeGameActive ? `Group Unity — Stage ${currentStage}` : `Group Play (${currentGroupDifficulty.toUpperCase()})`;
+                if (mpModeSubtitle) mpModeSubtitle.textContent = freeGameActive ? 'All participants play united! Any word found highlights on every screen.' : 'Live Group Challenge! Word counts and scores update for all participants in real time.';
                 updateParticipantsScoreUI();
             } else {
                 if (mpModeIcon) mpModeIcon.textContent = '🤝';
@@ -3662,7 +4049,7 @@
             const scoreboardEl = document.getElementById('funnyScoreboard');
             if (!rosterEl || !scoreboardEl) return;
 
-            if (mpActiveMode !== 'battle' && mpActiveMode !== 'group') {
+            if (mpActiveMode !== 'battle' && mpActiveMode !== 'group' && mpActiveMode !== 'free_individual') {
                 scoreboardEl.classList.add('hidden');
                 scoreboardEl.style.display = 'none';
                 return;
@@ -3677,8 +4064,10 @@
                 connectedPlayers[myPlayerId] = {
                     id: myPlayerId,
                     name: myName,
-                    wordCount: 0,
+                    wordCount: mpActiveMode === 'free_individual' ? foundWords.size : 0,
                     points: 0,
+                    finished: false,
+                    elapsedSec: 0,
                     isHost: mpIsHost,
                     isMe: true,
                     colorIdx: 0
@@ -3687,8 +4076,15 @@
                 connectedPlayers[myPlayerId].name = myName;
             }
 
-            // Convert to array and sort strictly by POINTS desc, then wordCount desc
+            // Convert to array and sort cleanly
             const playerList = Object.values(connectedPlayers).sort((a, b) => {
+                if (mpActiveMode === 'free_individual') {
+                    if (!!b.finished !== !!a.finished) return b.finished ? 1 : -1;
+                    if (a.finished && b.finished && (a.elapsedSec || 0) !== (b.elapsedSec || 0)) {
+                        return (a.elapsedSec || 999999) - (b.elapsedSec || 999999);
+                    }
+                    return (b.wordCount || 0) - (a.wordCount || 0);
+                }
                 const ptsA = a.points || 0;
                 const ptsB = b.points || 0;
                 if (ptsB !== ptsA) return ptsB - ptsA;
@@ -3696,23 +4092,26 @@
             });
 
             rosterEl.innerHTML = playerList.map((p, idx) => {
-                const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : '👤'));
+                const medal = (mpActiveMode === 'free_individual' && p.finished) ? '✅' : (idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : '👤')));
                 const colorGrad = playerPalette[idx % playerPalette.length];
                 const isCurrentMe = p.id === myPlayerId;
                 const meTag = isCurrentMe ? '<span class="text-[9px] bg-white/20 px-1 py-0.2 rounded font-extrabold uppercase">You</span>' : '';
+                const subline = mpActiveMode === 'free_individual'
+                    ? (p.finished ? `✅ Done (${p.elapsedSec || 0}s)` : `📝 ${p.wordCount || 0}/${currentWords.length} words`)
+                    : `⭐ ${p.points || 0} pts <span class="text-indigo-300 font-semibold text-[9px]">(${p.wordCount || 0} words)</span>`;
 
                 return `
-                    <div id="playerCard_${p.id}" class="flex items-center gap-2 bg-slate-900/90 border ${isCurrentMe ? 'border-amber-400 shadow-amber-500/20 shadow-md' : 'border-indigo-500/40'} rounded-2xl px-2.5 py-1.5 transition-all duration-300">
+                    <div id="playerCard_${escapeHtml(p.id)}" class="flex items-center gap-2 bg-slate-900/90 border ${isCurrentMe ? 'border-amber-400 shadow-amber-500/20 shadow-md' : 'border-indigo-500/40'} rounded-2xl px-2.5 py-1.5 transition-all duration-300">
                         <div class="w-7 h-7 rounded-xl bg-gradient-to-tr ${colorGrad} flex items-center justify-center font-black text-xs text-white shadow-xs">
                             ${medal}
                         </div>
                         <div class="text-left">
                             <div class="flex items-center gap-1">
-                                <span class="block text-[11px] font-bold text-slate-100 truncate max-w-[85px] sm:max-w-[120px]">${p.name}</span>
+                                <span class="block text-[11px] font-bold text-slate-100 truncate max-w-[110px] sm:max-w-[150px]">${escapeHtml(p.name)}</span>
                                 ${meTag}
                             </div>
                             <span class="block text-[10px] text-amber-300 font-extrabold">
-                                ⭐ ${p.points || 0} pts <span class="text-indigo-300 font-semibold text-[9px]">(${p.wordCount || 0} words)</span>
+                                ${subline}
                             </span>
                         </div>
                     </div>
@@ -3868,6 +4267,7 @@ window.hostStartFunnyBattleNow = function() {
         }
 
         function checkBattleEnd() {
+            if (freeGameActive) return;
             if (foundWords.size >= currentWords.length) {
                 const playerList = Object.values(connectedPlayers).sort((a, b) => {
                     const ptsA = a.points || 0;
@@ -3910,12 +4310,43 @@ window.hostStartFunnyBattleNow = function() {
                         name: getMyPlayerName(),
                         wordCount: 0,
                         points: 0,
+                        finished: false,
+                        elapsedSec: 0,
                         isHost: mpIsHost,
                         isMe: true
                     };
                 }
+                connectedPlayers[myPlayerId].name = getMyPlayerName();
                 connectedPlayers[myPlayerId].wordCount = (connectedPlayers[myPlayerId].wordCount || 0) + 1;
                 connectedPlayers[myPlayerId].points = (connectedPlayers[myPlayerId].points || 0) + pts;
+
+                if (mpActiveMode === 'free_individual') {
+                    const isFinishedNow = foundWords.size >= currentWords.length;
+                    const elapsedNow = freeGameStartTime ? Math.max(1, Math.round((Date.now() - freeGameStartTime) / 1000)) : 0;
+                    if (isFinishedNow) {
+                        connectedPlayers[myPlayerId].finished = true;
+                        connectedPlayers[myPlayerId].elapsedSec = elapsedNow;
+                    }
+                    sendMpEvent({
+                        type: 'FREE_PROGRESS',
+                        senderId: myPlayerId,
+                        senderName: getMyPlayerName(),
+                        wordCount: foundWords.size,
+                        points: connectedPlayers[myPlayerId].points,
+                        finished: isFinishedNow,
+                        elapsedSec: elapsedNow,
+                        isHost: mpIsHost
+                    });
+                    const fieldKey = `p_${myPlayerId}`;
+                    fsPatchRoomFields(mpRoomId, {
+                        [fieldKey]: JSON.stringify(connectedPlayers[myPlayerId]),
+                        updatedAt: Date.now()
+                    });
+                    updateParticipantsScoreUI();
+                    selectionStatusEl.textContent = `🎯 Found "${word}"! Progress: ${foundWords.size}/${currentWords.length}`;
+                    selectionStatusEl.classList.add('text-emerald-500', 'font-bold');
+                    return;
+                }
 
                 sendMpEvent({
                     type: 'WORD_FOUND',
@@ -3929,13 +4360,14 @@ window.hostStartFunnyBattleNow = function() {
                     cells: cells || []
                 });
 
-                // Dual-channel sync to Firestore cloud
-                fsCreateOrUpdateRoom(mpRoomId, {
+                // Dual-channel sync to Firestore cloud (partial update preserves every participant's p_* field)
+                const fieldKey = `p_${myPlayerId}`;
+                fsPatchRoomFields(mpRoomId, {
                     lastWordFound: word,
                     lastFinderId: myPlayerId,
                     lastFinderName: getMyPlayerName(),
                     foundWordsJson: JSON.stringify(Array.from(foundWords)),
-                    scoresJson: JSON.stringify(connectedPlayers),
+                    [fieldKey]: JSON.stringify(connectedPlayers[myPlayerId]),
                     updatedAt: Date.now()
                 });
 
@@ -3954,11 +4386,396 @@ window.hostStartFunnyBattleNow = function() {
             }
         };
 
+        // ==============================================================
+        // ADMIN FREE GAME SHARE LINKS (1–1000 STAGES) + NAME/EMOJI JOIN
+        // ==============================================================
+        const FREE_GAME_EMOJIS = [
+            '😊','😎','🤩','🥰','😇','🙌','💪','👏',
+            '🙏','✝️','🕊️','📖','👑','⭐','🌟','🔥',
+            '💎','🦁','🦅','🐑','🌿','🌸','🌺','🌻',
+            '❤️','💙','💜','💛','💚','🧡','🎯','🏆',
+            '🥇','⚡','🌈','☀️','🌙','🎵','🎶','🛡️',
+            '⚔️','🤝','🎉','🚀','🦋','🐬','🦊','🐼'
+        ];
+        window.freeGameLinksCache = window.freeGameLinksCache || {};
+        let currentFreeShareStage = 1;
+        let currentFreeQrMode = 'individual';
+        let selectedFreeJoinEmoji = '😊';
+        let pendingFreeJoinConfig = null;
+
+        function buildFreeGameLinksForStage(stageNum) {
+            const s = Math.max(1, Math.min(1000, parseInt(stageNum) || 1));
+            if (window.freeGameLinksCache[s]) return window.freeGameLinksCache[s];
+
+            const baseUrl = window.location.origin + window.location.pathname;
+            const seed = Math.floor(Math.random() * 900000 + 100000);
+            const makeRoom = (modeKey) => `ws_fg_${modeKey}_s${s}_${Math.random().toString(36).substring(2, 7)}`;
+
+            const rInd = makeRoom('ind');
+            const rBat = makeRoom('bat');
+            const rGrp = makeRoom('grp');
+
+            const links = {
+                stage: s,
+                seed: seed,
+                individual: {
+                    room: rInd,
+                    seed: seed,
+                    url: `${baseUrl}?free=1&fmode=individual&stage=${s}&room=${rInd}&seed=${seed}`
+                },
+                battle: {
+                    room: rBat,
+                    seed: seed,
+                    url: `${baseUrl}?free=1&fmode=battle&stage=${s}&room=${rBat}&seed=${seed}`
+                },
+                group: {
+                    room: rGrp,
+                    seed: seed,
+                    url: `${baseUrl}?free=1&fmode=group&stage=${s}&room=${rGrp}&seed=${seed}`
+                }
+            };
+            window.freeGameLinksCache[s] = links;
+            return links;
+        }
+
+        function renderFreeGameModalData() {
+            const data = buildFreeGameLinksForStage(currentFreeShareStage);
+            const stageInput = document.getElementById('freeGameStageInput');
+            const themePreview = document.getElementById('freeGameStageThemePreview');
+            const countPreview = document.getElementById('freeGameWordsCountPreview');
+
+            if (stageInput && parseInt(stageInput.value) !== data.stage) {
+                stageInput.value = data.stage;
+            }
+            const stageInfo = stageThemes[data.stage - 1] || { theme: `Stage ${data.stage}`, words: [] };
+            if (themePreview) themePreview.textContent = `Stage ${data.stage} / 1000 • ${stageInfo.theme}`;
+            if (countPreview) countPreview.textContent = `${stageInfo.words.length} words`;
+
+            const indEl = document.getElementById('fgLinkIndividual');
+            const batEl = document.getElementById('fgLinkBattle');
+            const grpEl = document.getElementById('fgLinkGroup');
+            if (indEl) indEl.value = data.individual.url;
+            if (batEl) batEl.value = data.battle.url;
+            if (grpEl) grpEl.value = data.group.url;
+
+            previewFreeGameQr(currentFreeQrMode || 'individual');
+        }
+
+        window.openFreeGameModal = function(stageNum) {
+            if (!isWordSearchAdmin()) {
+                alert('Admin access is required to create Free Game links.');
+                return;
+            }
+            currentFreeShareStage = Math.max(1, Math.min(1000, parseInt(stageNum) || currentStage || 1));
+            renderFreeGameModalData();
+            const stageMapEl = document.getElementById('stageMapModal');
+            if (stageMapEl) stageMapEl.classList.add('hidden');
+            showGameModal(document.getElementById('freeGameModal'));
+        };
+
+        window.closeFreeGameModal = function() {
+            hideGameModal(document.getElementById('freeGameModal'));
+        };
+
+        window.openFreeGameFromAdminPanel = function() {
+            hideGameModal(document.getElementById('adminModal'));
+            openFreeGameModal(currentStage || 1);
+        };
+
+        window.setFreeGameStage = function(stageNum) {
+            currentFreeShareStage = Math.max(1, Math.min(1000, parseInt(stageNum) || 1));
+            renderFreeGameModalData();
+        };
+
+        window.stepFreeGameStage = function(delta) {
+            setFreeGameStage(currentFreeShareStage + delta);
+        };
+
+        window.onFreeGameStageInputChange = function() {
+            const val = parseInt(document.getElementById('freeGameStageInput')?.value);
+            if (!isNaN(val) && val >= 1 && val <= 1000) {
+                currentFreeShareStage = val;
+                renderFreeGameModalData();
+            }
+        };
+
+        window.regenerateFreeGameRooms = function() {
+            if (!isWordSearchAdmin()) return;
+            delete window.freeGameLinksCache[currentFreeShareStage];
+            renderFreeGameModalData();
+        };
+
+        window.previewFreeGameQr = function(modeKey) {
+            currentFreeQrMode = modeKey || 'individual';
+            const data = buildFreeGameLinksForStage(currentFreeShareStage);
+            const entry = data[currentFreeQrMode] || data.individual;
+            const modeTitleMap = {
+                individual: '1. Individual Complete',
+                battle: '2. Battle (All Participants)',
+                group: '3. Group Unity'
+            };
+            const labelEl = document.getElementById('freeGameQrLabel');
+            if (labelEl) {
+                labelEl.textContent = `QR Code: Stage ${data.stage} • ${modeTitleMap[currentFreeQrMode] || 'Free Game'}`;
+            }
+            renderQr('freeGameQrDiv', 'freeGameQrImg', entry.url);
+        };
+
+        window.copyFreeGameLink = function(modeKey) {
+            const inputMap = {
+                individual: { input: 'fgLinkIndividual', btn: 'fgCopyIndividualBtn' },
+                battle: { input: 'fgLinkBattle', btn: 'fgCopyBattleBtn' },
+                group: { input: 'fgLinkGroup', btn: 'fgCopyGroupBtn' }
+            };
+            const cfg = inputMap[modeKey];
+            const inputEl = cfg && document.getElementById(cfg.input);
+            const btnEl = cfg && document.getElementById(cfg.btn);
+            if (inputEl && inputEl.value) {
+                navigator.clipboard.writeText(inputEl.value);
+                if (btnEl) {
+                    btnEl.textContent = 'Copied! ✓';
+                    setTimeout(() => { btnEl.textContent = 'Copy'; }, 2000);
+                }
+            }
+        };
+
+        window.shareFreeGameWhatsApp = function(modeKey) {
+            const data = buildFreeGameLinksForStage(currentFreeShareStage);
+            const entry = data[modeKey];
+            if (!entry) return;
+            const labels = {
+                individual: '🎯 1. Individual Complete (Play Stage on your own board)',
+                battle: '⚔️ 2. Battle (All Participants live competition)',
+                group: '🤝 3. Group Unity (Play together as one team)'
+            };
+            const msg = `🎁 *SNI Word Search — Free Game (Stage ${data.stage}/1000)*\nMode: ${labels[modeKey]}\nNo ID/Password needed! Just enter your Name & select an Emoji to join:\n${entry.url}`;
+            window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+        };
+
+        window.adminLaunchFreeGameRoom = function(modeKey) {
+            if (!isWordSearchAdmin()) return;
+            const data = buildFreeGameLinksForStage(currentFreeShareStage);
+            const entry = data[modeKey];
+            if (!entry) return;
+            closeFreeGameModal();
+            openFreeJoinModal(data.stage, modeKey, entry.room, entry.seed, true);
+        };
+
+        function updateFreeJoinPreview() {
+            const nameVal = (document.getElementById('freeJoinNameInput')?.value || '').trim() || 'Player';
+            const previewEl = document.getElementById('freeJoinLivePreview');
+            const badgeEl = document.getElementById('freeJoinSelectedEmojiBadge');
+            if (previewEl) previewEl.textContent = `${nameVal} ${selectedFreeJoinEmoji}`;
+            if (badgeEl) badgeEl.textContent = `Selected: ${selectedFreeJoinEmoji}`;
+        }
+
+        function renderFreeJoinEmojiGrid() {
+            const gridEl = document.getElementById('freeJoinEmojiGrid');
+            if (!gridEl) return;
+            gridEl.innerHTML = '';
+            FREE_GAME_EMOJIS.forEach((em) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isSelected = em === selectedFreeJoinEmoji;
+                btn.className = `h-9 w-full rounded-xl text-lg flex items-center justify-center transition transform active:scale-90 ${
+                    isSelected
+                        ? 'bg-emerald-500/25 ring-2 ring-emerald-500 scale-105'
+                        : 'bg-white dark:bg-slate-900 hover:bg-emerald-500/15 border border-slate-200 dark:border-slate-700'
+                }`;
+                btn.textContent = em;
+                btn.addEventListener('click', () => {
+                    selectedFreeJoinEmoji = em;
+                    renderFreeJoinEmojiGrid();
+                    updateFreeJoinPreview();
+                });
+                gridEl.appendChild(btn);
+            });
+        }
+
+        window.openFreeJoinModal = function(stageNum, fmode, roomId, seed, isHostFlag) {
+            const targetStage = Math.max(1, Math.min(1000, parseInt(stageNum) || 1));
+            const normalizedMode = (fmode === 'battle' || fmode === 'group' || fmode === 'individual') ? fmode : 'individual';
+            const targetSeed = seed || (targetStage * 7919);
+            const targetRoom = roomId || `ws_fg_${normalizedMode}_s${targetStage}`;
+
+            pendingFreeJoinConfig = {
+                stage: targetStage,
+                fmode: normalizedMode,
+                room: targetRoom,
+                seed: targetSeed,
+                isHost: !!isHostFlag
+            };
+
+            // Pre-load the seeded stage puzzle behind the modal so board renders immediately
+            loadStage(targetStage);
+            generateGridAndPlaceWords(targetSeed);
+            renderWordList();
+            renderGrid();
+
+            const authEl = document.getElementById('authModal');
+            if (authEl) { authEl.classList.add('hidden'); authEl.style.display = 'none'; }
+
+            const stageInfo = stageThemes[targetStage - 1] || { theme: `Stage ${targetStage}` };
+            const stageBadgeEl = document.getElementById('freeJoinStageBadge');
+            const modeBadgeEl = document.getElementById('freeJoinModeBadge');
+            const modeDescEl = document.getElementById('freeJoinModeDesc');
+            const submitBtnEl = document.getElementById('freeJoinSubmitBtn');
+
+            if (stageBadgeEl) stageBadgeEl.textContent = `Stage ${targetStage} / 1000 • ${stageInfo.theme}`;
+            const modeMeta = {
+                individual: {
+                    badge: '🎯 1. Individual Complete',
+                    desc: 'Find all words on your own board! Enter your Name and pick an Emoji beside your Name.'
+                },
+                battle: {
+                    badge: '⚔️ 2. Battle (All Participants)',
+                    desc: 'Live competition with all participants on Stage ' + targetStage + '! Enter your Name & Emoji to race.'
+                },
+                group: {
+                    badge: '🤝 3. Group Unity',
+                    desc: 'Play united as one team on Stage ' + targetStage + '! Enter your Name & Emoji to join everyone.'
+                }
+            }[normalizedMode];
+            if (modeBadgeEl) modeBadgeEl.textContent = modeMeta.badge;
+            if (modeDescEl) modeDescEl.textContent = modeMeta.desc;
+            if (submitBtnEl) submitBtnEl.textContent = `🚀 Join & Play Stage ${targetStage}`;
+
+            const nameInput = document.getElementById('freeJoinNameInput');
+            try {
+                const savedFree = JSON.parse(localStorage.getItem('word_search_free_player') || 'null');
+                if (savedFree && savedFree.emoji && FREE_GAME_EMOJIS.includes(savedFree.emoji)) {
+                    selectedFreeJoinEmoji = savedFree.emoji;
+                }
+                if (nameInput && !nameInput.value.trim()) {
+                    if (savedFree && savedFree.name) nameInput.value = savedFree.name;
+                    else if (currentAuthUser && currentAuthUser.name) nameInput.value = currentAuthUser.name.replace(/\s*\(Admin\)\s*/i, '').trim();
+                }
+            } catch (e) {}
+
+            renderFreeJoinEmojiGrid();
+            updateFreeJoinPreview();
+            showGameModal(document.getElementById('freeJoinModal'));
+            if (nameInput) setTimeout(() => nameInput.focus(), 60);
+        };
+
+        window.startFreeGamePlay = function(playerName, emoji, stageNum, fmode, roomId, seed, isHostFlag) {
+            const cleanName = (playerName || 'Player').trim().slice(0, 24) || 'Player';
+            const cleanEmoji = emoji || '😊';
+            const targetStage = Math.max(1, Math.min(1000, parseInt(stageNum) || 1));
+
+            freeGameActive = true;
+            freeGameMode = fmode;
+            freeGameStage = targetStage;
+            freeGameStartTime = Date.now();
+            freeGamePlayer = {
+                id: myPlayerId,
+                name: cleanName,
+                emoji: cleanEmoji,
+                displayName: `${cleanName} ${cleanEmoji}`
+            };
+
+            try {
+                localStorage.setItem('word_search_free_player', JSON.stringify({ name: cleanName, emoji: cleanEmoji }));
+            } catch (e) {}
+
+            // Update header identity display without touching saved Quest Map user progression
+            if (displayUserName) displayUserName.textContent = freeGamePlayer.displayName;
+            if (displayUserIdentifier) displayUserIdentifier.textContent = `Free Game • Stage ${targetStage}`;
+            if (userAvatar) userAvatar.textContent = cleanEmoji;
+
+            mpRoomId = roomId;
+            activeMatchSeed = seed || (targetStage * 7919);
+            mpIsHost = !!isHostFlag;
+
+            if (fmode === 'individual') mpActiveMode = 'free_individual';
+            else if (fmode === 'battle') mpActiveMode = 'battle';
+            else mpActiveMode = 'group';
+
+            loadStage(targetStage);
+            generateGridAndPlaceWords(activeMatchSeed);
+            renderWordList();
+            renderGrid();
+
+            connectedPlayers = {};
+            connectedPlayers[myPlayerId] = {
+                id: myPlayerId,
+                name: freeGamePlayer.displayName,
+                wordCount: 0,
+                points: 0,
+                finished: false,
+                elapsedSec: 0,
+                isHost: mpIsHost,
+                isMe: true
+            };
+
+            showBannerForMultiplayer();
+            setPartnerStatus(true, `🟢 Joined as ${freeGamePlayer.displayName}`);
+            updateParticipantsScoreUI();
+
+            connectMultiplayerRealTime(mpRoomId);
+            const fieldKey = `p_${myPlayerId}`;
+            fsPatchRoomFields(mpRoomId, {
+                roomType: 'free_game',
+                mode: mpActiveMode,
+                fmode: fmode,
+                stage: targetStage,
+                seed: activeMatchSeed,
+                [fieldKey]: JSON.stringify(connectedPlayers[myPlayerId]),
+                updatedAt: Date.now()
+            });
+
+            sendMpEvent({
+                type: 'FREE_PLAYER_JOIN',
+                senderId: myPlayerId,
+                senderName: freeGamePlayer.displayName,
+                wordCount: 0,
+                points: 0,
+                finished: false,
+                elapsedSec: 0,
+                stage: targetStage,
+                fmode: fmode,
+                isHost: mpIsHost
+            });
+
+            startFsRoomPolling(mpRoomId, 2500);
+        };
+
+        (function bindFreeJoinForm() {
+            const nameInput = document.getElementById('freeJoinNameInput');
+            const formEl = document.getElementById('freeJoinForm');
+            if (nameInput) {
+                nameInput.addEventListener('input', updateFreeJoinPreview);
+            }
+            if (formEl) {
+                formEl.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const rawName = (nameInput?.value || '').trim();
+                    if (!rawName) {
+                        if (nameInput) nameInput.focus();
+                        return;
+                    }
+                    const cfg = pendingFreeJoinConfig || { stage: currentStage || 1, fmode: 'individual', room: `ws_fg_${Date.now()}`, seed: null, isHost: false };
+                    hideGameModal(document.getElementById('freeJoinModal'));
+                    startFreeGamePlay(rawName, selectedFreeJoinEmoji, cfg.stage, cfg.fmode, cfg.room, cfg.seed, cfg.isHost);
+                });
+            }
+        })();
+
         function checkUrlMultiplayerParams() {
             if (window.__wsUrlParamsChecked) return;
             const params = new URLSearchParams(window.location.search);
-            if (!params.has('mode')) return;
+            const isFreeGame = params.get('free') === '1' || params.has('fmode');
+            if (!params.has('mode') && !isFreeGame) return;
             window.__wsUrlParamsChecked = true;
+
+            if (isFreeGame) {
+                const fmode = params.get('fmode') || 'individual';
+                const stage = Math.max(1, Math.min(1000, parseInt(params.get('stage')) || 1));
+                const room = params.get('room') || `ws_fg_${fmode}_s${stage}`;
+                const seed = params.get('seed') ? parseInt(params.get('seed')) : (stage * 7919);
+                openFreeJoinModal(stage, fmode, room, seed, false);
+                return;
+            }
 
             const mode = params.get('mode');
             const stage = params.get('stage');
@@ -4712,7 +5529,11 @@ function initWordSearchFeatures() {
 
             if (exitMultiplayerBtn) {
                 exitMultiplayerBtn.addEventListener('click', () => {
+                    const wasFree = freeGameActive;
                     mpActiveMode = null;
+                    freeGameActive = false;
+                    freeGameMode = null;
+                    freeGamePlayer = null;
                     if (typeof clearMultiplayerChatSession === 'function') {
                         clearMultiplayerChatSession();
                     }
@@ -4724,8 +5545,13 @@ function initWordSearchFeatures() {
                         funnyScoreboard.classList.add('hidden');
                         funnyScoreboard.style.display = 'none';
                     }
+                    updateUserUI();
                     window.history.replaceState({}, document.title, window.location.pathname);
-                    loadStage(currentStage);
+                    if (wasFree && !isWordSearchAdmin() && currentStage > maxUnlockedStage) {
+                        loadStage(maxUnlockedStage || 1);
+                    } else {
+                        loadStage(currentStage);
+                    }
                 });
             }
 
@@ -4734,7 +5560,7 @@ function initWordSearchFeatures() {
         }
 
         // Run checkUrlMultiplayerParams immediately so guest connects within 0 seconds
-        if (new URLSearchParams(window.location.search).has('mode')) {
+        if (new URLSearchParams(window.location.search).has('mode') || new URLSearchParams(window.location.search).has('fmode') || new URLSearchParams(window.location.search).get('free') === '1') {
             try { checkUrlMultiplayerParams(); } catch(e){}
         }
 

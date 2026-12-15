@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { syncSSOSession } from '../utils/sso';
@@ -7,6 +7,7 @@ import { findEcosystemAppBySlug } from '../config/ecosystemApps';
 
 export default function EcosystemAppPage() {
   const { appSlug } = useParams();
+  const location = useLocation();
   const { currentUser, userProfile } = useAuth();
   const app = findEcosystemAppBySlug(appSlug);
 
@@ -30,11 +31,20 @@ export default function EcosystemAppPage() {
     );
   }
 
+  let resolvedIframeSrc = app.iframeSrc;
+  if (!app.isExternalHost && location.search) {
+    const incoming = new URLSearchParams(location.search);
+    const [basePath, baseQuery = ''] = app.iframeSrc.split('?');
+    const merged = new URLSearchParams(baseQuery);
+    incoming.forEach((val, key) => merged.set(key, val));
+    resolvedIframeSrc = `${basePath}?${merged.toString()}`;
+  }
+
   return (
     <div className="w-full bg-white">
       <iframe
-        key={app.slug}
-        src={app.iframeSrc}
+        key={`${app.slug}:${location.search}`}
+        src={resolvedIframeSrc}
         title={app.name}
         className="w-full h-[calc(100dvh-116px)] xl:h-[calc(100dvh-132px)] min-h-[480px] border-0 block bg-white"
         allow="camera; microphone; clipboard-read; clipboard-write; fullscreen"
