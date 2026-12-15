@@ -252,7 +252,10 @@
             </div>
 
             <div class="flex gap-2">
-                <button id="restartBtn" class="w-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium py-2 px-3 rounded-xl shadow-xs transition text-xs flex items-center justify-center border border-slate-200 dark:border-slate-700">
+                <button id="hintBtn" type="button" class="hidden flex-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-bold py-2 px-3 rounded-xl shadow-md transition text-xs items-center justify-center gap-1.5" title="Admin Only: Highlight an unfound word on the board">
+                    💡 Hint
+                </button>
+                <button id="restartBtn" class="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium py-2 px-3 rounded-xl shadow-xs transition text-xs flex items-center justify-center border border-slate-200 dark:border-slate-700">
                     Reset Stage ↻
                 </button>
             </div>
@@ -299,7 +302,7 @@
             <div class="flex justify-between items-center mb-4 pb-2 border-b border-slate-200 dark:border-slate-800">
                 <div>
                     <h2 class="text-xl font-bold text-blue-600 dark:text-blue-400">1000 Stages Quest Map</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Complete stages sequentially to unlock the journey up to level 1000</p>
+                    <p id="stageMapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Complete stages sequentially to unlock the journey up to level 1000</p>
                 </div>
                 <button id="closeStageMapBtn" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 w-8 h-8 rounded-full font-bold flex items-center justify-center transition border border-slate-200 dark:border-slate-700">X</button>
             </div>
@@ -816,9 +819,33 @@
             );
         }
 
+        function isWordSearchAdmin() {
+            if (isAdminActive) return true;
+            try {
+                if (
+                    sessionStorage.getItem('word_search_admin_auth') === 'true' ||
+                    localStorage.getItem('word_search_admin_auth') === 'true' ||
+                    sessionStorage.getItem('sni_admin_active') === 'true' ||
+                    localStorage.getItem('sni_admin_active') === 'true'
+                ) {
+                    return true;
+                }
+            } catch (e) {}
+            if (currentAuthUser) {
+                const role = String(currentAuthUser.role || '').trim().toLowerCase();
+                const id = String(currentAuthUser.identifier || currentAuthUser.userId || '').trim().toLowerCase();
+                if (role === 'admin' || VALID_ADMIN_IDS.includes(id)) return true;
+            }
+            return false;
+        }
+
         let isAdminActive = false;
         try {
-            isAdminActive = sessionStorage.getItem('word_search_admin_auth') === 'true' || localStorage.getItem('word_search_admin_auth') === 'true';
+            isAdminActive =
+                sessionStorage.getItem('word_search_admin_auth') === 'true' ||
+                localStorage.getItem('word_search_admin_auth') === 'true' ||
+                sessionStorage.getItem('sni_admin_active') === 'true' ||
+                localStorage.getItem('sni_admin_active') === 'true';
         } catch (e) {
             isAdminActive = false;
         }
@@ -890,7 +917,7 @@
         const stageThemeTitle = document.getElementById('stageThemeTitle');
         const prevStageBtn = document.getElementById('prevStageBtn');
         const nextStageBtn = document.getElementById('nextStageBtn');
-        // const hintBtn removed
+        const hintBtn = document.getElementById('hintBtn');
         const restartBtn = document.getElementById('restartBtn');
         const wordsRemainingEl = document.getElementById('wordsRemaining');
         const wordListContainerEl = document.getElementById('wordListContainer');
@@ -1269,7 +1296,14 @@
 
         logoutBtn.addEventListener('click', () => {
             currentAuthUser = null;
+            isAdminActive = false;
+            maxUnlockedStage = 1;
             safeRemoveStorage('word_search_current_user');
+            try {
+                sessionStorage.removeItem('word_search_admin_auth');
+                localStorage.removeItem('word_search_admin_auth');
+            } catch (e) {}
+            updateAdminUI();
             switchToLoginMode();
             authForm.reset();
             authModal.classList.remove('hidden');
@@ -1362,26 +1396,34 @@
                 }
                 // Unified Single Sign-On check across website (localStorage + cookie fallback)
                 try {
-                    if (!currentAuthUser) {
-                        let unified = JSON.parse(
-                            localStorage.getItem('sni_user_session') ||
-                            localStorage.getItem('sni_current_user') ||
-                            localStorage.getItem('sni_unified_session') ||
-                            'null'
-                        );
-                        if (!unified) {
-                            const cm = document.cookie.split('; ').find(r => r.startsWith('sni_unified_user='));
-                            if (cm) unified = JSON.parse(decodeURIComponent(cm.split('=').slice(1).join('=')));
-                        }
-                        if (unified && (unified.userId || unified.uid)) {
-                            const uid = unified.userId || unified.uid;
-                            const uname = unified.fullName || unified.displayName || unified.name || uid;
+                    let unified = JSON.parse(
+                        localStorage.getItem('sni_user_session') ||
+                        localStorage.getItem('sni_current_user') ||
+                        localStorage.getItem('sni_unified_session') ||
+                        'null'
+                    );
+                    if (!unified) {
+                        const cm = document.cookie.split('; ').find(r => r.startsWith('sni_unified_user='));
+                        if (cm) unified = JSON.parse(decodeURIComponent(cm.split('=').slice(1).join('=')));
+                    }
+                    if (unified && (unified.userId || unified.uid)) {
+                        const uid = unified.userId || unified.uid;
+                        const uname = unified.fullName || unified.displayName || unified.name || uid;
+                        const unifiedRole = unified.role || 'member';
+                        const unifiedIsAdmin =
+                            String(unifiedRole).toLowerCase() === 'admin' ||
+                            VALID_ADMIN_IDS.includes(String(uid).trim().toLowerCase());
+                        if (!currentAuthUser) {
                             currentAuthUser = {
                                 name: uname,
                                 identifier: uid,
-                                maxStage: 1,
-                                role: unified.role || 'member'
+                                maxStage: unifiedIsAdmin ? 1000 : 1,
+                                role: unifiedIsAdmin ? 'admin' : unifiedRole
                             };
+                            safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
+                        } else if (unifiedIsAdmin) {
+                            currentAuthUser.role = 'admin';
+                            currentAuthUser.maxStage = 1000;
                             safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
                         }
                     }
@@ -1401,9 +1443,17 @@
             }
 
             if (currentAuthUser && currentAuthUser.name) {
-                maxUnlockedStage = currentAuthUser.maxStage || 1;
-                currentStage = maxUnlockedStage;
+                const adminMode = isWordSearchAdmin();
+                if (adminMode) {
+                    isAdminActive = true;
+                    maxUnlockedStage = 1000;
+                    currentStage = 1;
+                } else {
+                    maxUnlockedStage = currentAuthUser.maxStage || 1;
+                    currentStage = maxUnlockedStage;
+                }
                 updateUserUI();
+                updateAdminUI();
                 authModal.classList.add('hidden');
                 authModal.style.display = 'none';
                 // Only load default stage if NOT joining a multiplayer link (checkUrlMultiplayerParams handles multiplayer init)
@@ -1411,6 +1461,7 @@
                     loadStage(currentStage);
                 }
             } else {
+                updateAdminUI();
                 switchToLoginMode();
                 authModal.classList.remove('hidden');
                 authModal.style.display = 'flex';
@@ -1746,8 +1797,42 @@
             });
         }
 
-        // Hint Button
-        // hintBtn listener removed
+        // Admin-Only Hint Button
+        let hintClearTimer = null;
+        if (hintBtn) {
+            hintBtn.addEventListener('click', () => {
+                if (!isWordSearchAdmin() || !gameActive) return;
+                const unfound = currentWords.filter(w => !foundWords.has(w));
+                if (unfound.length === 0) return;
+
+                if (hintClearTimer) {
+                    clearTimeout(hintClearTimer);
+                    hintClearTimer = null;
+                }
+                if (!isMouseDown) renderGrid();
+
+                const hintWord = unfound[Math.floor(Math.random() * unfound.length)];
+                const info = placedWordsInfo.find(p => p.word === hintWord);
+                if (info && info.coordinates.length > 0) {
+                    info.coordinates.forEach((coord, idx) => {
+                        const cellEl = puzzleGridEl.querySelector(`[data-row="${coord.r}"][data-col="${coord.c}"]`);
+                        if (!cellEl) return;
+                        if (idx === 0) {
+                            cellEl.classList.add('bg-amber-400', 'text-slate-950', 'ring-2', 'ring-amber-300', 'animate-pulse');
+                            cellEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+                        } else {
+                            cellEl.classList.add('ring-2', 'ring-amber-400', 'bg-amber-400/30', 'animate-pulse');
+                        }
+                    });
+                    playSound('pop');
+                    selectionStatusEl.textContent = `💡 Hint (Admin): First letter of '${hintWord}' highlighted!`;
+                    hintClearTimer = setTimeout(() => {
+                        hintClearTimer = null;
+                        if (!isMouseDown) renderGrid();
+                    }, 3000);
+                }
+            });
+        }
 
         restartBtn.addEventListener('click', () => loadStage(currentStage));
 
@@ -1756,7 +1841,7 @@
             if (currentStage > 1) loadStage(currentStage - 1);
         });
         nextStageBtn.addEventListener('click', () => {
-            if (currentStage < maxUnlockedStage && currentStage < 1000) loadStage(currentStage + 1);
+            if ((isWordSearchAdmin() || currentStage < maxUnlockedStage) && currentStage < 1000) loadStage(currentStage + 1);
         });
 
         // Stage Map Modal (1000 Stages)
@@ -1770,9 +1855,16 @@
 
         function renderStageMapGrid() {
             stageMapGrid.innerHTML = '';
+            const adminUnlocked = isWordSearchAdmin();
+            const stageMapSubtitle = document.getElementById('stageMapSubtitle');
+            if (stageMapSubtitle) {
+                stageMapSubtitle.textContent = adminUnlocked
+                    ? '👑 Admin Access: All 1000 stages unlocked — select any level to play'
+                    : 'Complete stages sequentially to unlock the journey up to level 1000';
+            }
             for (let i = 1; i <= 1000; i++) {
                 const btn = document.createElement('button');
-                const isUnlocked = i <= maxUnlockedStage;
+                const isUnlocked = adminUnlocked || i <= maxUnlockedStage;
                 const isCurrent = i === currentStage;
 
                 btn.className = `h-9 rounded-lg text-[10px] font-bold flex flex-col items-center justify-center transition shadow-xs ${
@@ -1884,8 +1976,23 @@
             const adminActionHeader = document.getElementById('adminActionHeader');
             const adminLoginForm = document.getElementById('adminLoginForm');
             const adminActivePanel = document.getElementById('adminActivePanel');
+            const hintBtnEl = document.getElementById('hintBtn');
+            const adminNow = isWordSearchAdmin();
+            if (adminNow && !isAdminActive) isAdminActive = true;
 
-            if (isAdminActive) {
+            if (hintBtnEl) {
+                if (adminNow) {
+                    hintBtnEl.classList.remove('hidden');
+                    hintBtnEl.classList.add('flex');
+                    hintBtnEl.style.display = 'flex';
+                } else {
+                    hintBtnEl.classList.add('hidden');
+                    hintBtnEl.classList.remove('flex');
+                    hintBtnEl.style.display = 'none';
+                }
+            }
+
+            if (adminNow) {
                 if (adminBtnLabel) adminBtnLabel.textContent = '👑 Admin (Active)';
                 if (adminBadgeOnBoard) adminBadgeOnBoard.classList.remove('hidden');
                 if (adminActionHeader) adminActionHeader.classList.remove('hidden');
@@ -4325,12 +4432,14 @@ function initWordSearchFeatures() {
 
                     if (isGlobalAdmin(id, pass)) {
                         isAdminActive = true;
+                        maxUnlockedStage = 1000;
                         sessionStorage.setItem('word_search_admin_auth', 'true');
                         localStorage.setItem('word_search_admin_auth', 'true');
                         updateAdminUI();
+                        renderStageMapGrid();
                         renderLeaderboard();
                         hideGameModal(adminModal);
-                        alert("👑 Admin login successful! You now have permission to manage and remove players.");
+                        alert("👑 Admin login successful! All 1000 stages & Hint unlocked.");
                     } else {
                         if (adminErrorMsg) {
                             adminErrorMsg.textContent = "Invalid Admin ID or Password. (Accepted: surya11008 / Surya742766.)";
@@ -4347,7 +4456,14 @@ function initWordSearchFeatures() {
                 adminLogoutBtn.addEventListener('click', () => {
                     isAdminActive = false;
                     sessionStorage.removeItem('word_search_admin_auth');
+                    localStorage.removeItem('word_search_admin_auth');
+                    maxUnlockedStage = (currentAuthUser && !VALID_ADMIN_IDS.includes(String(currentAuthUser.identifier || '').toLowerCase()) ? currentAuthUser.maxStage : null) || 1;
+                    if (currentStage > maxUnlockedStage) {
+                        currentStage = maxUnlockedStage;
+                        loadStage(currentStage);
+                    }
                     updateAdminUI();
+                    renderStageMapGrid();
                     renderLeaderboard();
                     hideGameModal(adminModal);
                     alert("Signed out from Admin mode.");

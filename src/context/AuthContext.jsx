@@ -488,6 +488,8 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('live_counter_current_user');
     localStorage.removeItem('wlh_current_user');
     localStorage.removeItem('word_search_current_user');
+    localStorage.removeItem('word_search_admin_auth');
+    sessionStorage.removeItem('word_search_admin_auth');
     try {
       document.cookie = 'sni_unified_user=; Path=/; Max-Age=0';
       document.cookie = 'sni_session_active=; Path=/; Max-Age=0';
