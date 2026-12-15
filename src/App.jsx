@@ -6,6 +6,7 @@ import { PortalProvider } from './context/PortalContext';
 import Navbar from './components/Navbar';
 import MobileBottomNav from './components/MobileBottomNav';
 import Footer from './components/Footer';
+import InstallPopupBanner from './components/InstallPopupBanner';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTopButton from './components/ScrollToTopButton';
 
@@ -178,6 +179,7 @@ function AppRoutes() {
       <ScrollToTopButton />
       <Footer />
       <MobileBottomNav />
+      <InstallPopupBanner />
     </div>
   );
 }
