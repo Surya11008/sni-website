@@ -845,7 +845,7 @@
         <button type="button" onclick="event.stopPropagation(); toggleMultiplayerChat(false)" class="w-6 h-6 rounded-full bg-white/15 hover:bg-rose-500/80 flex items-center justify-center text-xs font-bold" title="Close Chat">&times;</button>
     </div>
 
-    <div id="mpChatDrawer" class="fixed bottom-4 right-4 z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border-2 border-indigo-500/50 rounded-3xl shadow-2xl overflow-hidden hidden flex flex-col transition-all duration-200" style="z-index: 99999; max-height: 520px; height: 450px;">
+    <div id="mpChatDrawer" class="fixed bottom-4 right-4 z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border-2 border-indigo-500/50 rounded-3xl shadow-2xl overflow-hidden hidden flex flex-col transition-opacity duration-150" style="z-index: 99999; max-height: 520px; height: 450px;">
         <!-- Chat Header (Drag handle for Floating Mode + Window Controls) -->
         <div id="mpChatHeaderBar" class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white px-3.5 py-2 flex items-center justify-between shadow-sm cursor-grab active:cursor-grabbing select-none touch-none flex-shrink-0">
             <div class="flex items-center gap-2 min-w-0">
@@ -868,14 +868,14 @@
         </div>
 
         <!-- Chat Messages Container -->
-        <div id="mpChatMessages" class="flex-1 min-h-[48px] p-2.5 sm:p-3 overflow-y-auto space-y-2 bg-slate-50 dark:bg-slate-950/70 text-xs">
+        <div id="mpChatMessages" class="flex-1 min-h-0 p-2.5 sm:p-3 overflow-y-auto space-y-2 bg-slate-50 dark:bg-slate-950/70 text-xs">
             <div id="mpChatEmptyNotice" class="text-center text-slate-400 text-[11px] py-2">
                 🤝 Say hi to your game partner with messages &amp; emojis!
             </div>
         </div>
 
         <!-- Quick 1-Tap Emojis Strip -->
-        <div class="px-2 py-1.5 bg-slate-100 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex items-center gap-1 overflow-x-auto scrollbar-none flex-shrink-0">
+        <div id="mpChatQuickStrip" class="px-2 py-1.5 bg-slate-100 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex items-center gap-1 overflow-x-auto scrollbar-none flex-shrink-0">
             <button type="button" onclick="sendQuickEmoji('👍')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">👍</button>
             <button type="button" onclick="sendQuickEmoji('❤️')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">❤️</button>
             <button type="button" onclick="sendQuickEmoji('🔥')" class="text-sm px-1.5 py-0.5 hover:scale-125 transition">🔥</button>
@@ -5244,9 +5244,15 @@ window.hostStartFunnyBattleNow = function() {
 
             const box = getChatViewportBox();
             const isKeyboardTight = box.height < 430;
+            const emojiPanel = document.getElementById('chatEmojiPickerPanel');
+            const quickStrip = document.getElementById('mpChatQuickStrip');
+            const emojiPanelOpen = emojiPanel && !emojiPanel.classList.contains('hidden');
 
+            if (quickStrip) {
+                quickStrip.style.display = (isKeyboardTight && emojiPanelOpen) ? 'none' : 'flex';
+            }
             if (emojiGrid) {
-                emojiGrid.style.maxHeight = isKeyboardTight ? '78px' : '160px';
+                emojiGrid.style.maxHeight = isKeyboardTight ? Math.max(54, Math.floor(box.height * 0.24)) + 'px' : '160px';
             }
 
             if (isChatMinimized) {
@@ -5426,7 +5432,7 @@ window.hostStartFunnyBattleNow = function() {
                 isChatFloatingCustom = true;
                 offsetX = clientX - rect.left;
                 offsetY = clientY - rect.top;
-                drawer.classList.remove('transition-all', 'duration-200', 'bottom-4', 'right-4');
+                drawer.classList.remove('transition-opacity', 'duration-150', 'bottom-4', 'right-4');
                 drawer.style.right = 'auto';
                 drawer.style.bottom = 'auto';
                 drawer.style.left = rect.left + 'px';
@@ -5454,7 +5460,7 @@ window.hostStartFunnyBattleNow = function() {
             const endDrag = () => {
                 if (!dragging) return;
                 dragging = false;
-                drawer.classList.add('transition-all', 'duration-200');
+                drawer.classList.add('transition-opacity', 'duration-150');
             };
 
             header.addEventListener('mousedown', (e) => {
