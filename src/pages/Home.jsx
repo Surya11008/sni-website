@@ -20,6 +20,7 @@ import {
   Play,
   Pause,
   ArrowLeft,
+  ArrowRight,
   Sparkles,
 } from 'lucide-react';
 
@@ -109,7 +110,9 @@ export default function Home() {
   // Modal State
   const [isHeroModalOpen, setIsHeroModalOpen] = useState(false);
   const isHeroModalOpenRef = useRef(false);
-  isHeroModalOpenRef.current = isHeroModalOpen;
+  useEffect(() => {
+    isHeroModalOpenRef.current = isHeroModalOpen;
+  }, [isHeroModalOpen]);
   const [heroForm, setHeroForm] = useState(() => ({
     bgImages: [...heroSettings.bgImages],
     slideInterval: heroSettings.slideInterval || 4500,

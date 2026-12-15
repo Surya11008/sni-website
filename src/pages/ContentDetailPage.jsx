@@ -110,7 +110,9 @@ export default function ContentDetailPage() {
   const [showEmbedDrawer, setShowEmbedDrawer] = useState(false);
   const viewIncrementedForIdRef = useRef(null);
   const isEditingRef = useRef(isEditing);
-  isEditingRef.current = isEditing;
+  useEffect(() => {
+    isEditingRef.current = isEditing;
+  }, [isEditing]);
 
   const isAdmin =
     (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&

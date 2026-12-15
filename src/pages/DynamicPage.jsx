@@ -180,14 +180,11 @@ export default function DynamicPage() {
   // Initialize pageInfo synchronously on frame 1
   const pageInfo = (getPageInfo ? getPageInfo(categorySlug, pageSlug) : null) || { category: null, page: null };
 
-  const allAvailablePagesRef = useRef(allAvailablePages);
-  allAvailablePagesRef.current = allAvailablePages;
-
   // Recursively gather all descendant subpage slugs under a page for folder hierarchy aggregation
   const getDescendantSlugs = (parentSlug) => {
     if (!parentSlug) return [];
-    const pagesList = allAvailablePagesRef.current || [];
-    const result = [pageSlug ? parentSlug : parentSlug];
+    const pagesList = allAvailablePages || [];
+    const result = [parentSlug];
     const queue = [parentSlug];
     while (queue.length > 0) {
       const curr = queue.shift();
@@ -403,26 +400,7 @@ export default function DynamicPage() {
       userProfile?.email === 'surya11008@sni.org.in' ||
       userProfile?.email === 'admin@sni.org.in');
 
-  // Load category and page definitions from real-time portalStructure
-  useEffect(() => {
-    setActiveArticle(null);
-    setSelectedCalendarDate(null);
-    setCalendarDateRange('all');
-    setCalendarEventType('all');
-    if (pageSlug === 'schedule') {
-      setViewMode('calendar');
-    } else if (['new-updates', 'events'].includes(pageSlug)) {
-      setViewMode('list');
-    }
-
-    const searchParams = new URLSearchParams(location.search);
-    if (isAdmin && (searchParams.get('new') === 'true' || searchParams.get('create') === 'true' || location.state?.openCreate)) {
-      handleOpenAddForm();
-    } else {
-      setIsFormOpen(false);
-    }
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [categorySlug, pageSlug, portalStructure, isAdmin]);
+  // Navigation & initial URL create-mode reset handled after handleOpenAddForm declaration below
 
   const descendantSlugsKey = pageSlug ? getDescendantSlugs(pageSlug).join('|') : '';
 
@@ -503,6 +481,27 @@ export default function DynamicPage() {
     window.scrollTo({ top: 350, behavior: 'smooth' });
   };
 
+  // Load category and page definitions from real-time portalStructure
+  useEffect(() => {
+    setActiveArticle(null);
+    setSelectedCalendarDate(null);
+    setCalendarDateRange('all');
+    setCalendarEventType('all');
+    if (pageSlug === 'schedule') {
+      setViewMode('calendar');
+    } else if (['new-updates', 'events'].includes(pageSlug)) {
+      setViewMode('list');
+    }
+
+    const searchParams = new URLSearchParams(location.search);
+    if (isAdmin && (searchParams.get('new') === 'true' || searchParams.get('create') === 'true' || location.state?.openCreate)) {
+      handleOpenAddForm();
+    } else {
+      setIsFormOpen(false);
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [categorySlug, pageSlug, portalStructure, isAdmin]);
+
   // Direct media uploader supporting all image and video formats
   const handleDynamicMediaUpload = (e) => {
     const file = e.target.files?.[0];
@@ -567,14 +566,11 @@ export default function DynamicPage() {
     window.scrollTo({ top: 350, behavior: 'smooth' });
   };
 
-  // Toggle Pin to Top
+  // Toggle Pin to Top (live Firestore listener updates contents immediately)
   const handleTogglePin = async (itemId, currentPinned, e) => {
     if (e) e.stopPropagation();
     try {
       const newPinned = !currentPinned;
-      setContents((prev) =>
-        prev.map((item) => (item.id === itemId ? { ...item, isPinned: newPinned } : item))
-      );
       await updateDoc(doc(db, 'page_contents', itemId), {
         isPinned: newPinned,
         updatedAt: serverTimestamp(),
