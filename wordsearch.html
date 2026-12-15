@@ -972,6 +972,11 @@
         }
 
         function isWordSearchAdmin() {
+            try {
+                if (sessionStorage.getItem('word_search_admin_suppressed') === 'true') {
+                    return false;
+                }
+            } catch (e) {}
             if (isAdminActive) return true;
             try {
                 if (
@@ -993,11 +998,13 @@
 
         let isAdminActive = false;
         try {
-            isAdminActive =
+            const suppressed = sessionStorage.getItem('word_search_admin_suppressed') === 'true';
+            isAdminActive = !suppressed && (
                 sessionStorage.getItem('word_search_admin_auth') === 'true' ||
                 localStorage.getItem('word_search_admin_auth') === 'true' ||
                 sessionStorage.getItem('sni_admin_active') === 'true' ||
-                localStorage.getItem('sni_admin_active') === 'true';
+                localStorage.getItem('sni_admin_active') === 'true'
+            );
         } catch (e) {
             isAdminActive = false;
         }
@@ -1280,6 +1287,7 @@
             // 1. CHECK ADMIN FIRST
             if (isGlobalAdmin(identifier, password)) {
                 isAdminActive = true;
+                try { sessionStorage.removeItem('word_search_admin_suppressed'); } catch(e) {}
                 sessionStorage.setItem('word_search_admin_auth', 'true');
                 localStorage.setItem('word_search_admin_auth', 'true');
                 currentAuthUser = {
@@ -1429,15 +1437,23 @@
 
         if (guestPlayBtn) {
             guestPlayBtn.addEventListener('click', () => {
+                isAdminActive = false;
+                try {
+                    sessionStorage.setItem('word_search_admin_suppressed', 'true');
+                    sessionStorage.removeItem('word_search_admin_auth');
+                    localStorage.removeItem('word_search_admin_auth');
+                } catch (e) {}
                 currentAuthUser = {
                     identifier: 'guest',
                     name: 'Guest Player',
-                    maxStage: 1
+                    maxStage: 1,
+                    role: 'guest'
                 };
                 safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
                 maxUnlockedStage = 1;
                 currentStage = 1;
                 updateUserUI();
+                updateAdminUI();
                 authModal.classList.add('hidden');
                 authModal.style.display = 'none';
                 switchToLoginMode();
@@ -1452,6 +1468,7 @@
             maxUnlockedStage = 1;
             safeRemoveStorage('word_search_current_user');
             try {
+                sessionStorage.setItem('word_search_admin_suppressed', 'true');
                 sessionStorage.removeItem('word_search_admin_auth');
                 localStorage.removeItem('word_search_admin_auth');
             } catch (e) {}
@@ -5250,6 +5267,7 @@ function initWordSearchFeatures() {
                     if (isGlobalAdmin(id, pass)) {
                         isAdminActive = true;
                         maxUnlockedStage = 1000;
+                        try { sessionStorage.removeItem('word_search_admin_suppressed'); } catch(e) {}
                         sessionStorage.setItem('word_search_admin_auth', 'true');
                         localStorage.setItem('word_search_admin_auth', 'true');
                         updateAdminUI();
@@ -5272,6 +5290,7 @@ function initWordSearchFeatures() {
             if (adminLogoutBtn) {
                 adminLogoutBtn.addEventListener('click', () => {
                     isAdminActive = false;
+                    try { sessionStorage.setItem('word_search_admin_suppressed', 'true'); } catch(e) {}
                     sessionStorage.removeItem('word_search_admin_auth');
                     localStorage.removeItem('word_search_admin_auth');
                     maxUnlockedStage = (currentAuthUser && !VALID_ADMIN_IDS.includes(String(currentAuthUser.identifier || '').toLowerCase()) ? currentAuthUser.maxStage : null) || 1;

@@ -32,12 +32,18 @@ export default function EcosystemAppPage() {
   }
 
   let resolvedIframeSrc = app.iframeSrc;
-  if (!app.isExternalHost && location.search) {
-    const incoming = new URLSearchParams(location.search);
+  if (!app.isExternalHost) {
     const [basePath, baseQuery = ''] = app.iframeSrc.split('?');
     const merged = new URLSearchParams(baseQuery);
-    incoming.forEach((val, key) => merged.set(key, val));
-    resolvedIframeSrc = `${basePath}?${merged.toString()}`;
+    if (location.search) {
+      const incoming = new URLSearchParams(location.search);
+      incoming.forEach((val, key) => merged.set(key, val));
+    }
+    if (typeof __SNI_BUILD_VERSION__ !== 'undefined' && !merged.has('v')) {
+      merged.set('v', __SNI_BUILD_VERSION__);
+    }
+    const qs = merged.toString();
+    resolvedIframeSrc = qs ? `${basePath}?${qs}` : basePath;
   }
 
   return (

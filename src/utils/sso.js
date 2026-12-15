@@ -28,6 +28,7 @@ export const syncSSOSession = (currentUser, userProfile) => {
     localStorage.setItem('word_search_current_user', serialized);
 
     if (userProfile?.role === 'admin') {
+      sessionStorage.removeItem('word_search_admin_suppressed');
       localStorage.setItem('sni_admin_active', 'true');
       sessionStorage.setItem('sni_admin_active', 'true');
       localStorage.setItem('word_search_admin_auth', 'true');
