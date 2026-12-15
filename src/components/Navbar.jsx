@@ -340,6 +340,7 @@ export default function Navbar() {
         url: `/app/${app.slug}`,
         icon: app.icon,
         color: app.color,
+        fullBleed: Boolean(app.fullBleed),
         external: false,
       })),
     []
@@ -559,7 +560,7 @@ export default function Navbar() {
                                       className="flex items-center gap-2 p-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-slate-300 shadow-2xs text-left transition cursor-pointer group"
                                     >
                                       <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${svc.color}`}>
-                                        <IconComp className="w-3.5 h-3.5" />
+                                        <IconComp className={svc.fullBleed ? 'w-6 h-6' : 'w-3.5 h-3.5'} />
                                       </div>
                                       <span className="text-[11.5px] font-semibold text-slate-800 group-hover:text-slate-950 truncate flex-1">
                                         {svc.name}

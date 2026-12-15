@@ -1,4 +1,7 @@
-import { Sparkles, Award, ClipboardCheck, BookOpen, Video, Search } from 'lucide-react';
+import { Sparkles, ClipboardCheck, BookOpen, Video, Search } from 'lucide-react';
+import ExamIcon from '../components/ExamIcon';
+
+export { ExamIcon };
 
 export const ECOSYSTEM_APPS = [
   {
@@ -11,12 +14,13 @@ export const ECOSYSTEM_APPS = [
     isExternalHost: true,
   },
   {
-    slug: 'eva-portal',
-    name: 'Eva Portal',
-    iframeSrc: 'https://eva.sni.org.in',
-    standaloneUrl: 'https://eva.sni.org.in',
-    icon: Award,
-    color: 'text-indigo-600 bg-indigo-50',
+    slug: 'exam',
+    name: 'Exam',
+    iframeSrc: 'https://exam.sni.org.in',
+    standaloneUrl: 'https://exam.sni.org.in',
+    icon: ExamIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
     isExternalHost: true,
   },
   {
@@ -67,7 +71,7 @@ export function resolveEcosystemRoute(url = '') {
   if (!normalized) return null;
   if (normalized.startsWith('/app/')) return normalized;
   if (normalized.includes('star.sni.org.in')) return '/app/star-galaxy';
-  if (normalized.includes('eva.sni.org.in')) return '/app/eva-portal';
+  if (normalized.includes('exam.sni.org.in')) return '/app/exam';
   if (normalized.includes('/evaluation')) return '/app/evaluation';
   if (normalized.includes('diary')) return '/app/diary';
   if (normalized.includes('videos')) return '/app/videos';

@@ -2,7 +2,7 @@ import { resolveEcosystemRoute } from '../config/ecosystemApps';
 
 /**
  * Preserves unified SSO state across SNI web applications
- * (Diary, Evaluation, Word Search, Videos, and eva.sni.org.in)
+ * (Diary, Evaluation, Word Search, Videos, and exam.sni.org.in)
  */
 export const syncSSOSession = (currentUser, userProfile) => {
   if (!currentUser) return;

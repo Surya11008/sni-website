@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
+import { ExamIcon } from '../config/ecosystemApps';
 import {
   ArrowRight,
   BookOpen,
@@ -12,7 +13,6 @@ import {
   ExternalLink,
   FileText,
   Flame,
-  Globe,
   Music,
   Play,
   Sparkles,
@@ -196,11 +196,11 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       icon: Sparkles,
     },
     {
-      title: 'Eva Portal',
-      desc: 'Access connected Eva ministry workflows, member resources, and community announcements.',
-      url: '/app/eva-portal',
+      title: 'Exam',
+      desc: 'Access online exams, assessments, results, and study evaluations at exam.sni.org.in.',
+      url: '/app/exam',
       external: false,
-      icon: Globe,
+      icon: ExamIcon,
     },
     {
       title: 'Gospel Diary',
