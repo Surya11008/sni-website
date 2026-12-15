@@ -11,27 +11,9 @@
     <title>Videos | SNI</title>
     <link rel="icon" type="image/png" sizes="32x32" href="Images/favicon-32.png">
     <link rel="stylesheet" href="site-pages.css">
+    <script>if(window.top===window.self&&!location.search.includes('embed=1')){location.replace('/app/videos'+location.hash);}</script>
 </head>
-<body>
-    <header class="site-header">
-        <a class="site-logo" href="index.html#home">
-            <img src="Images/sni-logo.png" alt="">
-            <span><strong>SNI</strong><small>S NATURAL INTELLIGENCE</small></span>
-        </a>
-        <nav class="site-nav" aria-label="Main navigation">
-            <a href="index.html#home">Home</a>
-            <a href="index.html#about">About</a>
-            <a href="index.html#services">Services</a>
-            <a href="index.html#contact">Contact</a>
-            <button class="site-search-link" id="site-global-search-btn" type="button" aria-label="Search site">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
-            </button>
-            <button class="site-install-button" id="site-install-button" type="button" aria-label="Install SNI as an app" hidden>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path></svg>
-                <span>Install</span>
-            </button>
-        </nav>
-    </header>
+<body style="padding-top:0">
     <main class="app-main">
         <div class="app-heading">
             <div>
@@ -93,7 +75,6 @@
         <p class="video-message" id="video-message" role="status">Loading videos…</p>
         <div class="video-grid" id="video-grid"></div>
     </main>
-    <footer class="site-footer">© 2026 S Natural Intelligence (SNI). All Rights Reserved. <a href="index.html">Home</a></footer>
     <script src="site-shell.js"></script>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
