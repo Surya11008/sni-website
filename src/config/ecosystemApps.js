@@ -1,8 +1,9 @@
 import { Sparkles, ClipboardCheck, BookOpen, Video, Search } from 'lucide-react';
 import ExamIcon from '../components/ExamIcon';
 import CountIcon from '../components/CountIcon';
+import GameIcon from '../components/GameIcon';
 
-export { ExamIcon, CountIcon };
+export { ExamIcon, CountIcon, GameIcon };
 
 export const ECOSYSTEM_APPS = [
   {
@@ -61,6 +62,17 @@ export const ECOSYSTEM_APPS = [
     isExternalHost: false,
   },
   {
+    slug: 'game',
+    name: 'Game',
+    iframeSrc: 'https://game.sni.org.in/?embed=1',
+    standaloneUrl: 'https://game.sni.org.in',
+    icon: GameIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
+    isExternalHost: true,
+    forwardQueryParams: true,
+  },
+  {
     slug: 'count',
     name: 'Count',
     iframeSrc: 'https://count.sni.org.in',
@@ -86,6 +98,8 @@ export function resolveEcosystemRoute(url = '') {
   if (normalized.includes('/evaluation')) return '/app/evaluation';
   if (normalized.includes('diary')) return '/app/diary';
   if (normalized.includes('videos')) return '/app/videos';
+  if (normalized.includes('game.sni.org.in/wordsearch')) return '/app/wordsearch';
+  if (normalized.includes('game.sni.org.in')) return '/app/game';
   if (normalized.includes('wordsearch')) return '/app/wordsearch';
   if (normalized.includes('count.sni.org.in')) return '/app/count';
   return null;

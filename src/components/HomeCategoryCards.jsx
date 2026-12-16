@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
-import { ExamIcon, CountIcon } from '../config/ecosystemApps';
+import { ExamIcon, CountIcon, GameIcon } from '../config/ecosystemApps';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   ArrowRight,
@@ -223,6 +223,14 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/count',
       external: true,
       icon: CountIcon,
+      fullBleed: true,
+    },
+    {
+      title: 'Game',
+      desc: 'Play Word Search (1000 Stages) & upcoming interactive SNI games at game.sni.org.in.',
+      url: '/app/game',
+      external: true,
+      icon: GameIcon,
       fullBleed: true,
     },
   ];

@@ -60,14 +60,14 @@ export default function EcosystemAppPage() {
   }
 
   let resolvedIframeSrc = app.iframeSrc;
-  if (!app.isExternalHost) {
+  if (!app.isExternalHost || app.forwardQueryParams) {
     const [basePath, baseQuery = ''] = app.iframeSrc.split('?');
     const merged = new URLSearchParams(baseQuery);
     if (location.search) {
       const incoming = new URLSearchParams(location.search);
       incoming.forEach((val, key) => merged.set(key, val));
     }
-    if (typeof __SNI_BUILD_VERSION__ !== 'undefined' && !merged.has('v')) {
+    if (!app.isExternalHost && typeof __SNI_BUILD_VERSION__ !== 'undefined' && !merged.has('v')) {
       merged.set('v', __SNI_BUILD_VERSION__);
     }
     const qs = merged.toString();

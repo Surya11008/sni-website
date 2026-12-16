@@ -33,6 +33,18 @@ export const syncSSOSession = (currentUser, userProfile) => {
       sessionStorage.setItem('sni_admin_active', 'true');
       localStorage.setItem('word_search_admin_auth', 'true');
     }
+
+    // Keep cross-subdomain SSO cookie synced across *.sni.org.in (e.g. game.sni.org.in, count.sni.org.in)
+    const cookiePayload = encodeURIComponent(serialized);
+    const maxAge = 365 * 24 * 60 * 60;
+    const isSniHost = typeof window !== 'undefined' && window.location.hostname.endsWith('sni.org.in');
+    if (isSniHost) {
+      document.cookie = `sni_unified_user=${cookiePayload}; Domain=.sni.org.in; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`;
+      document.cookie = `sni_session_active=true; Domain=.sni.org.in; Path=/; Max-Age=${maxAge}; SameSite=Lax; Secure`;
+    } else {
+      document.cookie = `sni_unified_user=${cookiePayload}; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
+      document.cookie = `sni_session_active=true; Path=/; Max-Age=${maxAge}; SameSite=Lax`;
+    }
   } catch (err) {
     console.warn('Unable to write SSO local storage keys:', err);
   }
