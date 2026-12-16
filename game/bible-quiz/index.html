@@ -595,18 +595,26 @@
         list.innerHTML = '';
 
         activeQuestions.forEach((qItem, idx) => {
-          const [qText, opts, _ans, hintText, verseNum] = qItem;
+          const [qText, opts, ans, hintText, verseNum] = qItem;
           const card = document.createElement('article');
           card.id = `q-card-${idx}`;
           card.className = 'rounded-3xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-lg space-y-3.5 transition';
 
           const hintHtml = admin
-            ? `<div class="pt-1">
-                 <button type="button" class="admin-hint-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition" data-qidx="${idx}">
-                   💡 Hint (Admin)
-                 </button>
-                 <div id="admin-hint-box-${idx}" class="hidden mt-2 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-200 telugu-text">
-                   ${escapeHtml(hintText)} <span class="opacity-70">(Ref v.${verseNum || 1})</span>
+            ? `<div class="pt-1 space-y-2">
+                 <div class="flex flex-wrap items-center gap-2">
+                   <button type="button" class="admin-toggle-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition" data-target="admin-hint-box-${idx}">
+                     💡 Hint (Admin)
+                   </button>
+                   <button type="button" class="admin-toggle-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-extrabold transition" data-target="admin-ans-box-${idx}">
+                     ✅ Answer (Admin)
+                   </button>
+                 </div>
+                 <div id="admin-hint-box-${idx}" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-200 telugu-text">
+                   💡 ${escapeHtml(hintText)} <span class="opacity-70">(Ref v.${verseNum || 1})</span>
+                 </div>
+                 <div id="admin-ans-box-${idx}" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-500/35 px-3 py-2 text-xs font-extrabold text-emerald-300 telugu-text">
+                   ✅ Answer: ${LETTERS[ans]}) ${escapeHtml(opts[ans])}
                  </div>
                </div>`
             : '';
@@ -658,12 +666,12 @@
           });
         });
 
-        // Admin inline hint buttons
-        list.querySelectorAll('.admin-hint-btn').forEach((btn) => {
+        // Admin inline hint & answer toggle buttons
+        list.querySelectorAll('.admin-toggle-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             playClickSound();
-            const qi = btn.getAttribute('data-qidx');
-            const box = document.getElementById(`admin-hint-box-${qi}`);
+            const targetId = btn.getAttribute('data-target');
+            const box = targetId ? document.getElementById(targetId) : null;
             if (box) box.classList.toggle('hidden');
           });
         });
