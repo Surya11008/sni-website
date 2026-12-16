@@ -95,12 +95,17 @@
             <svg id="themeMoon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
           </button>
 
-          <div id="userChip" class="hidden items-center gap-2 pl-2 pr-3 py-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-            <div id="userChipAvatar" class="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-xs font-extrabold flex items-center justify-center">U</div>
-            <div class="leading-tight">
-              <div id="userChipName" class="text-xs font-bold text-slate-800 dark:text-slate-100">Player</div>
-              <div id="userChipRole" class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">Member</div>
+          <button id="hubLoginBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white shadow-md transition">
+            <span>Sign In</span>
+          </button>
+
+          <div id="userChip" class="hidden items-center gap-2 pl-2 pr-2 py-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div id="userChipAvatar" class="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-xs font-extrabold flex items-center justify-center overflow-hidden">U</div>
+            <div class="leading-tight pr-1">
+              <div id="userChipName" class="text-xs font-bold text-slate-800 dark:text-slate-100 max-w-[120px] truncate">Player</div>
+              <div id="userChipRole" class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">Player</div>
             </div>
+            <button id="hubLogoutBtn" type="button" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-slate-700 dark:text-slate-200 transition" title="Log Out">Logout</button>
           </div>
         </div>
       </div>
@@ -196,6 +201,55 @@
       </div>
     </div>
 
+    <!-- Game Member Login Modal (Google + Name & Optional Password) -->
+    <div id="hubAuthModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 items-center justify-center p-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 sm:p-8 max-w-md w-full border border-indigo-500/30 relative">
+        <button id="closeHubAuthModalBtn" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xl font-bold transition" aria-label="Close">&times;</button>
+
+        <div class="flex justify-center mb-4">
+          <img src="./icon.svg" alt="Game" class="w-16 h-16 rounded-2xl shadow-lg border border-indigo-400/30" />
+        </div>
+        <h2 class="text-2xl font-extrabold text-center text-slate-900 dark:text-white mb-1">Welcome to Game</h2>
+        <p class="text-center text-xs text-slate-500 dark:text-slate-400 mb-6">Sign in with Google or your Name to save progress across games</p>
+
+        <button id="hubGoogleLoginBtn" type="button" class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 font-bold text-sm shadow-sm transition active:scale-[0.99]">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <div class="relative my-5 flex items-center">
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+          <span class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">or continue with Name</span>
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+        </div>
+
+        <form id="hubAuthForm" class="space-y-3.5">
+          <div>
+            <label for="hubAuthName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name</label>
+            <input type="text" id="hubAuthName" required autocomplete="name" placeholder="Enter your name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="hubAuthPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Password <span class="text-slate-400 font-normal">(Optional)</span></label>
+            </div>
+            <input type="password" id="hubAuthPassword" autocomplete="current-password" placeholder="Optional password to protect your name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+            <p class="text-[11px] text-slate-400 mt-1">Leave blank for instant Name login, or add a password to protect &amp; sync your name.</p>
+          </div>
+          <div id="hubAuthError" class="hidden text-rose-500 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
+          <button id="hubAuthSubmitBtn" type="submit" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3.5 rounded-xl shadow-lg transition transform active:scale-95 text-sm">
+            Continue with Name
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="./games-catalog.js"></script>
     <script>
       (function () {
@@ -227,41 +281,338 @@
           });
         }
 
-        // Read unified SNI user from localStorage or .sni.org.in SSO cookie
-        function loadSniUserChip() {
+        // Game Member Session & Login (Google + Name & Optional Password)
+        const GAME_FIREBASE_CONFIG = {
+          apiKey: "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI",
+          authDomain: "sni-org-in.firebaseapp.com",
+          projectId: "sni-org-in",
+          storageBucket: "sni-org-in.firebasestorage.app",
+          messagingSenderId: "717850324141",
+          appId: "1:717850324141:web:17280789950030ea386a24"
+        };
+        const FIREBASE_PROJECT = GAME_FIREBASE_CONFIG.projectId;
+        const FIREBASE_API_KEY = GAME_FIREBASE_CONFIG.apiKey;
+
+        function getGameFirebaseAuth() {
+          try {
+            if (!window.firebase) return null;
+            if (!firebase.apps || !firebase.apps.length) {
+              firebase.initializeApp(GAME_FIREBASE_CONFIG);
+            }
+            return firebase.auth();
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function hashGamePassword(nameKey, password) {
+          const input = 'sni_game_v1:' + String(nameKey || '').trim().toLowerCase() + ':' + String(password || '');
+          let h1 = 0x811c9dc5;
+          let h2 = 0x9e3779b9;
+          for (let i = 0; i < input.length; i++) {
+            const c = input.charCodeAt(i);
+            h1 ^= c;
+            h1 = Math.imul(h1, 0x01000193);
+            h2 ^= (c + i);
+            h2 = Math.imul(h2, 0x85ebca6b);
+          }
+          return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+        }
+
+        async function fetchGamePlayerDoc(docSlug) {
+          try {
+            const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${encodeURIComponent(docSlug)}?key=${FIREBASE_API_KEY}`;
+            const res = await fetch(url);
+            if (!res.ok) return null;
+            const doc = await res.json();
+            const f = doc.fields || {};
+            return {
+              identifier: f.identifier?.stringValue || docSlug,
+              name: f.name?.stringValue || '',
+              email: f.email?.stringValue || '',
+              photoURL: f.photoURL?.stringValue || '',
+              authProvider: f.authProvider?.stringValue || 'name',
+              passwordHash: f.passwordHash?.stringValue || '',
+              maxStage: parseInt(f.maxStage?.integerValue || '1', 10) || 1
+            };
+          } catch (e) {
+            return null;
+          }
+        }
+
+        async function fetchLeaderboardStage(docSlug) {
+          try {
+            const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${encodeURIComponent(docSlug)}?key=${FIREBASE_API_KEY}`;
+            const res = await fetch(url);
+            if (!res.ok) return 1;
+            const doc = await res.json();
+            return parseInt(doc.fields?.maxStage?.integerValue || '1', 10) || 1;
+          } catch (e) {
+            return 1;
+          }
+        }
+
+        async function upsertGamePlayerDoc(player) {
+          if (!player || !player.identifier) return;
+          const safeDocId = encodeURIComponent(player.identifier.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_'));
+          const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${safeDocId}?key=${FIREBASE_API_KEY}`;
+          try {
+            const fields = {
+              identifier: { stringValue: player.identifier },
+              name: { stringValue: player.name || 'Player' },
+              email: { stringValue: player.email || '' },
+              photoURL: { stringValue: player.photoURL || '' },
+              authProvider: { stringValue: player.authProvider || 'name' },
+              hasPassword: { booleanValue: Boolean(player.passwordHash) },
+              passwordHash: { stringValue: player.passwordHash || '' },
+              maxStage: { integerValue: String(parseInt(player.maxStage || 1, 10) || 1) },
+              updatedAt: { stringValue: new Date().toISOString() }
+            };
+            await fetch(url, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ fields })
+            });
+          } catch (e) {}
+        }
+
+        function saveGameSession(sessionObj) {
+          try {
+            localStorage.setItem('game_player_session', JSON.stringify(sessionObj));
+            localStorage.setItem('word_search_current_user', JSON.stringify(sessionObj));
+          } catch (e) {}
+        }
+
+        function loadGameUserChip() {
           let user = null;
           try {
-            user = JSON.parse(
+            const raw = JSON.parse(
+              localStorage.getItem('game_player_session') ||
               localStorage.getItem('word_search_current_user') ||
-              localStorage.getItem('sni_user_session') ||
-              localStorage.getItem('sni_unified_session') ||
               'null'
             );
+            if (raw && (raw.authProvider || raw.role === 'admin' || raw.role === 'guest')) {
+              user = raw;
+            }
           } catch (e) {}
-          if (!user) {
-            try {
-              const cm = document.cookie.split('; ').find((r) => r.startsWith('sni_unified_user='));
-              if (cm) user = JSON.parse(decodeURIComponent(cm.split('=').slice(1).join('=')));
-            } catch (e) {}
-          }
-          if (user && (user.userId || user.uid || user.identifier || user.name || user.fullName)) {
-            const name = user.fullName || user.displayName || user.name || user.userId || user.uid || 'Player';
-            const id = String(user.userId || user.uid || user.identifier || '').toLowerCase();
-            const isAdmin = String(user.role || '').toLowerCase() === 'admin' || id === 'surya11008' || id === 'admin';
-            const chip = document.getElementById('userChip');
-            const avatar = document.getElementById('userChipAvatar');
-            const nameEl = document.getElementById('userChipName');
-            const roleEl = document.getElementById('userChipRole');
-            if (chip && avatar && nameEl && roleEl) {
-              avatar.textContent = name.charAt(0).toUpperCase();
-              nameEl.textContent = name;
-              roleEl.textContent = isAdmin ? 'Admin' : 'SNI Member';
+
+          const loginBtn = document.getElementById('hubLoginBtn');
+          const chip = document.getElementById('userChip');
+          const avatar = document.getElementById('userChipAvatar');
+          const nameEl = document.getElementById('userChipName');
+          const roleEl = document.getElementById('userChipRole');
+
+          if (user && user.name) {
+            const name = user.name || 'Player';
+            const roleLabel =
+              user.role === 'admin' ? 'Admin' :
+              user.authProvider === 'google' ? 'Google Account' :
+              user.role === 'guest' ? 'Guest' : 'Player';
+            if (avatar) {
+              if (user.photoURL) {
+                avatar.innerHTML = `<img src="${user.photoURL}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer" />`;
+              } else {
+                avatar.textContent = name.charAt(0).toUpperCase();
+              }
+            }
+            if (nameEl) nameEl.textContent = name;
+            if (roleEl) roleEl.textContent = roleLabel;
+            if (chip) {
               chip.classList.remove('hidden');
               chip.classList.add('flex');
             }
+            if (loginBtn) loginBtn.classList.add('hidden');
+          } else {
+            if (chip) {
+              chip.classList.add('hidden');
+              chip.classList.remove('flex');
+            }
+            if (loginBtn) loginBtn.classList.remove('hidden');
           }
         }
-        loadSniUserChip();
+        loadGameUserChip();
+
+        const hubAuthModal = document.getElementById('hubAuthModal');
+        const hubLoginBtn = document.getElementById('hubLoginBtn');
+        const hubLogoutBtn = document.getElementById('hubLogoutBtn');
+        const closeHubAuthModalBtn = document.getElementById('closeHubAuthModalBtn');
+        const hubGoogleLoginBtn = document.getElementById('hubGoogleLoginBtn');
+        const hubAuthForm = document.getElementById('hubAuthForm');
+        const hubAuthName = document.getElementById('hubAuthName');
+        const hubAuthPassword = document.getElementById('hubAuthPassword');
+        const hubAuthError = document.getElementById('hubAuthError');
+        const hubAuthSubmitBtn = document.getElementById('hubAuthSubmitBtn');
+
+        function showHubAuthError(msg) {
+          if (!hubAuthError) return;
+          hubAuthError.textContent = msg;
+          hubAuthError.classList.remove('hidden');
+        }
+        function hideHubAuthError() {
+          if (!hubAuthError) return;
+          hubAuthError.textContent = '';
+          hubAuthError.classList.add('hidden');
+        }
+        function openHubAuthModal() {
+          hideHubAuthError();
+          if (hubAuthModal) {
+            hubAuthModal.classList.remove('hidden');
+            hubAuthModal.classList.add('flex');
+          }
+        }
+        function closeHubAuthModal() {
+          if (hubAuthModal) {
+            hubAuthModal.classList.add('hidden');
+            hubAuthModal.classList.remove('flex');
+          }
+        }
+
+        if (hubLoginBtn) hubLoginBtn.addEventListener('click', openHubAuthModal);
+        if (closeHubAuthModalBtn) closeHubAuthModalBtn.addEventListener('click', closeHubAuthModal);
+        if (hubAuthModal) {
+          hubAuthModal.addEventListener('click', (e) => {
+            if (e.target === hubAuthModal) closeHubAuthModal();
+          });
+        }
+        if (hubAuthName) hubAuthName.addEventListener('input', hideHubAuthError);
+        if (hubAuthPassword) hubAuthPassword.addEventListener('input', hideHubAuthError);
+
+        if (hubLogoutBtn) {
+          hubLogoutBtn.addEventListener('click', () => {
+            try {
+              localStorage.removeItem('game_player_session');
+              localStorage.removeItem('word_search_current_user');
+              const auth = getGameFirebaseAuth();
+              if (auth) auth.signOut().catch(() => {});
+            } catch (e) {}
+            loadGameUserChip();
+          });
+        }
+
+        if (hubGoogleLoginBtn) {
+          hubGoogleLoginBtn.addEventListener('click', async () => {
+            hideHubAuthError();
+            const auth = getGameFirebaseAuth();
+            if (!auth || !window.firebase?.auth?.GoogleAuthProvider) {
+              showHubAuthError('Google Sign-In is still loading. Please try again or use your Name below.');
+              return;
+            }
+            const origHtml = hubGoogleLoginBtn.innerHTML;
+            hubGoogleLoginBtn.disabled = true;
+            hubGoogleLoginBtn.innerHTML = '<span>Signing in with Google...</span>';
+            try {
+              const provider = new firebase.auth.GoogleAuthProvider();
+              provider.setCustomParameters({ prompt: 'select_account' });
+              const result = await auth.signInWithPopup(provider);
+              const u = result.user;
+              const docSlug = ('google_' + u.uid).toLowerCase();
+              const displayName = u.displayName || (u.email ? u.email.split('@')[0] : 'Google Player');
+              const [cloudDoc, lbStage] = await Promise.all([
+                fetchGamePlayerDoc(docSlug),
+                fetchLeaderboardStage(docSlug)
+              ]);
+              const maxStage = Math.max(cloudDoc?.maxStage || 1, lbStage || 1);
+              const sessionUser = {
+                identifier: docSlug,
+                name: displayName,
+                email: u.email || '',
+                photoURL: u.photoURL || '',
+                authProvider: 'google',
+                maxStage,
+                role: 'member',
+                updatedAt: Date.now()
+              };
+              await upsertGamePlayerDoc({ ...sessionUser, passwordHash: '' });
+              saveGameSession(sessionUser);
+              loadGameUserChip();
+              closeHubAuthModal();
+            } catch (err) {
+              const code = err?.code || '';
+              if (code === 'auth/popup-closed-by-user') {
+                showHubAuthError('Google sign-in was cancelled.');
+              } else if (code === 'auth/popup-blocked') {
+                showHubAuthError('Popup was blocked by your browser. Please allow popups or sign in with your Name below.');
+              } else if (code === 'auth/operation-not-allowed' || code === 'auth/unauthorized-domain') {
+                showHubAuthError('Google Sign-In is not enabled for this domain yet. You can sign in with your Name right below.');
+              } else {
+                showHubAuthError(err?.message || 'Google sign-in failed. Please try your Name below.');
+              }
+            } finally {
+              hubGoogleLoginBtn.disabled = false;
+              hubGoogleLoginBtn.innerHTML = origHtml;
+            }
+          });
+        }
+
+        if (hubAuthForm) {
+          hubAuthForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideHubAuthError();
+            const rawName = (hubAuthName?.value || '').trim();
+            const rawPass = (hubAuthPassword?.value || '').trim();
+            if (!rawName) {
+              showHubAuthError('Please enter your Name.');
+              return;
+            }
+            const nameKey = rawName.toLowerCase().replace(/\s+/g, ' ');
+            const docSlug = 'name_' + nameKey.replace(/[^a-z0-9_-]/g, '_');
+            const origText = hubAuthSubmitBtn ? hubAuthSubmitBtn.textContent : 'Continue with Name';
+            if (hubAuthSubmitBtn) {
+              hubAuthSubmitBtn.disabled = true;
+              hubAuthSubmitBtn.textContent = 'Signing in...';
+            }
+            try {
+              let localDb = {};
+              try { localDb = JSON.parse(localStorage.getItem('word_search_users_db') || '{}'); } catch (err) {}
+              const localRec = localDb[docSlug] || null;
+              const [cloudDoc, lbStage] = await Promise.all([
+                fetchGamePlayerDoc(docSlug),
+                fetchLeaderboardStage(docSlug)
+              ]);
+              const existingHash = cloudDoc?.passwordHash || localRec?.passwordHash || '';
+              const enteredHash = rawPass ? hashGamePassword(nameKey, rawPass) : '';
+              if (existingHash) {
+                if (!rawPass) {
+                  showHubAuthError('This name is protected with a password. Please enter the password or choose another name.');
+                  return;
+                }
+                if (enteredHash !== existingHash) {
+                  showHubAuthError('Incorrect password for this name.');
+                  return;
+                }
+              }
+              const finalHash = existingHash || enteredHash;
+              const maxStage = Math.max(cloudDoc?.maxStage || 1, localRec?.maxStage || 1, lbStage || 1);
+              const sessionUser = {
+                identifier: docSlug,
+                name: rawName,
+                authProvider: 'name',
+                hasPassword: Boolean(finalHash),
+                maxStage,
+                role: 'member',
+                updatedAt: Date.now()
+              };
+              localDb[docSlug] = {
+                identifier: docSlug,
+                name: rawName,
+                authProvider: 'name',
+                passwordHash: finalHash,
+                maxStage
+              };
+              try { localStorage.setItem('word_search_users_db', JSON.stringify(localDb)); } catch (err) {}
+              await upsertGamePlayerDoc({ ...sessionUser, passwordHash: finalHash });
+              saveGameSession(sessionUser);
+              loadGameUserChip();
+              hubAuthForm.reset();
+              closeHubAuthModal();
+            } finally {
+              if (hubAuthSubmitBtn) {
+                hubAuthSubmitBtn.disabled = false;
+                hubAuthSubmitBtn.textContent = origText;
+              }
+            }
+          });
+        }
 
         // Render games grid
         const catalog = Array.isArray(window.SNI_GAMES_CATALOG) ? window.SNI_GAMES_CATALOG : [];
@@ -352,7 +703,7 @@
         }
         renderGames();
 
-        // Register Service Worker & PWA install prompt (when standalone on game subdomain)
+        // Register Service Worker & PWA install prompt (when standalone)
         if ('serviceWorker' in navigator && !isEmbed && location.hostname === 'game.sni.org.in') {
           navigator.serviceWorker.register('./sw.js').catch(() => {});
         }

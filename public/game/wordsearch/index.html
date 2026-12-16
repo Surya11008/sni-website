@@ -104,6 +104,9 @@
     </script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Firebase App & Auth (Google Sign-In for Game) -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <style>body { padding-top: 0 !important; }</style>
     <script>if(window.top===window.self&&location.hostname==='sni.org.in'&&!location.search.includes('embed=1')&&!location.search.includes('free=1')&&!location.search.includes('fmode=')&&!location.search.includes('mode=')){location.replace('/app/wordsearch'+location.search+location.hash);}</script>
 </head>
@@ -126,30 +129,38 @@
                 </div>
             </div>
             <h2 id="authTitle" class="text-2xl font-bold text-center text-blue-600 dark:text-blue-400 mb-1">Word Search</h2>
-            <p id="authSubtitle" class="text-center text-xs text-slate-500 dark:text-slate-400 mb-6">Log in or sign up to save your 1000-stage journey</p>
+            <p id="authSubtitle" class="text-center text-xs text-slate-500 dark:text-slate-400 mb-5">Sign in with Google or your Name to save your 1000-stage journey</p>
 
-            <!-- Mode Switch Tabs -->
-            <div class="flex bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl mb-6 border border-slate-200 dark:border-slate-700">
-                <button type="button" id="tabLogin" class="flex-1 py-2 text-xs font-bold rounded-lg bg-blue-600 text-white shadow transition">Log In</button>
-                <button type="button" id="tabSignup" class="flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Sign Up</button>
+            <!-- Continue with Google -->
+            <button type="button" id="googleLoginBtn" class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 font-bold text-sm shadow-sm transition transform active:scale-[0.99]">
+                <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                <span>Continue with Google</span>
+            </button>
+
+            <div class="relative my-5 flex items-center">
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                <span class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">or continue with Name</span>
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
             </div>
 
             <form id="authForm" class="space-y-4">
-                <div id="nameFieldContainer" class="hidden">
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name</label>
-                    <input type="text" id="authName" placeholder="e.g., Your Full Name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <div>
+                    <label for="authName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name</label>
+                    <input type="text" id="authName" required autocomplete="name" placeholder="Enter your name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Player ID / Email</label>
-                    <input type="text" id="authIdentifier" required placeholder="e.g., UserID or email@example.com" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Password</label>
-                    <input type="password" id="authPassword" required placeholder="••••••••" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <label for="authPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Password <span class="text-slate-400 font-normal">(Optional)</span></label>
+                    <input type="password" id="authPassword" autocomplete="current-password" placeholder="Optional password to protect your name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    <p class="text-[11px] text-slate-400 mt-1">Leave blank for instant Name login, or add a password to protect &amp; sync your name.</p>
                 </div>
                 <div id="authError" class="hidden text-rose-500 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
                 <button type="submit" id="authSubmitBtn" class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-lg transition transform active:scale-95 text-sm">
-                    Log In to Game
+                    Continue with Name
                 </button>
                 <div class="pt-1 text-center">
                     <button type="button" id="guestPlayBtn" class="text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 font-medium underline transition">
@@ -201,12 +212,12 @@
                 </button>
 
                 <div id="wsUserProfilePill" class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-2xl shadow-inner">
-                    <div id="userAvatar" class="w-8 h-8 rounded-full bg-blue-500 text-white font-bold flex items-center justify-center text-sm shadow">
+                    <div id="userAvatar" class="w-8 h-8 rounded-full bg-blue-500 text-white font-bold flex items-center justify-center text-sm shadow overflow-hidden">
                         U
                     </div>
                     <div class="text-left pr-2">
                         <span id="displayUserName" class="block text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight">Player</span>
-                        <span id="displayUserIdentifier" class="block text-[10px] text-slate-500 dark:text-slate-400">id@gmail.com</span>
+                        <span id="displayUserIdentifier" class="block text-[10px] text-slate-500 dark:text-slate-400">Game Player</span>
                     </div>
                     <button id="logoutBtn" class="ml-2 text-[10px] bg-slate-200 dark:bg-slate-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-slate-700 dark:text-slate-300 px-2 py-1 rounded transition" title="Log Out">Logout</button>
                 </div>
@@ -1143,11 +1154,8 @@
         const authForm = document.getElementById('authForm');
         const authTitle = document.getElementById('authTitle');
         const authSubtitle = document.getElementById('authSubtitle');
-        const tabLogin = document.getElementById('tabLogin');
-        const tabSignup = document.getElementById('tabSignup');
-        const nameFieldContainer = document.getElementById('nameFieldContainer');
+        const googleLoginBtn = document.getElementById('googleLoginBtn');
         const authName = document.getElementById('authName');
-        const authIdentifier = document.getElementById('authIdentifier');
         const authPassword = document.getElementById('authPassword');
         const authSubmitBtn = document.getElementById('authSubmitBtn');
 
@@ -1178,8 +1186,6 @@
         const winStageNum = document.getElementById('winStageNum');
         const winUnlockedCount = document.getElementById('winUnlockedCount');
         const nextStageModalBtn = document.getElementById('nextStageModalBtn');
-
-        let isSignupMode = false;
 
         // Theme Toggle Handler
         const savedTheme = localStorage.getItem('word_search_theme') || 'dark';
@@ -1218,36 +1224,15 @@
             }
         }
 
-        // Auth Tab Switching
-        function switchToLoginMode() {
-            isSignupMode = false;
-            tabLogin.className = "flex-1 py-2 text-xs font-bold rounded-lg bg-blue-600 text-white shadow transition";
-            tabSignup.className = "flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition";
-            nameFieldContainer.classList.add('hidden');
-            authName.removeAttribute('required');
-            authTitle.textContent = "Word Search";
-            authSubtitle.textContent = "Log in with your ID, Email, or Name";
-            authSubmitBtn.textContent = "Log In to Game";
+        function resetAuthModalState() {
             hideAuthError();
+            if (authTitle) authTitle.textContent = "Word Search";
+            if (authSubtitle) authSubtitle.textContent = "Sign in with Google or your Name to save your 1000-stage journey";
+            if (authSubmitBtn) authSubmitBtn.textContent = "Continue with Name";
         }
 
-        function switchToSignupMode() {
-            isSignupMode = true;
-            tabSignup.className = "flex-1 py-2 text-xs font-bold rounded-lg bg-blue-600 text-white shadow transition";
-            tabLogin.className = "flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition";
-            nameFieldContainer.classList.remove('hidden');
-            authName.setAttribute('required', 'true');
-            authTitle.textContent = "Word Search - Sign Up";
-            authSubtitle.textContent = "Sign up to track your 1000-stage game";
-            authSubmitBtn.textContent = "Sign Up & Start Game";
-            hideAuthError();
-        }
-
-        tabLogin.addEventListener('click', switchToLoginMode);
-        tabSignup.addEventListener('click', switchToSignupMode);
-        authIdentifier.addEventListener('input', hideAuthError);
-        authPassword.addEventListener('input', hideAuthError);
-        authName.addEventListener('input', hideAuthError);
+        if (authPassword) authPassword.addEventListener('input', hideAuthError);
+        if (authName) authName.addEventListener('input', hideAuthError);
 
         // Safe storage helpers (gracefully falls back if cookies/storage blocked)
         const memoryStore = {};
@@ -1311,213 +1296,266 @@
             return null;
         }
 
-        // Save user to Cloud Firestore so Star Galaxy, Counter, and Word Search all connect seamlessly
-        async function syncWordSearchUserToCloud(user) {
-            if (!user || !user.identifier) return;
-            const safeDocId = encodeURIComponent(user.identifier.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_'));
-            const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/users/${safeDocId}?key=${FIREBASE_API_KEY}`;
+        const WS_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI",
+            authDomain: "sni-org-in.firebaseapp.com",
+            projectId: "sni-org-in",
+            storageBucket: "sni-org-in.firebasestorage.app",
+            messagingSenderId: "717850324141",
+            appId: "1:717850324141:web:17280789950030ea386a24"
+        };
+
+        function getWsFirebaseAuth() {
+            try {
+                if (!window.firebase) return null;
+                if (!firebase.apps || !firebase.apps.length) {
+                    firebase.initializeApp(WS_FIREBASE_CONFIG);
+                }
+                return firebase.auth();
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function hashGamePassword(nameKey, password) {
+            const input = 'sni_game_v1:' + String(nameKey || '').trim().toLowerCase() + ':' + String(password || '');
+            let h1 = 0x811c9dc5;
+            let h2 = 0x9e3779b9;
+            for (let i = 0; i < input.length; i++) {
+                const c = input.charCodeAt(i);
+                h1 ^= c;
+                h1 = Math.imul(h1, 0x01000193);
+                h2 ^= (c + i);
+                h2 = Math.imul(h2, 0x85ebca6b);
+            }
+            return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+        }
+
+        function saveGamePlayerSession(userObj) {
+            const serialized = JSON.stringify(userObj);
+            safeSetStorage('word_search_current_user', serialized);
+            safeSetStorage('game_player_session', serialized);
+        }
+
+        async function fetchGamePlayerDoc(docSlug) {
+            try {
+                const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${encodeURIComponent(docSlug)}?key=${FIREBASE_API_KEY}`;
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                const doc = await res.json();
+                const f = doc.fields || {};
+                return {
+                    identifier: f.identifier?.stringValue || docSlug,
+                    name: f.name?.stringValue || '',
+                    email: f.email?.stringValue || '',
+                    photoURL: f.photoURL?.stringValue || '',
+                    authProvider: f.authProvider?.stringValue || 'name',
+                    passwordHash: f.passwordHash?.stringValue || '',
+                    maxStage: parseInt(f.maxStage?.integerValue || '1', 10) || 1
+                };
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function fetchLeaderboardStage(docSlug) {
+            try {
+                const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${encodeURIComponent(docSlug)}?key=${FIREBASE_API_KEY}`;
+                const res = await fetch(url);
+                if (!res.ok) return 1;
+                const doc = await res.json();
+                return parseInt(doc.fields?.maxStage?.integerValue || '1', 10) || 1;
+            } catch (e) {
+                return 1;
+            }
+        }
+
+        // Save Game player profile to Cloud Firestore (game_players collection)
+        async function upsertGamePlayerDoc(player) {
+            if (!player || !player.identifier) return;
+            const safeDocId = encodeURIComponent(player.identifier.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_'));
+            const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${safeDocId}?key=${FIREBASE_API_KEY}`;
             try {
                 await fetch(url, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         fields: {
-                            id: { stringValue: user.identifier },
-                            username: { stringValue: user.identifier },
-                            name: { stringValue: user.name || user.identifier },
-                            password: { stringValue: user.password },
-                            plainPassword: { stringValue: user.password },
-                            phone: { stringValue: user.identifier },
-                            contact: { stringValue: user.identifier },
-                            role: { stringValue: user.role === 'admin' ? 'admin' : 'member' },
-                            status: { stringValue: 'approved' },
-                            hasSetPersonalPin: { booleanValue: false },
-                            personalPin: { stringValue: '' },
-                            createdAt: { stringValue: new Date().toISOString().split('T')[0] }
+                            identifier: { stringValue: player.identifier },
+                            name: { stringValue: player.name || 'Player' },
+                            email: { stringValue: player.email || '' },
+                            photoURL: { stringValue: player.photoURL || '' },
+                            authProvider: { stringValue: player.authProvider || 'name' },
+                            hasPassword: { booleanValue: Boolean(player.passwordHash) },
+                            passwordHash: { stringValue: player.passwordHash || '' },
+                            maxStage: { integerValue: String(parseInt(player.maxStage || 1, 10) || 1) },
+                            updatedAt: { stringValue: new Date().toISOString() }
                         }
                     })
                 });
-                console.log('✅ WordSearch user synced to Cloud Firestore!');
-            } catch(e) {
-                console.warn('Could not sync user to Firestore:', e);
+            } catch (e) {
+                console.warn('Could not sync game player to Firestore:', e);
             }
         }
 
-        // Unified Auth Form Handler with Cloud Firestore verification
-        authForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            hideAuthError();
-
-            const identifier = authIdentifier.value.trim();
-            const password = authPassword.value;
-            const name = authName.value.trim();
-
-            if (!identifier) {
-                showAuthError("Please enter your Player ID, Username or Email.");
-                return;
-            }
-            if (!password) {
-                showAuthError("Please enter your Password.");
-                return;
-            }
+        function completeMemberLogin(sessionUser) {
+            currentAuthUser = sessionUser;
+            saveGamePlayerSession(currentAuthUser);
 
             try {
                 usersDB = JSON.parse(safeGetStorage('word_search_users_db') || '{}');
-            } catch (err) {
-                usersDB = {};
-            }
-
-            const cleanPass = password.trim();
-            const cleanId = identifier.toLowerCase();
-
-            // 1. CHECK ADMIN FIRST
-            if (isGlobalAdmin(identifier, password)) {
-                isAdminActive = true;
-                try { sessionStorage.removeItem('word_search_admin_suppressed'); } catch(e) {}
-                sessionStorage.setItem('word_search_admin_auth', 'true');
-                localStorage.setItem('word_search_admin_auth', 'true');
-                currentAuthUser = {
-                    identifier: 'surya11008',
-                    name: 'Surya (Admin)',
-                    maxStage: 1000
-                };
-                usersDB['surya11008'] = {
-                    identifier: 'surya11008',
-                    name: 'Surya (Admin)',
-                    password: cleanPass,
-                    maxStage: 1000,
-                    role: 'admin'
+                usersDB[currentAuthUser.identifier.toLowerCase()] = {
+                    ...(usersDB[currentAuthUser.identifier.toLowerCase()] || {}),
+                    identifier: currentAuthUser.identifier,
+                    name: currentAuthUser.name,
+                    email: currentAuthUser.email || '',
+                    photoURL: currentAuthUser.photoURL || '',
+                    authProvider: currentAuthUser.authProvider || 'name',
+                    passwordHash: currentAuthUser.passwordHash || usersDB[currentAuthUser.identifier.toLowerCase()]?.passwordHash || '',
+                    maxStage: currentAuthUser.maxStage || 1
                 };
                 safeSetStorage('word_search_users_db', JSON.stringify(usersDB));
-                safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
-                try {
-                    localStorage.setItem('sni_unified_session', JSON.stringify({
-                        userId: 'surya11008',
-                        fullName: 'Surya (Admin)',
-                        role: 'admin',
-                        updatedAt: Date.now()
-                    }));
-                } catch(e) {}
-                maxUnlockedStage = 1000;
-                currentStage = 1;
-                updateUserUI();
-                updateAdminUI();
-                authModal.classList.add('hidden');
-                authModal.style.display = 'none';
-                loadStage(currentStage);
-                alert("👑 Admin login successful! Welcome Surya (Admin).");
-                return;
-            }
+            } catch (e) {}
 
-            // 2. CHECK CLOUD FIRESTORE FOR UNIFIED AUTH ACROSS ALL PAGES
-            if (!isSignupMode) {
-                // Check if user exists in cloud users cache or live Firestore
-                const cloudMatch = (cloudUsersCache || []).find(cu => 
-                    (cu.username && cu.username.toLowerCase() === cleanId) || 
-                    (cu.id && cu.id.toLowerCase() === cleanId)
-                );
-                if (cloudMatch && (cloudMatch.password === cleanPass || isGlobalAdmin(identifier, password))) {
-                    currentAuthUser = {
-                        name: cloudMatch.name,
-                        identifier: cloudMatch.username,
-                        maxStage: cloudMatch.stage || 1,
-                        role: cloudMatch.username === 'surya11008' ? 'admin' : 'member'
-                    };
-                    usersDB[cleanId] = {
-                        name: cloudMatch.name,
-                        identifier: cloudMatch.username,
-                        password: cleanPass,
-                        maxStage: currentAuthUser.maxStage
-                    };
-                    safeSetStorage('word_search_users_db', JSON.stringify(usersDB));
-                    safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
-                    try {
-                        localStorage.setItem('sni_unified_session', JSON.stringify({
-                            userId: currentAuthUser.identifier,
-                            fullName: currentAuthUser.name,
-                            role: currentAuthUser.role || 'member',
-                            updatedAt: Date.now()
-                        }));
-                    } catch(e) {}
-                    maxUnlockedStage = currentAuthUser.maxStage;
-                    currentStage = maxUnlockedStage;
-                    updateUserUI();
-                    authModal.classList.add('hidden');
-                    authModal.style.display = 'none';
-                    switchToLoginMode();
-                    authForm.reset();
-                    loadStage(currentStage);
-                    renderLeaderboard();
-                    return;
-                }
-            }
-
-            if (isSignupMode) {
-                // Register: Save locally AND sync directly to Cloud Firestore!
-                const newUser = {
-                    name: name || identifier,
-                    identifier: identifier,
-                    password: cleanPass,
-                    maxStage: 1
-                };
-                usersDB[cleanId] = newUser;
-                safeSetStorage('word_search_users_db', JSON.stringify(usersDB));
-                currentAuthUser = { identifier, name: newUser.name, maxStage: 1 };
-                
-                // Cloud Firestore write
-                await syncWordSearchUserToCloud(newUser);
-            } else {
-                let userRecord = findUserRecord(usersDB, identifier);
-
-                if (!userRecord) {
-                    // Auto-register & sync to Cloud so login never fails
-                    const autoName = name || identifier.split('@')[0];
-                    const formattedName = autoName.charAt(0).toUpperCase() + autoName.slice(1);
-                    userRecord = {
-                        name: formattedName,
-                        identifier: identifier,
-                        password: cleanPass,
-                        maxStage: 1
-                    };
-                    usersDB[cleanId] = userRecord;
-                    safeSetStorage('word_search_users_db', JSON.stringify(usersDB));
-                    syncWordSearchUserToCloud(userRecord);
-                } else {
-                    const storedPass = (userRecord.password || "").trim();
-                    if (storedPass && storedPass !== cleanPass) {
-                        userRecord.password = cleanPass;
-                        safeSetStorage('word_search_users_db', JSON.stringify(usersDB));
-                    }
-                }
-
-                currentAuthUser = {
-                    identifier: userRecord.identifier || identifier,
-                    name: userRecord.name || identifier,
-                    maxStage: userRecord.maxStage || 1
-                };
-            }
-
-            safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
-            try {
-                localStorage.setItem('sni_unified_session', JSON.stringify({
-                    userId: currentAuthUser.identifier,
-                    fullName: currentAuthUser.name,
-                    role: 'member',
-                    updatedAt: Date.now()
-                }));
-            } catch(e) {}
             maxUnlockedStage = currentAuthUser.maxStage || 1;
             currentStage = maxUnlockedStage;
 
             updateUserUI();
+            updateAdminUI();
             authModal.classList.add('hidden');
             authModal.style.display = 'none';
-            switchToLoginMode();
-            authForm.reset();
+            resetAuthModalState();
+            if (authForm) authForm.reset();
             loadStage(currentStage);
             renderLeaderboard();
             if (typeof broadcastLeaderboardUpdate === 'function') {
                 broadcastLeaderboardUpdate(currentAuthUser.name, currentAuthUser.identifier, currentAuthUser.maxStage);
+            }
+        }
+
+        // Continue with Google Handler
+        if (googleLoginBtn) {
+            googleLoginBtn.addEventListener('click', async () => {
+                hideAuthError();
+                const auth = getWsFirebaseAuth();
+                if (!auth || !window.firebase?.auth?.GoogleAuthProvider) {
+                    showAuthError("Google Sign-In is still loading. Please try again or enter your Name below.");
+                    return;
+                }
+                const origHtml = googleLoginBtn.innerHTML;
+                googleLoginBtn.disabled = true;
+                googleLoginBtn.innerHTML = '<span>Signing in with Google...</span>';
+                try {
+                    const provider = new firebase.auth.GoogleAuthProvider();
+                    provider.setCustomParameters({ prompt: 'select_account' });
+                    const result = await auth.signInWithPopup(provider);
+                    const u = result.user;
+                    const docSlug = ('google_' + u.uid).toLowerCase();
+                    const displayName = u.displayName || (u.email ? u.email.split('@')[0] : 'Google Player');
+                    const [cloudDoc, lbStage] = await Promise.all([
+                        fetchGamePlayerDoc(docSlug),
+                        fetchLeaderboardStage(docSlug)
+                    ]);
+                    const maxStage = Math.max(cloudDoc?.maxStage || 1, lbStage || 1);
+                    const sessionUser = {
+                        identifier: docSlug,
+                        name: displayName,
+                        email: u.email || '',
+                        photoURL: u.photoURL || '',
+                        authProvider: 'google',
+                        maxStage,
+                        role: 'member',
+                        updatedAt: Date.now()
+                    };
+                    await upsertGamePlayerDoc({ ...sessionUser, passwordHash: '' });
+                    completeMemberLogin(sessionUser);
+                } catch (err) {
+                    const code = err?.code || '';
+                    if (code === 'auth/popup-closed-by-user') {
+                        showAuthError("Google sign-in was cancelled.");
+                    } else if (code === 'auth/popup-blocked') {
+                        showAuthError("Popup was blocked by your browser. Please allow popups or sign in with your Name below.");
+                    } else if (code === 'auth/operation-not-allowed' || code === 'auth/unauthorized-domain') {
+                        showAuthError("Google Sign-In is not enabled for this domain yet. You can sign in with your Name right below.");
+                    } else {
+                        showAuthError(err?.message || "Google sign-in failed. Please try your Name below.");
+                    }
+                } finally {
+                    googleLoginBtn.disabled = false;
+                    googleLoginBtn.innerHTML = origHtml;
+                }
+            });
+        }
+
+        // Name & Optional Password Form Handler
+        authForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAuthError();
+
+            const rawName = (authName?.value || '').trim();
+            const rawPass = (authPassword?.value || '').trim();
+
+            if (!rawName) {
+                showAuthError("Please enter your Name.");
+                return;
+            }
+
+            const nameKey = rawName.toLowerCase().replace(/\s+/g, ' ');
+            const docSlug = 'name_' + nameKey.replace(/[^a-z0-9_-]/g, '_');
+            const origBtnText = authSubmitBtn ? authSubmitBtn.textContent : 'Continue with Name';
+            if (authSubmitBtn) {
+                authSubmitBtn.disabled = true;
+                authSubmitBtn.textContent = 'Signing in...';
+            }
+
+            try {
+                try {
+                    usersDB = JSON.parse(safeGetStorage('word_search_users_db') || '{}');
+                } catch (err) {
+                    usersDB = {};
+                }
+
+                const localRec = usersDB[docSlug] || null;
+                const [cloudDoc, lbStage] = await Promise.all([
+                    fetchGamePlayerDoc(docSlug),
+                    fetchLeaderboardStage(docSlug)
+                ]);
+
+                const existingHash = cloudDoc?.passwordHash || localRec?.passwordHash || '';
+                const enteredHash = rawPass ? hashGamePassword(nameKey, rawPass) : '';
+
+                if (existingHash) {
+                    if (!rawPass) {
+                        showAuthError("This name is protected with a password. Please enter the password or choose another name.");
+                        return;
+                    }
+                    if (enteredHash !== existingHash) {
+                        showAuthError("Incorrect password for this name. Please try again.");
+                        return;
+                    }
+                }
+
+                const finalHash = existingHash || enteredHash;
+                const maxStage = Math.max(cloudDoc?.maxStage || 1, localRec?.maxStage || 1, lbStage || 1);
+
+                const sessionUser = {
+                    identifier: docSlug,
+                    name: rawName,
+                    authProvider: 'name',
+                    hasPassword: Boolean(finalHash),
+                    passwordHash: finalHash,
+                    maxStage,
+                    role: 'member',
+                    updatedAt: Date.now()
+                };
+
+                await upsertGamePlayerDoc(sessionUser);
+                completeMemberLogin(sessionUser);
+            } finally {
+                if (authSubmitBtn) {
+                    authSubmitBtn.disabled = false;
+                    authSubmitBtn.textContent = origBtnText;
+                }
             }
         });
 
@@ -1532,17 +1570,18 @@
                 currentAuthUser = {
                     identifier: 'guest',
                     name: 'Guest Player',
+                    authProvider: 'guest',
                     maxStage: 1,
                     role: 'guest'
                 };
-                safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
+                saveGamePlayerSession(currentAuthUser);
                 maxUnlockedStage = 1;
                 currentStage = 1;
                 updateUserUI();
                 updateAdminUI();
                 authModal.classList.add('hidden');
                 authModal.style.display = 'none';
-                switchToLoginMode();
+                resetAuthModalState();
                 authForm.reset();
                 loadStage(currentStage);
             });
@@ -1553,13 +1592,16 @@
             isAdminActive = false;
             maxUnlockedStage = 1;
             safeRemoveStorage('word_search_current_user');
+            safeRemoveStorage('game_player_session');
             try {
+                const auth = getWsFirebaseAuth();
+                if (auth) auth.signOut().catch(() => {});
                 sessionStorage.setItem('word_search_admin_suppressed', 'true');
                 sessionStorage.removeItem('word_search_admin_auth');
                 localStorage.removeItem('word_search_admin_auth');
             } catch (e) {}
             updateAdminUI();
-            switchToLoginMode();
+            resetAuthModalState();
             authForm.reset();
             authModal.classList.remove('hidden');
             authModal.style.display = 'flex';
@@ -1568,8 +1610,16 @@
         function updateUserUI() {
             if (!currentAuthUser) return;
             displayUserName.textContent = currentAuthUser.name;
-            displayUserIdentifier.textContent = currentAuthUser.identifier;
-            userAvatar.textContent = currentAuthUser.name.charAt(0).toUpperCase();
+            displayUserIdentifier.textContent =
+                currentAuthUser.email ||
+                (currentAuthUser.authProvider === 'google' ? 'Google Account' :
+                 currentAuthUser.role === 'guest' ? 'Guest Mode' :
+                 currentAuthUser.role === 'admin' ? 'Admin' : 'Game Player');
+            if (currentAuthUser.photoURL) {
+                userAvatar.innerHTML = `<img src="${currentAuthUser.photoURL}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer" />`;
+            } else {
+                userAvatar.textContent = (currentAuthUser.name || 'U').charAt(0).toUpperCase();
+            }
         }
 
         // Web Audio API Sound Synthesizer
@@ -1635,9 +1685,13 @@
             const isMultiplayerGuest = urlParams.has('mode') && (urlParams.get('mode') === 'help' || urlParams.get('mode') === 'battle' || urlParams.get('mode') === 'group');
 
             try {
-                let rawUser = JSON.parse(safeGetStorage('word_search_current_user') || 'null');
-                if (rawUser && (rawUser.name || rawUser.fullName || rawUser.displayName || rawUser.userId || rawUser.uid || rawUser.identifier)) {
-                    const resolvedId = rawUser.identifier || rawUser.userId || rawUser.uid || 'user';
+                let rawUser = JSON.parse(
+                    safeGetStorage('game_player_session') ||
+                    safeGetStorage('word_search_current_user') ||
+                    'null'
+                );
+                if (rawUser && rawUser.name && (rawUser.authProvider || rawUser.role === 'admin' || rawUser.role === 'guest')) {
+                    const resolvedId = rawUser.identifier || rawUser.userId || rawUser.uid || 'player';
                     const resolvedName = rawUser.name || rawUser.fullName || rawUser.displayName || resolvedId;
                     currentAuthUser = {
                         ...rawUser,
@@ -1646,44 +1700,10 @@
                         maxStage: rawUser.maxStage || 1,
                         role: rawUser.role || 'member'
                     };
-                    safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
+                    saveGamePlayerSession(currentAuthUser);
                 } else {
                     currentAuthUser = null;
                 }
-                // Unified Single Sign-On check across website (localStorage + cookie fallback)
-                try {
-                    let unified = JSON.parse(
-                        localStorage.getItem('sni_user_session') ||
-                        localStorage.getItem('sni_current_user') ||
-                        localStorage.getItem('sni_unified_session') ||
-                        'null'
-                    );
-                    if (!unified) {
-                        const cm = document.cookie.split('; ').find(r => r.startsWith('sni_unified_user='));
-                        if (cm) unified = JSON.parse(decodeURIComponent(cm.split('=').slice(1).join('=')));
-                    }
-                    if (unified && (unified.userId || unified.uid)) {
-                        const uid = unified.userId || unified.uid;
-                        const uname = unified.fullName || unified.displayName || unified.name || uid;
-                        const unifiedRole = unified.role || 'member';
-                        const unifiedIsAdmin =
-                            String(unifiedRole).toLowerCase() === 'admin' ||
-                            VALID_ADMIN_IDS.includes(String(uid).trim().toLowerCase());
-                        if (!currentAuthUser) {
-                            currentAuthUser = {
-                                name: uname,
-                                identifier: uid,
-                                maxStage: unifiedIsAdmin ? 1000 : 1,
-                                role: unifiedIsAdmin ? 'admin' : unifiedRole
-                            };
-                            safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
-                        } else if (unifiedIsAdmin) {
-                            currentAuthUser.role = 'admin';
-                            currentAuthUser.maxStage = 1000;
-                            safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
-                        }
-                    }
-                } catch(e) {}
             } catch (e) {
                 currentAuthUser = null;
             }
@@ -1735,7 +1755,7 @@
                 }
             } else {
                 updateAdminUI();
-                switchToLoginMode();
+                resetAuthModalState();
                 authModal.classList.remove('hidden');
                 authModal.style.display = 'flex';
             }
@@ -2252,7 +2272,7 @@
                             safeSetStorage('word_search_users_db', JSON.stringify(usersDB));
                         }
                     } catch (e) {}
-                    safeSetStorage('word_search_current_user', JSON.stringify(currentAuthUser));
+                    saveGamePlayerSession(currentAuthUser);
                     if (typeof broadcastLeaderboardUpdate === 'function') {
                         broadcastLeaderboardUpdate(currentAuthUser.name, currentAuthUser.identifier, maxUnlockedStage);
                     }
@@ -2552,42 +2572,54 @@
             isFetchingCloudUsers = true;
 
             try {
-                const usersUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/users?pageSize=150&key=${FIREBASE_API_KEY}`;
+                const playersUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players?pageSize=150&key=${FIREBASE_API_KEY}`;
                 const lbUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard?pageSize=150&key=${FIREBASE_API_KEY}`;
 
-                const [usersRes, lbRes] = await Promise.all([
-                    fetch(usersUrl),
+                const [playersRes, lbRes] = await Promise.all([
+                    fetch(playersUrl).catch(() => ({ ok: false })),
                     fetch(lbUrl).catch(() => ({ ok: false }))
                 ]);
 
-                const usersData = usersRes.ok ? await usersRes.json() : {};
+                const playersData = playersRes && playersRes.ok ? await playersRes.json() : {};
                 const lbData = lbRes && lbRes.ok ? await lbRes.json() : {};
 
-                const stageMap = {};
+                const merged = new Map();
                 if (lbData.documents) {
                     lbData.documents.forEach(d => {
                         const f = d.fields || {};
                         const id = f.identifier?.stringValue || d.name.split('/').pop();
-                        const stage = parseInt(f.maxStage?.integerValue || '1');
-                        if (id) stageMap[id.toLowerCase()] = stage;
+                        const name = f.name?.stringValue || id;
+                        const stage = parseInt(f.maxStage?.integerValue || '1', 10) || 1;
+                        if (id) {
+                            merged.set(id.toLowerCase(), { username: id, name, stage, id });
+                        }
                     });
                 }
 
-                if (usersData.documents) {
-                    cloudUsersCache = usersData.documents.map(d => {
+                if (playersData.documents) {
+                    playersData.documents.forEach(d => {
                         const f = d.fields || {};
-                        const username = f.username?.stringValue || f.id?.stringValue || 'user';
-                        const name = f.name?.stringValue || f.nickname?.stringValue || username;
-                        const password = f.plainPassword?.stringValue || f.password?.stringValue || '';
-                        const stage = stageMap[username.toLowerCase()] || 1;
-                        return { username, name, password, stage, id: f.id?.stringValue };
+                        const id = f.identifier?.stringValue || d.name.split('/').pop();
+                        const name = f.name?.stringValue || id;
+                        const pStage = parseInt(f.maxStage?.integerValue || '1', 10) || 1;
+                        if (id) {
+                            const key = id.toLowerCase();
+                            const prev = merged.get(key);
+                            merged.set(key, {
+                                username: id,
+                                name: name || (prev ? prev.name : id),
+                                stage: Math.max(pStage, prev ? prev.stage : 1),
+                                id
+                            });
+                        }
                     });
-
-                    safeSetStorage('word_search_cloud_users_cache', JSON.stringify(cloudUsersCache));
-                    renderLeaderboard();
                 }
+
+                cloudUsersCache = Array.from(merged.values());
+                safeSetStorage('word_search_cloud_users_cache', JSON.stringify(cloudUsersCache));
+                renderLeaderboard();
             } catch (e) {
-                console.warn('Could not fetch cloud users:', e);
+                console.warn('Could not fetch cloud players:', e);
             } finally {
                 isFetchingCloudUsers = false;
             }
@@ -2597,20 +2629,34 @@
         async function saveStageToCloud(name, identifier, maxStage) {
             if (!identifier) return;
             const safeDocId = encodeURIComponent(identifier.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_'));
-            const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${safeDocId}?key=${FIREBASE_API_KEY}`;
+            const lbUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${safeDocId}?key=${FIREBASE_API_KEY}`;
+            const playerUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${safeDocId}?updateMask.fieldPaths=maxStage&updateMask.fieldPaths=updatedAt&updateMask.fieldPaths=name&key=${FIREBASE_API_KEY}`;
             try {
-                await fetch(url, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        fields: {
-                            name: { stringValue: name || identifier },
-                            identifier: { stringValue: identifier },
-                            maxStage: { integerValue: maxStage },
-                            updatedAt: { stringValue: new Date().toISOString() }
-                        }
-                    })
-                });
+                await Promise.all([
+                    fetch(lbUrl, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fields: {
+                                name: { stringValue: name || identifier },
+                                identifier: { stringValue: identifier },
+                                maxStage: { integerValue: String(parseInt(maxStage || 1, 10) || 1) },
+                                updatedAt: { stringValue: new Date().toISOString() }
+                            }
+                        })
+                    }),
+                    fetch(playerUrl, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fields: {
+                                name: { stringValue: name || identifier },
+                                maxStage: { integerValue: String(parseInt(maxStage || 1, 10) || 1) },
+                                updatedAt: { stringValue: new Date().toISOString() }
+                            }
+                        })
+                    }).catch(() => {})
+                ]);
             } catch(e) {
                 console.warn('Cloud save error:', e);
             }
