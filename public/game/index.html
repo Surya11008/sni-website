@@ -54,6 +54,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <style>
       body {
         font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -91,6 +92,14 @@
             <span>Install</span>
           </button>
 
+          <a id="hubRoomsNavBtn" href="#homeRoomsSection" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 transition">
+            <span>🏠 Rooms</span>
+          </a>
+
+          <button id="hubAdminBtn" type="button" class="hidden inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/40 transition" title="Open Game Admin Center">
+            <span>👑 Admin</span>
+          </button>
+
           <button id="themeToggleBtn" type="button" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-slate-200 dark:border-slate-700 transition" title="Toggle Theme" aria-label="Toggle Theme">
             <svg id="themeSun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
             <svg id="themeMoon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
@@ -102,8 +111,11 @@
 
           <div id="userChip" class="hidden items-center gap-2 pl-2 pr-2 py-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <div id="userChipAvatar" class="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-xs font-extrabold flex items-center justify-center overflow-hidden">U</div>
-            <div class="leading-tight pr-1">
-              <div id="userChipName" class="text-xs font-bold text-slate-800 dark:text-slate-100 max-w-[120px] truncate">Player</div>
+            <div class="leading-tight pr-0.5">
+              <div class="flex items-center gap-1">
+                <div id="userChipName" class="text-xs font-bold text-slate-800 dark:text-slate-100 max-w-[115px] truncate">Player</div>
+                <button id="hubEditNameBtn" type="button" class="text-[11px] text-slate-400 hover:text-indigo-500 dark:hover:text-indigo-300 transition" title="Edit Name / Nickname">✏️</button>
+              </div>
               <div id="userChipRole" class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">Player</div>
             </div>
             <button id="hubLogoutBtn" type="button" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-slate-700 dark:text-slate-200 transition" title="Log Out">Logout</button>
@@ -177,6 +189,73 @@
         <!-- Games Grid -->
         <div id="gamesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
       </section>
+
+      <!-- Universal Game Rooms Section (All Games: Word Search + Upcoming Games) -->
+      <section id="homeRoomsSection" class="rounded-3xl border border-emerald-500/25 bg-white dark:bg-slate-900/90 shadow-xl p-5 sm:p-7 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white text-xl flex items-center justify-center shadow-md shrink-0">🏠</div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Game Rooms</h3>
+                <span id="hubAdminHintStatusBadge" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">💡 Admin Hints ON</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Join live rooms for Individual, Battle &amp; Group Unity across Word Search &amp; upcoming games</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="hubAdminHintToggleBtn" type="button" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow transition">💡 Admin Hints: ON</button>
+            <button id="hubRefreshRoomsBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">Refresh ↻</button>
+          </div>
+        </div>
+
+        <!-- Admin-Only Create Room Builder (Works for All Games in Catalog) -->
+        <div id="hubAdminRoomBuilder" class="hidden rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-emerald-500/30 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">👑 Admin: Create Room for Any Game</span>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Stage / Round:</span>
+              <button type="button" id="hubRoomStageMinusBtn" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold text-xs">−</button>
+              <input type="number" id="hubRoomStageInput" min="1" max="1000" value="1" class="w-16 text-center bg-white dark:bg-slate-900 border border-emerald-500/60 rounded-lg px-1.5 py-1 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 focus:outline-none" />
+              <button type="button" id="hubRoomStagePlusBtn" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold text-xs">+</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="hubRoomGameSelect" class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Select Game</label>
+              <select id="hubRoomGameSelect" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none"></select>
+            </div>
+            <div>
+              <span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Room Mode</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" data-hub-room-mode="individual" class="hub-room-mode-btn px-2 py-2 rounded-xl text-[11px] font-extrabold border bg-sky-600 text-white border-sky-600 shadow-sm transition">🎯 Individual</button>
+                <button type="button" data-hub-room-mode="battle" class="hub-room-mode-btn px-2 py-2 rounded-xl text-[11px] font-extrabold border bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 transition">⚔️ Battle</button>
+                <button type="button" data-hub-room-mode="group" class="hub-room-mode-btn px-2 py-2 rounded-xl text-[11px] font-extrabold border bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 transition">🤝 Group</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="hubRoomNameInput" maxlength="45" placeholder="Room Name (e.g. Youth Team A, Sunday Group)..." class="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+            <button type="button" id="hubCreateRoomBtn" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold px-5 py-2.5 rounded-xl shadow transition whitespace-nowrap">+ Create Room</button>
+          </div>
+        </div>
+
+        <!-- Room Filters (By Game & By Mode) -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="hubRoomGameFilterBar" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-hub-mode-filter="all" class="hub-mode-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition">All Modes</button>
+            <button type="button" data-hub-mode-filter="individual" class="hub-mode-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition">🎯 Individual</button>
+            <button type="button" data-hub-mode-filter="battle" class="hub-mode-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition">⚔️ Battle</button>
+            <button type="button" data-hub-mode-filter="group" class="hub-mode-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 transition">🤝 Group</button>
+          </div>
+        </div>
+
+        <!-- Dynamic Rooms Cards -->
+        <div id="hubRoomsList" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"></div>
+      </section>
     </main>
 
     <!-- Footer -->
@@ -204,6 +283,76 @@
             <button id="pwaInstallDismissBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold transition">Later</button>
             <button id="pwaMarkInstalledBtn" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition">Installed &check;</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Name / Nickname Modal -->
+    <div id="editNicknameModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[55] items-center justify-center p-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 max-w-sm w-full border border-indigo-500/30 relative space-y-4">
+        <button id="closeEditNicknameModalBtn" type="button" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xl font-bold">&times;</button>
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Set Name / Nickname</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">This name appears across Game Hub, Word Search, Rankings &amp; Rooms.</p>
+        </div>
+        <form id="editNicknameForm" class="space-y-3">
+          <input type="text" id="editNicknameInput" maxlength="50" required placeholder="Enter your name or nickname" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          <div id="editNicknameError" class="hidden text-xs text-rose-500 font-medium"></div>
+          <div class="flex gap-2">
+            <button type="submit" id="saveNicknameBtn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">Save Name</button>
+            <button type="button" id="cancelEditNicknameBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Whole-Website Game Admin Center Modal -->
+    <div id="hubAdminModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[55] items-start justify-center pt-12 sm:pt-16 pb-8 px-3 sm:px-4 overflow-y-auto">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-5 sm:p-6 max-w-2xl w-full border border-amber-500/40 space-y-4 my-auto sm:my-0">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">👑</span>
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Game Admin Center</h3>
+              <p id="hubAdminEmailLabel" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Verified Admin • Full Website Authority</p>
+            </div>
+          </div>
+          <button id="closeHubAdminModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="hubAdminJumpRoomsBtn" type="button" class="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-left transition">
+            <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">🏠 Create &amp; Manage Rooms</div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">All games, Links, QR &amp; Kick players</div>
+          </button>
+          <button id="hubAdminModalHintToggle" type="button" class="p-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-left transition">
+            <div id="hubAdminModalHintTitle" class="text-xs font-extrabold text-amber-700 dark:text-amber-300">💡 Admin Hints: ON</div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Show hint buttons across games</div>
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">🏆 Players &amp; Moderation (Remove Players)</span>
+            <button id="hubAdminRefreshPlayersBtn" type="button" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Refresh ↻</button>
+          </div>
+          <div id="hubAdminPlayersList" class="max-h-56 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-2 text-xs">
+            <p class="text-center text-slate-400 py-4">Loading players...</p>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">💬 Saved Room Chat History</span>
+            <button id="hubAdminClearChatsBtn" type="button" class="text-[11px] font-bold text-rose-500 hover:underline">Clear History</button>
+          </div>
+          <div id="hubAdminChatsList" class="max-h-40 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-1.5 text-xs">
+            <p class="text-center text-slate-400 py-3">No saved chat history.</p>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+          <a data-game-link="./wordsearch/" href="./wordsearch/" class="flex-1 text-center py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">🧩 Open Word Search (All 1000 Stages + Hints)</a>
         </div>
       </div>
     </div>
@@ -243,8 +392,8 @@
 
         <form id="hubAuthForm" class="space-y-3.5">
           <div id="hubNameFieldGroup" class="hidden">
-            <label for="hubAuthName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name</label>
-            <input type="text" id="hubAuthName" autocomplete="name" placeholder="Enter your full name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            <label for="hubAuthName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name / Nickname</label>
+            <input type="text" id="hubAuthName" autocomplete="name" placeholder="Enter your name or nickname" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
           </div>
           <div>
             <label for="hubAuthEmail" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Gmail / Email</label>
@@ -255,7 +404,13 @@
               <label for="hubAuthPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Password</label>
               <button type="button" id="hubForgotPasswordBtn" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Forgot password?</button>
             </div>
-            <input type="password" id="hubAuthPassword" required minlength="6" autocomplete="current-password" placeholder="Enter password (min 6 chars)" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            <div class="relative">
+              <input type="password" id="hubAuthPassword" required minlength="6" autocomplete="current-password" placeholder="Enter password (min 6 chars)" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pl-4 pr-11 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              <button type="button" id="hubTogglePasswordBtn" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition" aria-label="Show password" title="Show / Hide Password">
+                <svg id="hubEyeOpen" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                <svg id="hubEyeClosed" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+              </button>
+            </div>
           </div>
           <div id="hubAuthStatus" class="hidden text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
           <div id="hubAuthError" class="hidden text-rose-500 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
@@ -263,6 +418,76 @@
             Sign In
           </button>
         </form>
+      </div>
+    </div>
+
+    <!-- Edit Name / Nickname Modal -->
+    <div id="editNicknameModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[55] items-center justify-center p-4">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 max-w-sm w-full border border-indigo-500/30 relative space-y-4">
+        <button id="closeEditNicknameModalBtn" type="button" class="absolute top-4 right-4 text-slate-400 hover:text-slate-700 dark:hover:text-white text-xl font-bold">&times;</button>
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Set Name / Nickname</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">This name appears across Game Hub, Word Search, Rankings &amp; Rooms.</p>
+        </div>
+        <form id="editNicknameForm" class="space-y-3">
+          <input type="text" id="editNicknameInput" maxlength="50" required placeholder="Enter your name or nickname" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          <div id="editNicknameError" class="hidden text-xs text-rose-500 font-medium"></div>
+          <div class="flex gap-2">
+            <button type="submit" id="saveNicknameBtn" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">Save Name</button>
+            <button type="button" id="cancelEditNicknameBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Whole-Website Game Admin Center Modal -->
+    <div id="hubAdminModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[55] items-start justify-center pt-12 sm:pt-16 pb-8 px-3 sm:px-4 overflow-y-auto">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-5 sm:p-6 max-w-2xl w-full border border-amber-500/40 space-y-4 my-auto sm:my-0">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">👑</span>
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Game Admin Center</h3>
+              <p id="hubAdminEmailLabel" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Verified Admin • Full Website Authority</p>
+            </div>
+          </div>
+          <button id="closeHubAdminModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="hubAdminJumpRoomsBtn" type="button" class="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-left transition">
+            <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">🏠 Create &amp; Manage Rooms</div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">All games, Links, QR &amp; Kick players</div>
+          </button>
+          <button id="hubAdminModalHintToggle" type="button" class="p-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-left transition">
+            <div id="hubAdminModalHintTitle" class="text-xs font-extrabold text-amber-700 dark:text-amber-300">💡 Admin Hints: ON</div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Show hint buttons across games</div>
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">🏆 Players &amp; Moderation (Remove Players)</span>
+            <button id="hubAdminRefreshPlayersBtn" type="button" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Refresh ↻</button>
+          </div>
+          <div id="hubAdminPlayersList" class="max-h-56 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-2 text-xs">
+            <p class="text-center text-slate-400 py-4">Loading players...</p>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">💬 Saved Room Chat History</span>
+            <button id="hubAdminClearChatsBtn" type="button" class="text-[11px] font-bold text-rose-500 hover:underline">Clear History</button>
+          </div>
+          <div id="hubAdminChatsList" class="max-h-40 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-1.5 text-xs">
+            <p class="text-center text-slate-400 py-3">No saved chat history.</p>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
+          <a data-game-link="./wordsearch/" href="./wordsearch/" class="flex-1 text-center py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">🧩 Open Word Search (All 1000 Stages + Hints)</a>
+        </div>
       </div>
     </div>
 
@@ -400,6 +625,40 @@
           return null;
         }
 
+        const ADMIN_EMAILS = ['admin11008@gmail.com'];
+        function isAdminEmail(email) {
+          return ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
+        }
+        function isHubAdminUser(userObj) {
+          const u = userObj || getStoredGameUser();
+          if (u && (u.role === 'admin' || isAdminEmail(u.email))) return true;
+          try {
+            if (localStorage.getItem('game_admin_auth') === 'true' || localStorage.getItem('word_search_admin_auth') === 'true') return true;
+          } catch (e) {}
+          return false;
+        }
+        function syncAdminFlags(isAdmin) {
+          try {
+            if (isAdmin) {
+              localStorage.setItem('game_admin_auth', 'true');
+              localStorage.setItem('word_search_admin_auth', 'true');
+              sessionStorage.setItem('word_search_admin_auth', 'true');
+              sessionStorage.removeItem('word_search_admin_suppressed');
+              if (localStorage.getItem('game_admin_hints_enabled') === null) {
+                localStorage.setItem('game_admin_hints_enabled', 'true');
+              }
+            } else {
+              localStorage.removeItem('game_admin_auth');
+              localStorage.removeItem('word_search_admin_auth');
+              sessionStorage.removeItem('word_search_admin_auth');
+              sessionStorage.setItem('word_search_admin_suppressed', 'true');
+            }
+          } catch (e) {}
+        }
+        function areAdminHintsEnabled() {
+          try { return localStorage.getItem('game_admin_hints_enabled') !== 'false'; } catch (e) { return true; }
+        }
+
         function loadGameUserChip() {
           const user = getStoredGameUser();
           const loginBtn = document.getElementById('hubLoginBtn');
@@ -407,12 +666,30 @@
           const avatar = document.getElementById('userChipAvatar');
           const nameEl = document.getElementById('userChipName');
           const roleEl = document.getElementById('userChipRole');
+          const adminBtn = document.getElementById('hubAdminBtn');
+          const adminBuilder = document.getElementById('hubAdminRoomBuilder');
+          const adminHintToggleBtn = document.getElementById('hubAdminHintToggleBtn');
+          const adminHintBadge = document.getElementById('hubAdminHintStatusBadge');
+
+          const isAdmin = isHubAdminUser(user);
+          if (adminBtn) {
+            adminBtn.classList.toggle('hidden', !isAdmin);
+            adminBtn.classList.toggle('inline-flex', isAdmin);
+          }
+          if (adminBuilder) adminBuilder.classList.toggle('hidden', !isAdmin);
+          const hintsOn = areAdminHintsEnabled();
+          if (adminHintToggleBtn) {
+            adminHintToggleBtn.classList.toggle('hidden', !isAdmin);
+            adminHintToggleBtn.textContent = hintsOn ? '💡 Admin Hints: ON' : '💡 Admin Hints: OFF';
+            adminHintToggleBtn.className = hintsOn
+              ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow transition'
+              : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
+          }
+          if (adminHintBadge) adminHintBadge.classList.toggle('hidden', !(isAdmin && hintsOn));
 
           if (user && user.name) {
             const name = user.name || 'Player';
-            const roleLabel =
-              user.role === 'admin' ? 'Admin' :
-              user.email || (user.authProvider === 'google' ? 'Google Account' : 'Gmail Account');
+            const roleLabel = isAdmin ? '👑 Admin' : (user.email || (user.authProvider === 'google' ? 'Google Account' : 'Gmail Account'));
             if (avatar) {
               if (user.photoURL) {
                 avatar.innerHTML = `<img src="${user.photoURL}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer" />`;
@@ -421,7 +698,12 @@
               }
             }
             if (nameEl) nameEl.textContent = name;
-            if (roleEl) roleEl.textContent = roleLabel;
+            if (roleEl) {
+              roleEl.textContent = roleLabel;
+              roleEl.className = isAdmin
+                ? 'text-[10px] font-extrabold text-amber-600 dark:text-amber-400'
+                : 'text-[10px] font-semibold text-indigo-600 dark:text-indigo-300';
+            }
             if (chip) {
               chip.classList.remove('hidden');
               chip.classList.add('flex');
@@ -453,6 +735,18 @@
         const hubAuthName = document.getElementById('hubAuthName');
         const hubAuthEmail = document.getElementById('hubAuthEmail');
         const hubAuthPassword = document.getElementById('hubAuthPassword');
+        const hubTogglePasswordBtn = document.getElementById('hubTogglePasswordBtn');
+        const hubEyeOpen = document.getElementById('hubEyeOpen');
+        const hubEyeClosed = document.getElementById('hubEyeClosed');
+        if (hubTogglePasswordBtn && hubAuthPassword) {
+          hubTogglePasswordBtn.addEventListener('click', () => {
+            const show = hubAuthPassword.type === 'password';
+            hubAuthPassword.type = show ? 'text' : 'password';
+            if (hubEyeOpen) hubEyeOpen.classList.toggle('hidden', show);
+            if (hubEyeClosed) hubEyeClosed.classList.toggle('hidden', !show);
+            hubTogglePasswordBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+          });
+        }
         const hubAuthStatus = document.getElementById('hubAuthStatus');
         const hubAuthError = document.getElementById('hubAuthError');
         const hubAuthSubmitBtn = document.getElementById('hubAuthSubmitBtn');
@@ -529,28 +823,33 @@
 
         async function finalizeFirebaseUserSession(firebaseUser, preferredName, providerType) {
           const docSlug = ((providerType === 'google' ? 'google_' : 'email_') + firebaseUser.uid).toLowerCase();
-          const fallbackName = firebaseUser.email ? firebaseUser.email.split('@')[0] : 'Player';
-          const displayName = preferredName || firebaseUser.displayName || fallbackName;
+          const emailStr = firebaseUser.email || '';
+          const isAdmin = isAdminEmail(emailStr);
+          const fallbackName = emailStr ? emailStr.split('@')[0] : 'Player';
           const [cloudDoc, lbStage] = await Promise.all([
             fetchGamePlayerDoc(docSlug),
             fetchLeaderboardStage(docSlug)
           ]);
-          const maxStage = Math.max(cloudDoc?.maxStage || 1, lbStage || 1);
+          const displayName = (preferredName || cloudDoc?.name || firebaseUser.displayName || fallbackName).slice(0, 100);
+          const maxStage = isAdmin ? 1000 : Math.max(cloudDoc?.maxStage || 1, lbStage || 1);
           const sessionUser = {
             identifier: docSlug,
             uid: firebaseUser.uid,
             name: displayName,
-            email: firebaseUser.email || '',
+            email: emailStr,
             photoURL: firebaseUser.photoURL || '',
             authProvider: providerType,
             maxStage,
-            role: 'member',
+            role: isAdmin ? 'admin' : 'member',
+            isAdmin,
             updatedAt: Date.now()
           };
+          syncAdminFlags(isAdmin);
           await upsertGamePlayerDoc(sessionUser);
           saveGameSession(sessionUser);
           loadGameUserChip();
           closeHubAuthModal();
+          if (typeof renderHubRooms === 'function') renderHubRooms();
           if (typeof maybeShowInstallBanner === 'function') maybeShowInstallBanner();
         }
 
@@ -559,10 +858,12 @@
             try {
               localStorage.removeItem('game_player_session');
               localStorage.removeItem('word_search_current_user');
+              syncAdminFlags(false);
               const auth = getGameFirebaseAuth();
               if (auth) auth.signOut().catch(() => {});
             } catch (e) {}
             loadGameUserChip();
+            if (typeof renderHubRooms === 'function') renderHubRooms();
             setHubAuthMode(false);
             openHubAuthModal();
           });
@@ -691,7 +992,13 @@
         }
 
         const hasStoredSession = loadGameUserChip();
-        if (!hasStoredSession && !wantsDirectInstall) {
+        if (hasStoredSession) {
+          const stored = getStoredGameUser();
+          if (stored && (stored.role === 'admin' || isAdminEmail(stored.email))) {
+            syncAdminFlags(true);
+            loadGameUserChip();
+          }
+        } else if (!wantsDirectInstall) {
           setHubAuthMode(false);
           openHubAuthModal();
         }
@@ -702,6 +1009,285 @@
               const isGoogle = (fbUser.providerData || []).some((p) => p && p.providerId === 'google.com');
               finalizeFirebaseUserSession(fbUser, fbUser.displayName, isGoogle ? 'google' : 'email');
             }
+          });
+        }
+
+        // Edit Name / Nickname Modal
+        const editNicknameModal = document.getElementById('editNicknameModal');
+        const hubEditNameBtn = document.getElementById('hubEditNameBtn');
+        const closeEditNicknameModalBtn = document.getElementById('closeEditNicknameModalBtn');
+        const cancelEditNicknameBtn = document.getElementById('cancelEditNicknameBtn');
+        const editNicknameForm = document.getElementById('editNicknameForm');
+        const editNicknameInput = document.getElementById('editNicknameInput');
+        const editNicknameError = document.getElementById('editNicknameError');
+        const saveNicknameBtn = document.getElementById('saveNicknameBtn');
+
+        function openEditNicknameModal() {
+          const user = getStoredGameUser();
+          if (!user) { openHubAuthModal(); return; }
+          if (editNicknameError) editNicknameError.classList.add('hidden');
+          if (editNicknameInput) editNicknameInput.value = user.name || '';
+          if (editNicknameModal) {
+            editNicknameModal.classList.remove('hidden');
+            editNicknameModal.classList.add('flex');
+            setTimeout(() => editNicknameInput && editNicknameInput.focus(), 40);
+          }
+        }
+        function closeEditNicknameModal() {
+          if (editNicknameModal) {
+            editNicknameModal.classList.add('hidden');
+            editNicknameModal.classList.remove('flex');
+          }
+        }
+        if (hubEditNameBtn) hubEditNameBtn.addEventListener('click', openEditNicknameModal);
+        if (closeEditNicknameModalBtn) closeEditNicknameModalBtn.addEventListener('click', closeEditNicknameModal);
+        if (cancelEditNicknameBtn) cancelEditNicknameBtn.addEventListener('click', closeEditNicknameModal);
+        if (editNicknameModal) {
+          editNicknameModal.addEventListener('click', (e) => {
+            if (e.target === editNicknameModal) closeEditNicknameModal();
+          });
+        }
+        if (editNicknameForm) {
+          editNicknameForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nextName = (editNicknameInput?.value || '').trim().slice(0, 50);
+            if (!nextName) {
+              if (editNicknameError) {
+                editNicknameError.textContent = 'Please enter a valid Name or Nickname.';
+                editNicknameError.classList.remove('hidden');
+              }
+              return;
+            }
+            const user = getStoredGameUser();
+            if (!user) return;
+            if (saveNicknameBtn) { saveNicknameBtn.disabled = true; saveNicknameBtn.textContent = 'Saving...'; }
+            try {
+              user.name = nextName;
+              user.updatedAt = Date.now();
+              saveGameSession(user);
+              const auth = getGameFirebaseAuth();
+              if (auth && auth.currentUser) {
+                try { await auth.currentUser.updateProfile({ displayName: nextName }); } catch (err) {}
+              }
+              await upsertGamePlayerDoc(user);
+              try {
+                const safeId = encodeURIComponent(user.identifier.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_'));
+                await fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${safeId}?key=${FIREBASE_API_KEY}`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    fields: {
+                      name: { stringValue: nextName },
+                      identifier: { stringValue: user.identifier },
+                      maxStage: { integerValue: String(parseInt(user.maxStage || 1, 10) || 1) },
+                      updatedAt: { stringValue: new Date().toISOString() }
+                    }
+                  })
+                });
+              } catch (err) {}
+              loadGameUserChip();
+              closeEditNicknameModal();
+            } finally {
+              if (saveNicknameBtn) { saveNicknameBtn.disabled = false; saveNicknameBtn.textContent = 'Save Name'; }
+            }
+          });
+        }
+
+        // Whole-Website Admin Center Modal
+        const hubAdminModal = document.getElementById('hubAdminModal');
+        const hubAdminBtn = document.getElementById('hubAdminBtn');
+        const closeHubAdminModalBtn = document.getElementById('closeHubAdminModalBtn');
+        const hubAdminJumpRoomsBtn = document.getElementById('hubAdminJumpRoomsBtn');
+        const hubAdminModalHintToggle = document.getElementById('hubAdminModalHintToggle');
+        const hubAdminRefreshPlayersBtn = document.getElementById('hubAdminRefreshPlayersBtn');
+        const hubAdminClearChatsBtn = document.getElementById('hubAdminClearChatsBtn');
+
+        function escapeHubHtml(str) {
+          return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        async function getAdminIdToken() {
+          try {
+            const auth = getGameFirebaseAuth();
+            if (auth && auth.currentUser) {
+              return await auth.currentUser.getIdToken();
+            }
+          } catch (e) {}
+          return '';
+        }
+
+        async function loadAdminPlayersList() {
+          const listEl = document.getElementById('hubAdminPlayersList');
+          if (!listEl) return;
+          listEl.innerHTML = '<p class="text-center text-slate-400 py-4">Loading players...</p>';
+          try {
+            const [playersRes, lbRes] = await Promise.all([
+              fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null),
+              fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null)
+            ]);
+            const playersData = playersRes && playersRes.ok ? await playersRes.json() : {};
+            const lbData = lbRes && lbRes.ok ? await lbRes.json() : {};
+            let removed = [];
+            try { removed = JSON.parse(localStorage.getItem('word_search_removed_players') || '[]'); } catch (e) {}
+
+            const map = new Map();
+            (lbData.documents || []).forEach((d) => {
+              const f = d.fields || {};
+              const id = f.identifier?.stringValue || d.name.split('/').pop();
+              if (!id || removed.includes(id.toLowerCase())) return;
+              map.set(id.toLowerCase(), {
+                id,
+                docId: d.name.split('/').pop(),
+                name: f.name?.stringValue || id,
+                email: '',
+                maxStage: parseInt(f.maxStage?.integerValue || '1', 10) || 1
+              });
+            });
+            (playersData.documents || []).forEach((d) => {
+              const f = d.fields || {};
+              const id = f.identifier?.stringValue || d.name.split('/').pop();
+              if (!id || removed.includes(id.toLowerCase())) return;
+              const prev = map.get(id.toLowerCase());
+              map.set(id.toLowerCase(), {
+                id,
+                docId: d.name.split('/').pop(),
+                name: f.name?.stringValue || prev?.name || id,
+                email: f.email?.stringValue || '',
+                maxStage: Math.max(parseInt(f.maxStage?.integerValue || '1', 10) || 1, prev?.maxStage || 1)
+              });
+            });
+
+            const players = Array.from(map.values()).sort((a, b) => b.maxStage - a.maxStage || a.name.localeCompare(b.name));
+            if (!players.length) {
+              listEl.innerHTML = '<p class="text-center text-slate-400 py-4">No players found yet.</p>';
+              return;
+            }
+            listEl.innerHTML = players.map((p, idx) => `
+              <div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-slate-800 dark:text-slate-100 truncate">#${idx + 1} ${escapeHubHtml(p.name)}</div>
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHubHtml(p.email || p.id)} &bull; Stage ${p.maxStage}</div>
+                </div>
+                ${isAdminEmail(p.email) ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 text-[10px] font-bold">Admin</span>' : `
+                  <button type="button" data-admin-remove-player="${escapeHubHtml(p.id)}" data-admin-remove-doc="${escapeHubHtml(p.docId)}" data-admin-remove-name="${escapeHubHtml(p.name)}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition whitespace-nowrap">✕ Remove</button>
+                `}
+              </div>
+            `).join('');
+
+            listEl.querySelectorAll('[data-admin-remove-player]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                if (!isHubAdminUser()) return;
+                const pid = btn.getAttribute('data-admin-remove-player');
+                const docId = btn.getAttribute('data-admin-remove-doc') || pid;
+                const pname = btn.getAttribute('data-admin-remove-name') || pid;
+                if (!confirm(`Remove player "${pname}" from rankings & database?`)) return;
+                btn.disabled = true;
+                btn.textContent = 'Removing...';
+                try {
+                  const idToken = await getAdminIdToken();
+                  const headers = idToken ? { Authorization: 'Bearer ' + idToken } : {};
+                  const safeDoc = encodeURIComponent(docId);
+                  await Promise.all([
+                    fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${safeDoc}?key=${FIREBASE_API_KEY}`, { method: 'DELETE', headers }).catch(() => {}),
+                    fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${safeDoc}?key=${FIREBASE_API_KEY}`, { method: 'DELETE', headers }).catch(() => {})
+                  ]);
+                  try {
+                    const db = JSON.parse(localStorage.getItem('word_search_users_db') || '{}');
+                    delete db[pid.toLowerCase()];
+                    localStorage.setItem('word_search_users_db', JSON.stringify(db));
+                    const rem = JSON.parse(localStorage.getItem('word_search_removed_players') || '[]');
+                    if (!rem.includes(pid.toLowerCase())) rem.push(pid.toLowerCase());
+                    localStorage.setItem('word_search_removed_players', JSON.stringify(rem));
+                  } catch (e) {}
+                  loadAdminPlayersList();
+                } catch (e) {
+                  btn.disabled = false;
+                  btn.textContent = '✕ Remove';
+                }
+              });
+            });
+          } catch (e) {
+            listEl.innerHTML = '<p class="text-center text-rose-400 py-4">Could not load players.</p>';
+          }
+        }
+
+        function loadAdminChatsList() {
+          const el = document.getElementById('hubAdminChatsList');
+          if (!el) return;
+          try {
+            const raw = JSON.parse(localStorage.getItem('sni_ws_admin_all_chats') || '{}');
+            const rooms = Object.values(raw || {});
+            if (!rooms.length) {
+              el.innerHTML = '<p class="text-center text-slate-400 py-3">No saved chat history on this device.</p>';
+              return;
+            }
+            el.innerHTML = rooms.map((r) => `
+              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2">
+                <div class="font-bold text-slate-800 dark:text-slate-100">${escapeHubHtml(r.roomName || r.roomId || 'Room')}</div>
+                <div class="text-[10px] text-slate-500">${(r.messages || []).length} messages</div>
+              </div>
+            `).join('');
+          } catch (e) {
+            el.innerHTML = '<p class="text-center text-slate-400 py-3">No saved chat history.</p>';
+          }
+        }
+
+        function toggleAdminHintsSetting() {
+          const next = !areAdminHintsEnabled();
+          try { localStorage.setItem('game_admin_hints_enabled', next ? 'true' : 'false'); } catch (e) {}
+          const modalTitle = document.getElementById('hubAdminModalHintTitle');
+          if (modalTitle) modalTitle.textContent = next ? '💡 Admin Hints: ON' : '💡 Admin Hints: OFF';
+          loadGameUserChip();
+        }
+
+        function openHubAdminModal() {
+          if (!isHubAdminUser()) return;
+          const user = getStoredGameUser();
+          const emailLabel = document.getElementById('hubAdminEmailLabel');
+          if (emailLabel) emailLabel.textContent = `Verified Admin (${user?.email || 'admin11008@gmail.com'}) • Full Website Authority`;
+          const modalTitle = document.getElementById('hubAdminModalHintTitle');
+          if (modalTitle) modalTitle.textContent = areAdminHintsEnabled() ? '💡 Admin Hints: ON' : '💡 Admin Hints: OFF';
+          loadAdminPlayersList();
+          loadAdminChatsList();
+          if (hubAdminModal) {
+            hubAdminModal.classList.remove('hidden');
+            hubAdminModal.classList.add('flex');
+          }
+        }
+        function closeHubAdminModal() {
+          if (hubAdminModal) {
+            hubAdminModal.classList.add('hidden');
+            hubAdminModal.classList.remove('flex');
+          }
+        }
+        if (hubAdminBtn) hubAdminBtn.addEventListener('click', openHubAdminModal);
+        if (closeHubAdminModalBtn) closeHubAdminModalBtn.addEventListener('click', closeHubAdminModal);
+        if (hubAdminModal) {
+          hubAdminModal.addEventListener('click', (e) => {
+            if (e.target === hubAdminModal) closeHubAdminModal();
+          });
+        }
+        if (hubAdminRefreshPlayersBtn) hubAdminRefreshPlayersBtn.addEventListener('click', loadAdminPlayersList);
+        if (hubAdminModalHintToggle) hubAdminModalHintToggle.addEventListener('click', toggleAdminHintsSetting);
+        const hubAdminHintToggleBtn = document.getElementById('hubAdminHintToggleBtn');
+        if (hubAdminHintToggleBtn) hubAdminHintToggleBtn.addEventListener('click', toggleAdminHintsSetting);
+        if (hubAdminJumpRoomsBtn) {
+          hubAdminJumpRoomsBtn.addEventListener('click', () => {
+            closeHubAdminModal();
+            const sec = document.getElementById('homeRoomsSection');
+            if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+          });
+        }
+        if (hubAdminClearChatsBtn) {
+          hubAdminClearChatsBtn.addEventListener('click', () => {
+            if (!confirm('Clear saved room chat history on this device?')) return;
+            try { localStorage.removeItem('sni_ws_admin_all_chats'); } catch (e) {}
+            loadAdminChatsList();
           });
         }
 
@@ -793,6 +1379,489 @@
           searchInput.addEventListener('input', renderGames);
         }
         renderGames();
+
+        // Universal Home Page Game Rooms (Word Search + All Catalog Games + Upcoming Games)
+        const GAME_ROOMS_FS_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_rooms`;
+        const WS_FREE_ROOMS_FS_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/word_search_free_rooms`;
+        const WS_ROOM_STATE_FS_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_rooms`;
+        const HUB_ROOMS_STORAGE_KEY = 'game_hub_universal_rooms_v1';
+
+        let hubRoomsList = [];
+        let hubRoomCreateMode = 'individual';
+        let hubRoomGameFilter = 'all';
+        let hubRoomModeFilter = 'all';
+        const hubExpandedQrIds = new Set();
+        const hubExpandedPlayersIds = new Set();
+        const hubRoomPlayersMap = {};
+
+        const hubRoomGameSelect = document.getElementById('hubRoomGameSelect');
+        const hubRoomGameFilterBar = document.getElementById('hubRoomGameFilterBar');
+        const hubRoomStageInput = document.getElementById('hubRoomStageInput');
+        const hubRoomNameInput = document.getElementById('hubRoomNameInput');
+        const hubRoomsListEl = document.getElementById('hubRoomsList');
+
+        if (hubRoomGameSelect) {
+          hubRoomGameSelect.innerHTML = catalog.map((g) => `<option value="${escapeHubHtml(g.id)}">${escapeHubHtml(g.title)}${g.status === 'soon' ? ' (Upcoming)' : ''}</option>`).join('');
+        }
+
+        function buildUniversalRoomUrl(room) {
+          const gameEntry = catalog.find((g) => g.id === room.gameId) || catalog[0] || { id: 'wordsearch', href: './wordsearch/', status: 'live' };
+          const relHref = gameEntry.href || `./${room.gameId}/`;
+          const base = new URL(relHref, window.location.href);
+          base.searchParams.set('free', '1');
+          base.searchParams.set('fmode', room.mode || 'individual');
+          base.searchParams.set('stage', String(room.stage || 1));
+          base.searchParams.set('room', room.id);
+          base.searchParams.set('seed', String(room.seed || 7919));
+          if (room.name) base.searchParams.set('rname', room.name);
+          if (room.gameId) base.searchParams.set('game', room.gameId);
+          return base.toString();
+        }
+
+        function loadLocalHubRooms() {
+          try {
+            const raw = JSON.parse(localStorage.getItem(HUB_ROOMS_STORAGE_KEY) || '[]');
+            if (Array.isArray(raw)) hubRoomsList = raw;
+          } catch (e) { hubRoomsList = []; }
+        }
+        function saveLocalHubRooms() {
+          try { localStorage.setItem(HUB_ROOMS_STORAGE_KEY, JSON.stringify(hubRoomsList)); } catch (e) {}
+        }
+
+        async function saveUniversalRoomToCloud(room) {
+          if (!room || !room.id) return;
+          const safeId = encodeURIComponent(room.id);
+          const payload = {
+            fields: {
+              id: { stringValue: room.id },
+              gameId: { stringValue: room.gameId || 'wordsearch' },
+              gameTitle: { stringValue: room.gameTitle || 'Word Search' },
+              name: { stringValue: (room.name || 'Room').slice(0, 60) },
+              mode: { stringValue: room.mode || 'individual' },
+              stage: { integerValue: String(Math.max(1, Math.min(1000, parseInt(room.stage || 1, 10) || 1))) },
+              seed: { integerValue: String(parseInt(room.seed || 7919, 10) || 7919) },
+              status: { stringValue: room.status === 'ended' ? 'ended' : 'open' },
+              createdAt: { integerValue: String(parseInt(room.createdAt || Date.now(), 10) || Date.now()) },
+              updatedAt: { integerValue: String(Date.now()) },
+              allowAdminHints: { booleanValue: areAdminHintsEnabled() }
+            }
+          };
+          try {
+            await fetch(`${GAME_ROOMS_FS_URL}/${safeId}?key=${FIREBASE_API_KEY}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if ((room.gameId || 'wordsearch') === 'wordsearch') {
+              await fetch(`${WS_FREE_ROOMS_FS_URL}/${safeId}?key=${FIREBASE_API_KEY}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  fields: {
+                    id: { stringValue: room.id },
+                    name: { stringValue: (room.name || 'Room').slice(0, 60) },
+                    mode: { stringValue: room.mode || 'individual' },
+                    stage: { integerValue: String(Math.max(1, Math.min(1000, parseInt(room.stage || 1, 10) || 1))) },
+                    seed: { integerValue: String(parseInt(room.seed || 7919, 10) || 7919) },
+                    status: { stringValue: room.status === 'ended' ? 'ended' : 'open' },
+                    createdAt: { integerValue: String(parseInt(room.createdAt || Date.now(), 10) || Date.now()) }
+                  }
+                })
+              }).catch(() => {});
+            }
+          } catch (e) {}
+        }
+
+        async function deleteUniversalRoomFromCloud(room) {
+          if (!room || !room.id) return;
+          const safeId = encodeURIComponent(room.id);
+          await Promise.all([
+            fetch(`${GAME_ROOMS_FS_URL}/${safeId}?key=${FIREBASE_API_KEY}`, { method: 'DELETE' }).catch(() => {}),
+            fetch(`${WS_FREE_ROOMS_FS_URL}/${safeId}?key=${FIREBASE_API_KEY}`, { method: 'DELETE' }).catch(() => {})
+          ]);
+        }
+
+        async function refreshHubRoomsFromCloud() {
+          loadLocalHubRooms();
+          try {
+            const [univRes, wsRes] = await Promise.all([
+              fetch(`${GAME_ROOMS_FS_URL}?pageSize=100&key=${FIREBASE_API_KEY}`).catch(() => null),
+              fetch(`${WS_FREE_ROOMS_FS_URL}?pageSize=100&key=${FIREBASE_API_KEY}`).catch(() => null)
+            ]);
+            const merged = new Map();
+            hubRoomsList.forEach((r) => { if (r && r.id) merged.set(r.id, r); });
+            if (wsRes && wsRes.ok) {
+              const data = await wsRes.json();
+              (data.documents || []).forEach((d) => {
+                const f = d.fields || {};
+                const id = f.id?.stringValue || d.name.split('/').pop();
+                if (!id) return;
+                merged.set(id, {
+                  id,
+                  gameId: 'wordsearch',
+                  gameTitle: 'Word Search',
+                  name: f.name?.stringValue || id,
+                  mode: f.mode?.stringValue || 'individual',
+                  stage: parseInt(f.stage?.integerValue || '1', 10) || 1,
+                  seed: parseInt(f.seed?.integerValue || '7919', 10) || 7919,
+                  status: f.status?.stringValue || 'open',
+                  createdAt: parseInt(f.createdAt?.integerValue || '0', 10) || Date.now()
+                });
+              });
+            }
+            if (univRes && univRes.ok) {
+              const data = await univRes.json();
+              (data.documents || []).forEach((d) => {
+                const f = d.fields || {};
+                const id = f.id?.stringValue || d.name.split('/').pop();
+                if (!id) return;
+                merged.set(id, {
+                  id,
+                  gameId: f.gameId?.stringValue || 'wordsearch',
+                  gameTitle: f.gameTitle?.stringValue || 'Word Search',
+                  name: f.name?.stringValue || id,
+                  mode: f.mode?.stringValue || 'individual',
+                  stage: parseInt(f.stage?.integerValue || '1', 10) || 1,
+                  seed: parseInt(f.seed?.integerValue || '7919', 10) || 7919,
+                  status: f.status?.stringValue || 'open',
+                  createdAt: parseInt(f.createdAt?.integerValue || '0', 10) || Date.now()
+                });
+              });
+            }
+            hubRoomsList = Array.from(merged.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            saveLocalHubRooms();
+          } catch (e) {}
+          renderHubRooms();
+        }
+
+        async function fetchHubRoomParticipants(roomId) {
+          try {
+            const res = await fetch(`${WS_ROOM_STATE_FS_URL}/${encodeURIComponent(roomId)}?key=${FIREBASE_API_KEY}`);
+            if (!res.ok) { hubRoomPlayersMap[roomId] = []; return; }
+            const doc = await res.json();
+            const f = doc.fields || {};
+            const players = [];
+            Object.keys(f).forEach((k) => {
+              if (!k.startsWith('p_')) return;
+              const pid = k.slice(2);
+              if (f['kicked_' + pid]?.booleanValue) return;
+              const raw = f[k]?.stringValue || '';
+              if (!raw) return;
+              try {
+                const p = JSON.parse(raw);
+                if (p && p.name) players.push({ id: pid, name: p.name, wordCount: p.wordCount || 0, points: p.points || 0 });
+              } catch (err) {}
+            });
+            hubRoomPlayersMap[roomId] = players;
+          } catch (e) {
+            hubRoomPlayersMap[roomId] = [];
+          }
+        }
+
+        function renderHubRoomGameFilters() {
+          if (!hubRoomGameFilterBar) return;
+          const items = [{ id: 'all', title: 'All Games' }, ...catalog.map((g) => ({ id: g.id, title: g.title }))];
+          hubRoomGameFilterBar.innerHTML = items.map((it) => {
+            const active = hubRoomGameFilter === it.id;
+            return `<button type="button" data-hub-game-filter="${escapeHubHtml(it.id)}" class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition ${active ? 'bg-indigo-600 text-white shadow' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${escapeHubHtml(it.title)}</button>`;
+          }).join('');
+          hubRoomGameFilterBar.querySelectorAll('[data-hub-game-filter]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              hubRoomGameFilter = btn.getAttribute('data-hub-game-filter') || 'all';
+              renderHubRooms();
+            });
+          });
+        }
+
+        function renderHubRooms() {
+          if (!hubRoomsListEl) return;
+          renderHubRoomGameFilters();
+          const isAdmin = isHubAdminUser();
+          const visibleRooms = hubRoomsList.filter((r) => {
+            if (!isAdmin && r.status === 'ended') return false;
+            if (hubRoomGameFilter !== 'all' && (r.gameId || 'wordsearch') !== hubRoomGameFilter) return false;
+            if (hubRoomModeFilter !== 'all' && r.mode !== hubRoomModeFilter) return false;
+            return true;
+          });
+
+          if (!visibleRooms.length) {
+            hubRoomsListEl.innerHTML = `
+              <div class="col-span-full rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                ${isAdmin ? 'No rooms created in this filter yet. Use the Admin Room Builder above to create a room for any game!' : 'No open game rooms right now. Ask Admin to create or share a room link.'}
+              </div>`;
+            return;
+          }
+
+          const modeBadgeMap = {
+            individual: { cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-400/30', label: '🎯 Individual' },
+            battle: { cls: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-400/30', label: '⚔️ Battle' },
+            group: { cls: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-400/30', label: '🤝 Group Unity' }
+          };
+
+          hubRoomsListEl.innerHTML = visibleRooms.map((room) => {
+            const gameEntry = catalog.find((g) => g.id === room.gameId) || { title: room.gameTitle || 'Game', status: 'live' };
+            const isGameLive = gameEntry.status === 'live';
+            const roomUrl = buildUniversalRoomUrl(room);
+            const joinHref = isEmbed && !roomUrl.includes('embed=1') ? roomUrl + '&embed=1' : roomUrl;
+            const mb = modeBadgeMap[room.mode] || modeBadgeMap.individual;
+            const isEnded = room.status === 'ended';
+            const isQrOpen = hubExpandedQrIds.has(room.id);
+            const isPlayersOpen = hubExpandedPlayersIds.has(room.id);
+            const players = hubRoomPlayersMap[room.id] || [];
+
+            return `
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 p-4 space-y-2.5 ${isEnded ? 'opacity-75' : ''}">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">🏷️ ${escapeHubHtml(room.name)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-400/25">${escapeHubHtml(gameEntry.title)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${mb.cls}">${mb.label}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">Stage ${room.stage}</span>
+                    ${isEnded
+                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/15 text-rose-600 dark:text-rose-300">🔴 Ended</span>'
+                      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">🟢 Open</span>'}
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${isGameLive
+                    ? `<a href="${escapeHubHtml(joinHref)}" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-extrabold shadow transition">${isAdmin ? '👑 Enter Room' : '▶ Join Room'}</a>`
+                    : `<span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">Coming Soon</span>`
+                  }
+                  <button type="button" data-hub-copy-room="${escapeHubHtml(room.id)}" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition">Copy Link</button>
+                  <button type="button" data-hub-qr-room="${escapeHubHtml(room.id)}" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition">${isQrOpen ? 'Hide QR' : 'QR Code'}</button>
+                  <button type="button" data-hub-wa-room="${escapeHubHtml(room.id)}" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition">WhatsApp</button>
+                  ${isAdmin ? `
+                    <button type="button" data-hub-players-room="${escapeHubHtml(room.id)}" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition" title="View & Remove Players">👥 Players</button>
+                    <button type="button" data-hub-rename-room="${escapeHubHtml(room.id)}" class="px-2 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-[11px]" title="Rename">✏️</button>
+                    <button type="button" data-hub-toggle-end-room="${escapeHubHtml(room.id)}" class="px-2.5 py-1.5 rounded-xl ${isEnded ? 'bg-emerald-600' : 'bg-amber-600'} text-white text-[11px] font-bold transition">${isEnded ? '▶ Reopen' : '🛑 End'}</button>
+                    <button type="button" data-hub-delete-room="${escapeHubHtml(room.id)}" class="px-2 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-300 dark:border-rose-700 text-rose-600 text-[11px]" title="Delete">🗑️</button>
+                  ` : ''}
+                </div>
+
+                ${isPlayersOpen && isAdmin ? `
+                  <div class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                      <span>👥 Joined Players (${players.length})</span>
+                      <button type="button" data-hub-refresh-players="${escapeHubHtml(room.id)}" class="text-[10px] text-indigo-500 hover:underline">Refresh ↻</button>
+                    </div>
+                    ${!players.length ? '<p class="text-[11px] text-slate-400">No active players in this room yet.</p>' : players.map((p) => `
+                      <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg">
+                        <span class="font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHubHtml(p.name)} (${p.wordCount || 0} words)</span>
+                        <button type="button" data-hub-kick-player="${escapeHubHtml(p.id)}" data-hub-kick-room="${escapeHubHtml(room.id)}" data-hub-kick-name="${escapeHubHtml(p.name)}" class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold">✕ Remove</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                ${isQrOpen ? `
+                  <div class="p-3 rounded-xl bg-white border border-slate-200 flex flex-col items-center justify-center">
+                    <span class="text-[11px] font-bold text-slate-700 mb-2">${escapeHubHtml(room.name)} &bull; ${escapeHubHtml(gameEntry.title)} &bull; Stage ${room.stage}</span>
+                    <div id="hubQr_${escapeHubHtml(room.id)}" class="flex items-center justify-center"></div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+
+          visibleRooms.forEach((room) => {
+            if (hubExpandedQrIds.has(room.id) && window.QRCode) {
+              const qrBox = document.getElementById('hubQr_' + room.id);
+              if (qrBox) {
+                qrBox.innerHTML = '';
+                new QRCode(qrBox, { text: buildUniversalRoomUrl(room), width: 164, height: 164 });
+              }
+            }
+          });
+
+          hubRoomsListEl.querySelectorAll('[data-hub-copy-room]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const rid = btn.getAttribute('data-hub-copy-room');
+              const room = hubRoomsList.find((r) => r.id === rid);
+              if (!room) return;
+              const url = buildUniversalRoomUrl(room);
+              navigator.clipboard && navigator.clipboard.writeText(`${room.name} (${room.gameTitle || 'Game'} • Stage ${room.stage})\n${url}`).catch(() => {});
+              btn.textContent = 'Copied! ✓';
+              setTimeout(() => { btn.textContent = 'Copy Link'; }, 1600);
+            });
+          });
+          hubRoomsListEl.querySelectorAll('[data-hub-qr-room]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const rid = btn.getAttribute('data-hub-qr-room');
+              if (hubExpandedQrIds.has(rid)) hubExpandedQrIds.delete(rid);
+              else hubExpandedQrIds.add(rid);
+              renderHubRooms();
+            });
+          });
+          hubRoomsListEl.querySelectorAll('[data-hub-wa-room]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const rid = btn.getAttribute('data-hub-wa-room');
+              const room = hubRoomsList.find((r) => r.id === rid);
+              if (!room) return;
+              const url = buildUniversalRoomUrl(room);
+              const msg = `*${room.name}* • ${room.gameTitle || 'Game'} • Stage ${room.stage}\n${url}`;
+              window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+            });
+          });
+          hubRoomsListEl.querySelectorAll('[data-hub-players-room]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const rid = btn.getAttribute('data-hub-players-room');
+              if (hubExpandedPlayersIds.has(rid)) {
+                hubExpandedPlayersIds.delete(rid);
+                renderHubRooms();
+              } else {
+                hubExpandedPlayersIds.add(rid);
+                await fetchHubRoomParticipants(rid);
+                renderHubRooms();
+              }
+            });
+          });
+          hubRoomsListEl.querySelectorAll('[data-hub-refresh-players]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const rid = btn.getAttribute('data-hub-refresh-players');
+              await fetchHubRoomParticipants(rid);
+              renderHubRooms();
+            });
+          });
+          hubRoomsListEl.querySelectorAll('[data-hub-kick-player]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              if (!isHubAdminUser()) return;
+              const pid = btn.getAttribute('data-hub-kick-player');
+              const rid = btn.getAttribute('data-hub-kick-room');
+              const pname = btn.getAttribute('data-hub-kick-name');
+              if (!confirm(`Remove "${pname}" from this room?`)) return;
+              await fetch(`${WS_ROOM_STATE_FS_URL}/${encodeURIComponent(rid)}?key=${FIREBASE_API_KEY}&updateMask.fieldPaths=${encodeURIComponent('kicked_' + pid)}&updateMask.fieldPaths=${encodeURIComponent('p_' + pid)}&updateMask.fieldPaths=updatedAt`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  fields: {
+                    ['kicked_' + pid]: { booleanValue: true },
+                    ['p_' + pid]: { stringValue: '' },
+                    updatedAt: { integerValue: String(Date.now()) }
+                  }
+                })
+              }).catch(() => {});
+              await fetchHubRoomParticipants(rid);
+              renderHubRooms();
+            });
+          });
+          hubRoomsListEl.querySelectorAll('[data-hub-rename-room]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              if (!isHubAdminUser()) return;
+              const rid = btn.getAttribute('data-hub-rename-room');
+              const room = hubRoomsList.find((r) => r.id === rid);
+              if (!room) return;
+              const next = prompt('Enter new Room Name:', room.name || '');
+              if (!next || !next.trim()) return;
+              room.name = next.trim().slice(0, 60);
+              saveLocalHubRooms();
+              saveUniversalRoomToCloud(room);
+              renderHubRooms();
+            });
+          });
+          hubRoomsListEl.querySelectorAll('[data-hub-toggle-end-room]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              if (!isHubAdminUser()) return;
+              const rid = btn.getAttribute('data-hub-toggle-end-room');
+              const room = hubRoomsList.find((r) => r.id === rid);
+              if (!room) return;
+              room.status = room.status === 'ended' ? 'open' : 'ended';
+              saveLocalHubRooms();
+              await saveUniversalRoomToCloud(room);
+              await fetch(`${WS_ROOM_STATE_FS_URL}/${encodeURIComponent(rid)}?key=${FIREBASE_API_KEY}&updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fields: { status: { stringValue: room.status }, updatedAt: { integerValue: String(Date.now()) } } })
+              }).catch(() => {});
+              renderHubRooms();
+            });
+          });
+          hubRoomsListEl.querySelectorAll('[data-hub-delete-room]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              if (!isHubAdminUser()) return;
+              const rid = btn.getAttribute('data-hub-delete-room');
+              const room = hubRoomsList.find((r) => r.id === rid);
+              if (!room || !confirm(`Delete room "${room.name}" permanently?`)) return;
+              hubRoomsList = hubRoomsList.filter((r) => r.id !== rid);
+              saveLocalHubRooms();
+              await deleteUniversalRoomFromCloud(room);
+              renderHubRooms();
+            });
+          });
+        }
+
+        document.querySelectorAll('.hub-room-mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            hubRoomCreateMode = btn.getAttribute('data-hub-room-mode') || 'individual';
+            document.querySelectorAll('.hub-room-mode-btn').forEach((b) => {
+              const m = b.getAttribute('data-hub-room-mode');
+              const active = m === hubRoomCreateMode;
+              const activeBg = m === 'battle' ? 'bg-purple-600 border-purple-600' : m === 'group' ? 'bg-indigo-600 border-indigo-600' : 'bg-sky-600 border-sky-600';
+              b.className = `hub-room-mode-btn px-2 py-2 rounded-xl text-[11px] font-extrabold border transition ${active ? activeBg + ' text-white shadow-sm' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600'}`;
+            });
+          });
+        });
+
+        document.querySelectorAll('.hub-mode-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            hubRoomModeFilter = btn.getAttribute('data-hub-mode-filter') || 'all';
+            document.querySelectorAll('.hub-mode-filter-btn').forEach((b) => {
+              const active = b === btn;
+              b.className = `hub-mode-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition ${active ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`;
+            });
+            renderHubRooms();
+          });
+        });
+
+        const hubRoomStageMinusBtn = document.getElementById('hubRoomStageMinusBtn');
+        const hubRoomStagePlusBtn = document.getElementById('hubRoomStagePlusBtn');
+        if (hubRoomStageMinusBtn && hubRoomStageInput) {
+          hubRoomStageMinusBtn.addEventListener('click', () => {
+            hubRoomStageInput.value = String(Math.max(1, (parseInt(hubRoomStageInput.value || '1', 10) || 1) - 1));
+          });
+        }
+        if (hubRoomStagePlusBtn && hubRoomStageInput) {
+          hubRoomStagePlusBtn.addEventListener('click', () => {
+            hubRoomStageInput.value = String(Math.min(1000, (parseInt(hubRoomStageInput.value || '1', 10) || 1) + 1));
+          });
+        }
+
+        const hubCreateRoomBtn = document.getElementById('hubCreateRoomBtn');
+        if (hubCreateRoomBtn) {
+          hubCreateRoomBtn.addEventListener('click', async () => {
+            if (!isHubAdminUser()) return;
+            const gameId = hubRoomGameSelect ? hubRoomGameSelect.value : 'wordsearch';
+            const gameObj = catalog.find((g) => g.id === gameId) || { id: gameId, title: 'Game' };
+            const stage = Math.max(1, Math.min(1000, parseInt(hubRoomStageInput?.value || '1', 10) || 1));
+            const mode = hubRoomCreateMode || 'individual';
+            const modeLabel = mode === 'battle' ? 'Battle Room' : mode === 'group' ? 'Group Room' : 'Individual Room';
+            const rawName = (hubRoomNameInput?.value || '').trim().slice(0, 60) || `${gameObj.title} ${modeLabel}`;
+            const prefix = mode === 'battle' ? 'bat' : mode === 'group' ? 'grp' : 'ind';
+            const id = `${gameId.replace(/[^a-z0-9]/gi, '').slice(0, 6)}_${prefix}_s${stage}_${Math.random().toString(36).substring(2, 7)}`;
+            const seed = Math.floor(Math.random() * 900000 + 100000);
+            const room = {
+              id,
+              gameId: gameObj.id,
+              gameTitle: gameObj.title,
+              name: rawName,
+              mode,
+              stage,
+              seed,
+              status: 'open',
+              createdAt: Date.now()
+            };
+            hubRoomsList.unshift(room);
+            hubExpandedQrIds.add(room.id);
+            if (hubRoomNameInput) hubRoomNameInput.value = '';
+            saveLocalHubRooms();
+            renderHubRooms();
+            await saveUniversalRoomToCloud(room);
+          });
+        }
+
+        const hubRefreshRoomsBtn = document.getElementById('hubRefreshRoomsBtn');
+        if (hubRefreshRoomsBtn) hubRefreshRoomsBtn.addEventListener('click', refreshHubRoomsFromCloud);
+        refreshHubRoomsFromCloud();
 
         // Register Service Worker & Smart PWA Install Prompt
         if ('serviceWorker' in navigator && !isEmbed) {

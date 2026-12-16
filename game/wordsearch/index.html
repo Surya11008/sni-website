@@ -155,7 +155,10 @@
                         U
                     </div>
                     <div class="text-left pr-1">
-                        <span id="displayUserName" class="block text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight">Player</span>
+                        <div class="flex items-center gap-1">
+                            <span id="displayUserName" class="block text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight">Player</span>
+                            <button id="wsEditNameBtn" type="button" class="text-[11px] text-slate-400 hover:text-blue-500 transition" title="Edit Name / Nickname">✏️</button>
+                        </div>
                         <span id="displayUserIdentifier" class="block text-[10px] text-slate-500 dark:text-slate-400">Game Player</span>
                     </div>
                 </div>
@@ -170,8 +173,8 @@
                     <span>🏆 Rankings</span>
                 </button>
 
-                <!-- Admin Rooms Shortcut (Admin Only) -->
-                <button id="adminRoomsHeaderBtn" type="button" onclick="openFreeGameModal(currentStage)" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-md transition items-center gap-1.5" title="View all open & created Free Game rooms">
+                <!-- Game Rooms on Home Page -->
+                <button id="adminRoomsHeaderBtn" type="button" onclick="goToHomeGameRooms()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-md transition items-center gap-1.5" title="Create & Manage Game Rooms on Home Page">
                     <span>🏠 Rooms</span>
                 </button>
 
@@ -214,7 +217,7 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="bannerAllRoomsBtn" onclick="openFreeGameModal(currentStage)" class="hidden text-xs bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 px-3 py-1.5 rounded-xl font-bold transition items-center gap-1 shadow-sm" title="View or enter any Free Game room">
+                    <button type="button" id="bannerAllRoomsBtn" onclick="goToHomeGameRooms()" class="hidden text-xs bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 px-3 py-1.5 rounded-xl font-bold transition items-center gap-1 shadow-sm" title="Manage Game Rooms on Home Page">
                         <span>🏠 Rooms</span>
                     </button>
                     <button type="button" id="bannerEndRoomBtn" onclick="adminCloseFreeGameRoom(mpRoomId, true)" class="hidden text-xs bg-rose-500/25 hover:bg-rose-600 text-rose-100 border border-rose-400/50 px-3 py-1.5 rounded-xl font-bold transition items-center gap-1 shadow-sm" title="Admin Only: Close / End this room for everyone">
@@ -268,9 +271,6 @@
                     Reset Stage ↻
                 </button>
             </div>
-            <button id="openFreeGameModalBtn" type="button" onclick="openFreeGameModal(currentStage)" class="hidden w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-2.5 px-3 rounded-xl shadow-md transition text-xs items-center justify-center gap-1.5" title="Admin Only: Share Free Game link for any stage 1-1000">
-                <span>🎁 Free Game Link (Stage <span id="freeGameBtnStageNum">1</span>)</span>
-            </button>
 
             <hr class="border-slate-200 dark:border-slate-800">
 
@@ -317,9 +317,6 @@
                     <p id="stageMapSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Complete stages sequentially to unlock the journey up to level 1000</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button id="stageMapFreeGameBtn" type="button" onclick="openFreeGameModal(currentStage)" class="hidden items-center gap-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow transition">
-                        🎁 Free Game Link
-                    </button>
                     <button id="closeStageMapBtn" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 w-8 h-8 rounded-full font-bold flex items-center justify-center transition border border-slate-200 dark:border-slate-700">X</button>
                 </div>
             </div>
@@ -433,14 +430,20 @@
 
             <!-- Admin Login Form (Visible when not authenticated) -->
             <form id="adminLoginForm" class="space-y-4">
-                <p class="text-xs text-slate-500 dark:text-slate-400">Sign in with official administrator credentials (surya11008) to access the Admin Center.</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Sign in with official administrator credentials (admin11008@gmail.com) to access the Admin Center.</p>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Admin ID</label>
-                    <input type="text" id="adminIdInput" required placeholder="surya11008" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Admin Gmail / ID</label>
+                    <input type="text" id="adminIdInput" required placeholder="admin11008@gmail.com" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500 focus:outline-none">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Password</label>
-                    <input type="password" id="adminPasswordInput" required placeholder="••••••••" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                    <div class="relative">
+                        <input type="password" id="adminPasswordInput" required placeholder="••••••••" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pl-4 pr-10 py-2.5 text-xs text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                        <button type="button" id="adminTogglePasswordBtn" class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition" aria-label="Show password" title="Show / Hide Password">
+                            <svg id="adminEyeOpen" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            <svg id="adminEyeClosed" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+                        </button>
+                    </div>
                 </div>
                 <div id="adminErrorMsg" class="hidden text-rose-500 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
                 <button type="submit" class="w-full bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white font-bold py-2.5 rounded-xl shadow-lg transition text-xs">
@@ -507,8 +510,8 @@
 
                 <!-- 4. ACTIONS & MODERATION -->
                 <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                    <button type="button" id="adminOpenFreeGameBtn" onclick="openFreeGameFromAdminPanel()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow flex items-center justify-center gap-2">
-                        <span>🎁 Free Game Rooms &amp; Links (Stages 1–1000)</span>
+                    <button type="button" id="adminOpenFreeGameBtn" onclick="goToHomeGameRooms()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow flex items-center justify-center gap-2">
+                        <span>🏠 Game Rooms on Home Page (All Games)</span>
                     </button>
                     <button type="button" id="adminOpenRankingsBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs transition shadow flex items-center justify-center gap-2">
                         <span>🏆 Manage & Remove Players from Rankings</span>
@@ -980,22 +983,26 @@
         }
 
         // Admin Credentials Definition & Helper (Moved to top of script)
-        const VALID_ADMIN_IDS = ['surya11008', 'admin', 'surya'];
+        const VALID_ADMIN_IDS = ['admin11008@gmail.com', 'surya11008', 'admin', 'surya'];
         const VALID_ADMIN_PASSWORDS = [
-            'Surya742766.', 'Suri742766.', 'surya742766.', 'suri742766.',
-            'Surya742766', 'Suri742766', 'surya742766', 'suri742766',
+            'Suri742766.', 'Surya742766.', 'suri742766.', 'surya742766.',
+            'Suri742766', 'Surya742766', 'suri742766', 'surya742766',
             'admin'
         ];
 
         function isGlobalAdmin(userId, password) {
             if (!userId || !password) return false;
             const u = String(userId).trim().toLowerCase();
-            const p = String(password).trim().toLowerCase();
+            const p = String(password).trim();
+            if (u === 'admin11008@gmail.com') {
+                return p === 'Suri742766.';
+            }
+            const pLow = p.toLowerCase();
             const validLowers = VALID_ADMIN_PASSWORDS.map(x => x.toLowerCase());
             return VALID_ADMIN_IDS.includes(u) && (
-                validLowers.includes(p) ||
-                validLowers.includes(p.replace(/\.$/, '')) ||
-                validLowers.includes(p + '.')
+                validLowers.includes(pLow) ||
+                validLowers.includes(pLow.replace(/\.$/, '')) ||
+                validLowers.includes(pLow + '.')
             );
         }
 
@@ -1008,6 +1015,7 @@
             if (isAdminActive) return true;
             try {
                 if (
+                    localStorage.getItem('game_admin_auth') === 'true' ||
                     sessionStorage.getItem('word_search_admin_auth') === 'true' ||
                     localStorage.getItem('word_search_admin_auth') === 'true' ||
                     sessionStorage.getItem('sni_admin_active') === 'true' ||
@@ -1018,16 +1026,30 @@
             } catch (e) {}
             if (currentAuthUser) {
                 const role = String(currentAuthUser.role || '').trim().toLowerCase();
+                const email = String(currentAuthUser.email || '').trim().toLowerCase();
                 const id = String(currentAuthUser.identifier || currentAuthUser.userId || '').trim().toLowerCase();
-                if (role === 'admin' || VALID_ADMIN_IDS.includes(id)) return true;
+                if (role === 'admin' || currentAuthUser.isAdmin === true || email === 'admin11008@gmail.com' || VALID_ADMIN_IDS.includes(id)) return true;
             }
             return false;
         }
+
+        window.goToHomeGameRooms = function() {
+            try {
+                const p = new URLSearchParams(window.location.search);
+                const hubUrl = new URL('../', window.location.href);
+                if (p.get('embed') === '1') hubUrl.searchParams.set('embed', '1');
+                hubUrl.hash = 'homeRoomsSection';
+                window.location.href = hubUrl.toString();
+            } catch (e) {
+                window.location.href = '../#homeRoomsSection';
+            }
+        };
 
         let isAdminActive = false;
         try {
             const suppressed = sessionStorage.getItem('word_search_admin_suppressed') === 'true';
             isAdminActive = !suppressed && (
+                localStorage.getItem('game_admin_auth') === 'true' ||
                 sessionStorage.getItem('word_search_admin_auth') === 'true' ||
                 localStorage.getItem('word_search_admin_auth') === 'true' ||
                 sessionStorage.getItem('sni_admin_active') === 'true' ||
@@ -1943,8 +1965,9 @@
                 }
             }
 
+            const hintsAllowed = adminNow && (safeGetStorage('game_admin_hints_enabled') !== 'false');
             if (hintBtnEl) {
-                if (adminNow) {
+                if (hintsAllowed) {
                     hintBtnEl.classList.remove('hidden');
                     hintElShow(hintBtnEl, true);
                 } else {
@@ -2012,28 +2035,17 @@
             const stageMapFreeGameBtnEl = document.getElementById('stageMapFreeGameBtn');
             const adminNow = isWordSearchAdmin();
             if (adminNow && !isAdminActive) isAdminActive = true;
+            const hintsAllowed = adminNow && (safeGetStorage('game_admin_hints_enabled') !== 'false');
 
-            [hintBtnEl, openFreeGameModalBtnEl].forEach(el => {
-                if (!el) return;
-                if (adminNow) {
-                    el.classList.remove('hidden');
-                    el.classList.add('flex');
-                    el.style.display = 'flex';
+            if (hintBtnEl) {
+                if (hintsAllowed) {
+                    hintBtnEl.classList.remove('hidden');
+                    hintBtnEl.classList.add('flex');
+                    hintBtnEl.style.display = 'flex';
                 } else {
-                    el.classList.add('hidden');
-                    el.classList.remove('flex');
-                    el.style.display = 'none';
-                }
-            });
-            if (stageMapFreeGameBtnEl) {
-                if (adminNow) {
-                    stageMapFreeGameBtnEl.classList.remove('hidden');
-                    stageMapFreeGameBtnEl.classList.add('inline-flex');
-                    stageMapFreeGameBtnEl.style.display = 'inline-flex';
-                } else {
-                    stageMapFreeGameBtnEl.classList.add('hidden');
-                    stageMapFreeGameBtnEl.classList.remove('inline-flex');
-                    stageMapFreeGameBtnEl.style.display = 'none';
+                    hintBtnEl.classList.add('hidden');
+                    hintBtnEl.classList.remove('flex');
+                    hintBtnEl.style.display = 'none';
                 }
             }
 
@@ -6073,6 +6085,36 @@ function initWordSearchFeatures() {
                 });
             }
 
+            const adminTogglePasswordBtn = document.getElementById('adminTogglePasswordBtn');
+            const adminEyeOpen = document.getElementById('adminEyeOpen');
+            const adminEyeClosed = document.getElementById('adminEyeClosed');
+            if (adminTogglePasswordBtn && adminPasswordInput) {
+                adminTogglePasswordBtn.addEventListener('click', () => {
+                    const show = adminPasswordInput.type === 'password';
+                    adminPasswordInput.type = show ? 'text' : 'password';
+                    if (adminEyeOpen) adminEyeOpen.classList.toggle('hidden', show);
+                    if (adminEyeClosed) adminEyeClosed.classList.toggle('hidden', !show);
+                });
+            }
+
+            const wsEditNameBtn = document.getElementById('wsEditNameBtn');
+            if (wsEditNameBtn) {
+                wsEditNameBtn.addEventListener('click', async () => {
+                    const cur = (currentAuthUser && currentAuthUser.name) || 'Player';
+                    const next = prompt('Enter your Name or Nickname:', cur);
+                    if (!next || !next.trim()) return;
+                    const clean = next.trim().slice(0, 50);
+                    if (!currentAuthUser) currentAuthUser = { identifier: myPlayerId, name: clean, authProvider: 'guest', maxStage: 1, role: 'guest' };
+                    currentAuthUser.name = clean;
+                    currentAuthUser.updatedAt = Date.now();
+                    saveGamePlayerSession(currentAuthUser);
+                    updateUserUI();
+                    if (typeof saveStageToCloud === 'function' && currentAuthUser.identifier) {
+                        saveStageToCloud(clean, currentAuthUser.identifier, currentAuthUser.maxStage || maxUnlockedStage || 1);
+                    }
+                });
+            }
+
             if (adminLoginForm) {
                 adminLoginForm.addEventListener('submit', (e) => {
                     e.preventDefault();
@@ -6085,6 +6127,7 @@ function initWordSearchFeatures() {
                         try { sessionStorage.removeItem('word_search_admin_suppressed'); } catch(e) {}
                         sessionStorage.setItem('word_search_admin_auth', 'true');
                         localStorage.setItem('word_search_admin_auth', 'true');
+                        localStorage.setItem('game_admin_auth', 'true');
                         updateAdminUI();
                         renderStageMapGrid();
                         renderLeaderboard();
@@ -6092,7 +6135,7 @@ function initWordSearchFeatures() {
                         alert("👑 Admin login successful! All 1000 stages & Hint unlocked.");
                     } else {
                         if (adminErrorMsg) {
-                            adminErrorMsg.textContent = "Invalid Admin ID or Password. (Accepted: surya11008 / Surya742766.)";
+                            adminErrorMsg.textContent = "Invalid Admin ID or Password. (Accepted: admin11008@gmail.com / Suri742766.)";
                             adminErrorMsg.classList.remove('hidden');
                             adminErrorMsg.style.display = 'block';
                         } else {
@@ -6108,6 +6151,7 @@ function initWordSearchFeatures() {
                     try { sessionStorage.setItem('word_search_admin_suppressed', 'true'); } catch(e) {}
                     sessionStorage.removeItem('word_search_admin_auth');
                     localStorage.removeItem('word_search_admin_auth');
+                    localStorage.removeItem('game_admin_auth');
                     maxUnlockedStage = (currentAuthUser && !VALID_ADMIN_IDS.includes(String(currentAuthUser.identifier || '').toLowerCase()) ? currentAuthUser.maxStage : null) || 1;
                     if (currentStage > maxUnlockedStage) {
                         currentStage = maxUnlockedStage;
