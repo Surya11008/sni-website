@@ -7,6 +7,23 @@
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
     <title>Word Search - 1000 Stages | SNI</title>
+    <meta name="description" content="1000 Stages • Individual • Battle • Group Unity • Live Sync" />
+    <meta name="application-name" content="SNI" />
+    <meta property="og:site_name" content="SNI" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="SNI Word Search • 1000 Stages" />
+    <meta property="og:description" content="Individual • Battle • Group Unity • Instant Name & Emoji Join" />
+    <meta property="og:url" content="https://sni.org.in/wordsearch.html" />
+    <meta property="og:image" content="https://sni.org.in/Images/wordsearch-preview.png?v=1" />
+    <meta property="og:image:secure_url" content="https://sni.org.in/Images/wordsearch-preview.png?v=1" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SNI Word Search — 1000 Stages Free Game" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SNI Word Search • 1000 Stages" />
+    <meta name="twitter:description" content="Individual • Battle • Group Unity • Instant Name & Emoji Join" />
+    <meta name="twitter:image" content="https://sni.org.in/Images/wordsearch-preview.png?v=1" />
     <!-- Tailwind CSS with Dark Mode support -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -5116,11 +5133,11 @@ window.hostStartFunnyBattleNow = function() {
             const room = freeGameRoomsList.find(r => r.id === roomId);
             if (!room) return;
             const labels = {
-                individual: '🎯 Individual Complete',
-                battle: '⚔️ Battle (All Participants)',
+                individual: '🎯 Individual',
+                battle: '⚔️ Battle',
                 group: '🤝 Group Unity'
             };
-            const msg = `🎁 *SNI Word Search — ${room.name}*\nMode: ${labels[room.mode] || room.mode} • Stage ${room.stage}/1000\nNo ID/Password needed! Enter your Name & Emoji to join:\n${room.url}`;
+            const msg = `🧩 *${room.name}* • ${labels[room.mode] || room.mode} • Stage ${room.stage}\n${room.url}`;
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
         };
 
@@ -5675,13 +5692,13 @@ window.hostStartFunnyBattleNow = function() {
 
         window.shareMpWhatsApp = function(type) {
             let inputEl = document.getElementById('mpHelpLinkInput');
-            let text = `🤝 Help me on Word Search Stage ${currentStage}! Click link to join and find words together: `;
+            let text = `🤝 Word Search Co-op • Stage ${currentStage}\n`;
             if (type === 'funny' || type === 'battle') {
                 inputEl = document.getElementById('mpFunnyLinkInput');
-                text = `⚔️ Challenge me in Word Search Biblical Battle (${currentBattleDifficulty.toUpperCase()})! Click to play live: `;
+                text = `⚔️ Word Search Battle • ${currentBattleDifficulty.toUpperCase()}\n`;
             } else if (type === 'group') {
                 inputEl = document.getElementById('mpGroupLinkInput');
-                text = `👥 Join our Word Search Group Play (${currentGroupDifficulty.toUpperCase()})! Everyone plays live together: `;
+                text = `🤝 Word Search Group • ${currentGroupDifficulty.toUpperCase()}\n`;
             }
             if (inputEl && inputEl.value) {
                 window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text + inputEl.value)}`, '_blank');
@@ -6645,7 +6662,7 @@ function initWordSearchFeatures() {
 
             if (shareHelpWhatsAppBtn && mpHelpLinkInput) {
                 shareHelpWhatsAppBtn.addEventListener('click', () => {
-                    const text = `🤝 Help me on Word Search Stage ${currentStage}! Click link to join and find words together: ${mpHelpLinkInput.value}`;
+                    const text = `🤝 Word Search Co-op • Stage ${currentStage}\n${mpHelpLinkInput.value}`;
                     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                 });
             }
@@ -6660,7 +6677,7 @@ function initWordSearchFeatures() {
 
             if (shareFunnyWhatsAppBtn && mpFunnyLinkInput) {
                 shareFunnyWhatsAppBtn.addEventListener('click', () => {
-                    const text = `⚔️ Challenge me in Word Search 2-Player Battle! Click link to play together: ${mpFunnyLinkInput.value}`;
+                    const text = `⚔️ Word Search 2-Player Battle\n${mpFunnyLinkInput.value}`;
                     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
                 });
             }
