@@ -113,7 +113,8 @@ export default function EcosystemAppPage() {
       const incoming = new URLSearchParams(location.search);
       incoming.forEach((val, key) => merged.set(key, val));
     }
-    if (!app.isExternalHost && typeof __SNI_BUILD_VERSION__ !== 'undefined' && !merged.has('v')) {
+    const isFallbackLocal = needsProbe && probeState.key === currentProbeKey && probeState.useFallback;
+    if ((!app.isExternalHost || isFallbackLocal) && typeof __SNI_BUILD_VERSION__ !== 'undefined' && !merged.has('v')) {
       merged.set('v', __SNI_BUILD_VERSION__);
     }
     const qs = merged.toString();
