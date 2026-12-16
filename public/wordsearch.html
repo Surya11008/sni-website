@@ -176,6 +176,11 @@
                     <span>🏆 Rankings</span>
                 </button>
 
+                <!-- Admin Rooms Shortcut (Admin Only) -->
+                <button id="adminRoomsHeaderBtn" type="button" onclick="openFreeGameModal(currentStage)" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-md transition items-center gap-1.5" title="View all open & created Free Game rooms">
+                    <span>🏠 Rooms</span>
+                </button>
+
                 <!-- Admin Button (Icon-only when Active) -->
                 <button id="adminBtn" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-400 border border-slate-200 dark:border-slate-700 px-3 py-2 rounded-xl text-xs font-bold shadow-xs transition flex items-center justify-center" title="Admin Portal" aria-label="Admin Portal">
                     <span id="adminBtnLabel">👑 Admin</span>
@@ -215,8 +220,11 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" id="bannerAllRoomsBtn" onclick="openFreeGameModal(currentStage)" class="hidden text-xs bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 px-3 py-1.5 rounded-xl font-bold transition items-center gap-1 shadow-sm" title="Switch or enter any Free Game room">
-                        <span>🏠 All Rooms</span>
+                    <button type="button" id="bannerAllRoomsBtn" onclick="openFreeGameModal(currentStage)" class="hidden text-xs bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 px-3 py-1.5 rounded-xl font-bold transition items-center gap-1 shadow-sm" title="View or enter any Free Game room">
+                        <span>🏠 Rooms</span>
+                    </button>
+                    <button type="button" id="bannerEndRoomBtn" onclick="adminCloseFreeGameRoom(mpRoomId, true)" class="hidden text-xs bg-rose-500/25 hover:bg-rose-600 text-rose-100 border border-rose-400/50 px-3 py-1.5 rounded-xl font-bold transition items-center gap-1 shadow-sm" title="Admin Only: Close / End this room for everyone">
+                        <span>🛑 End Room</span>
                     </button>
                     <button type="button" id="toggleChatBtn" onclick="toggleMultiplayerChat()" class="relative text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 shadow-sm">
                         <span>💬 Chat</span>
@@ -2280,8 +2288,11 @@
             const lbBtnEl = document.getElementById('leaderboardBtn');
             const stageBtnEl = document.getElementById('stageMapBtn');
             const adminBtnEl = document.getElementById('adminBtn');
+            const adminRoomsBtnEl = document.getElementById('adminRoomsHeaderBtn');
             const bannerAllRoomsBtn = document.getElementById('bannerAllRoomsBtn');
+            const bannerEndRoomBtn = document.getElementById('bannerEndRoomBtn');
             const shareAgainBtnEl = document.getElementById('shareRoomAgainBtn');
+            const hintBtnEl = document.getElementById('hintBtn');
 
             [userPillEl, mpBtnEl, lbBtnEl, stageBtnEl].forEach((el) => {
                 if (!el) return;
@@ -2293,6 +2304,28 @@
                     el.style.display = '';
                 }
             });
+
+            if (adminRoomsBtnEl) {
+                if (adminNow) {
+                    adminRoomsBtnEl.classList.remove('hidden');
+                    adminRoomsBtnEl.classList.add('inline-flex');
+                    adminRoomsBtnEl.style.display = 'inline-flex';
+                } else {
+                    adminRoomsBtnEl.classList.add('hidden');
+                    adminRoomsBtnEl.classList.remove('inline-flex');
+                    adminRoomsBtnEl.style.display = 'none';
+                }
+            }
+
+            if (hintBtnEl) {
+                if (adminNow) {
+                    hintBtnEl.classList.remove('hidden');
+                    hintElShow(hintBtnEl, true);
+                } else {
+                    hintBtnEl.classList.add('hidden');
+                    hintElShow(hintBtnEl, false);
+                }
+            }
 
             if (adminBtnEl) {
                 if (isFreeView && !adminNow) {
@@ -2314,16 +2347,30 @@
                 }
             }
 
-            if (bannerAllRoomsBtn) {
+            [bannerAllRoomsBtn, bannerEndRoomBtn].forEach((btn) => {
+                if (!btn) return;
                 if (adminNow && isFreeView) {
-                    bannerAllRoomsBtn.classList.remove('hidden');
-                    bannerAllRoomsBtn.classList.add('inline-flex');
-                    bannerAllRoomsBtn.style.display = 'inline-flex';
+                    btn.classList.remove('hidden');
+                    btn.classList.add('inline-flex');
+                    btn.style.display = 'inline-flex';
                 } else {
-                    bannerAllRoomsBtn.classList.add('hidden');
-                    bannerAllRoomsBtn.classList.remove('inline-flex');
-                    bannerAllRoomsBtn.style.display = 'none';
+                    btn.classList.add('hidden');
+                    btn.classList.remove('inline-flex');
+                    btn.style.display = 'none';
                 }
+            });
+        }
+
+        function hintElShow(el, visible) {
+            if (!el) return;
+            if (visible) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+                el.style.display = 'flex';
+            } else {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+                el.style.display = 'none';
             }
         }
 
@@ -3468,6 +3515,15 @@
                 const roomData = await fsPollRoom(roomId);
                 if (!roomData) return;
 
+                if (roomData.status === 'ended' && !isWordSearchAdmin()) {
+                    handleFreeRoomEndedLocally(roomId);
+                    return;
+                }
+                if (roomData['kicked_' + myPlayerId] === true) {
+                    handleRemovedFromRoomLocally(roomId);
+                    return;
+                }
+
                 // Host checking if guest joined via Firestore
                 if (mpIsHost) {
                     if ((roomData.status === 'joined' || roomData.guestId) && (!partnerPlayerId || partnerPlayerId !== roomData.guestId)) {
@@ -3628,9 +3684,24 @@
                 let playersChanged = false;
                 for (const [key, val] of Object.entries(roomData)) {
                     if (key.startsWith('p_') && typeof val === 'string') {
+                        const pidFromKey = key.slice(2);
+                        if (!val || roomData['kicked_' + pidFromKey] === true) {
+                            if (connectedPlayers[pidFromKey]) {
+                                delete connectedPlayers[pidFromKey];
+                                playersChanged = true;
+                            }
+                            continue;
+                        }
                         try {
                             const pdata = JSON.parse(val);
                             const pid = pdata && pdata.id;
+                            if (pid && roomData['kicked_' + pid] === true) {
+                                if (connectedPlayers[pid]) {
+                                    delete connectedPlayers[pid];
+                                    playersChanged = true;
+                                }
+                                continue;
+                            }
                             if (pid && pid !== myPlayerId) {
                                 const prev = connectedPlayers[pid];
                                 if (!prev || prev.wordCount !== pdata.wordCount || prev.points !== pdata.points || prev.finished !== pdata.finished || prev.name !== pdata.name) {
@@ -3639,6 +3710,15 @@
                                 }
                             }
                         } catch(e){}
+                    }
+                }
+                for (const [key, val] of Object.entries(roomData)) {
+                    if (key.startsWith('kicked_') && val === true) {
+                        const kickedPid = key.slice(7);
+                        if (connectedPlayers[kickedPid]) {
+                            delete connectedPlayers[kickedPid];
+                            playersChanged = true;
+                        }
                     }
                 }
                 if (roomData.scoresJson) {
@@ -3961,6 +4041,23 @@
                 }
             }
 
+            if (data.type === 'ROOM_ENDED' && data.roomId === mpRoomId && !isWordSearchAdmin()) {
+                handleFreeRoomEndedLocally(data.roomId);
+                return;
+            }
+
+            if (data.type === 'PLAYER_KICKED' && data.roomId === mpRoomId) {
+                if (data.targetId === myPlayerId) {
+                    handleRemovedFromRoomLocally(data.roomId);
+                    return;
+                }
+                if (data.targetId && connectedPlayers[data.targetId]) {
+                    delete connectedPlayers[data.targetId];
+                    updateParticipantsScoreUI();
+                }
+                return;
+            }
+
             if (data.type === 'FREE_PROGRESS' && freeGameActive) {
                 const pid = data.senderId;
                 const pname = data.senderName || 'Player';
@@ -4234,6 +4331,10 @@
                     ? (p.finished ? `✅ Done (${p.elapsedSec || 0}s)` : `📝 ${p.wordCount || 0}/${currentWords.length} words`)
                     : `⭐ ${p.points || 0} pts <span class="text-indigo-300 font-semibold text-[9px]">(${p.wordCount || 0} words)</span>`;
 
+                const removeBtnHtml = (isWordSearchAdmin() && !isCurrentMe)
+                    ? `<button type="button" onclick="adminRemoveRoomParticipant('${escapeHtml(mpRoomId || '')}', '${escapeHtml(p.id)}', '${escapeHtml(p.name)}')" class="ml-1 w-5 h-5 rounded-full bg-rose-500/20 hover:bg-rose-600 text-rose-300 hover:text-white text-[10px] font-black flex items-center justify-center transition" title="Remove ${escapeHtml(p.name)} from room">✕</button>`
+                    : '';
+
                 return `
                     <div id="playerCard_${escapeHtml(p.id)}" class="flex items-center gap-2 bg-slate-900/90 border ${isCurrentMe ? 'border-amber-400 shadow-amber-500/20 shadow-md' : 'border-indigo-500/40'} rounded-2xl px-2.5 py-1.5 transition-all duration-300">
                         <div class="w-7 h-7 rounded-xl bg-gradient-to-tr ${colorGrad} flex items-center justify-center font-black text-xs text-white shadow-xs">
@@ -4248,6 +4349,7 @@
                                 ${subline}
                             </span>
                         </div>
+                        ${removeBtnHtml}
                     </div>
                 `;
             }).join('');
@@ -4601,9 +4703,55 @@ window.hostStartFunnyBattleNow = function() {
         let currentFreeRoomFilter = 'all';
         let activeFreeQrRoomId = null;
         let expandedInlineQrRoomIds = new Set();
+        let expandedPlayersRoomIds = new Set();
+        let roomLivePlayersMap = {};
         let freeGameRoomsList = [];
         let selectedFreeJoinEmoji = '😊';
         let pendingFreeJoinConfig = null;
+
+        function exitFreeRoomToCleanState(noticeMessage) {
+            if (fsPollTimer) {
+                clearInterval(fsPollTimer);
+                fsPollTimer = null;
+            }
+            const wasFree = freeGameActive;
+            mpActiveMode = null;
+            freeGameActive = false;
+            freeGameMode = null;
+            freeGameRoomName = '';
+            freeGamePlayer = null;
+            connectedPlayers = {};
+            if (typeof clearMultiplayerChatSession === 'function') {
+                clearMultiplayerChatSession();
+            }
+            const mb = document.getElementById('multiplayerBanner');
+            const fsb = document.getElementById('funnyScoreboard');
+            const fjm = document.getElementById('freeJoinModal');
+            if (mb) { mb.classList.add('hidden'); mb.style.display = 'none'; }
+            if (fsb) { fsb.classList.add('hidden'); fsb.style.display = 'none'; }
+            if (fjm) { hideGameModal(fjm); }
+            updateUserUI();
+            updateAdminUI();
+            syncFreeGameHeaderVisibility();
+            if (wasFree && !isWordSearchAdmin() && currentStage > maxUnlockedStage) {
+                loadStage(maxUnlockedStage || 1);
+            } else {
+                loadStage(currentStage);
+            }
+            if (noticeMessage) {
+                alert(noticeMessage);
+            }
+        }
+
+        function handleFreeRoomEndedLocally(roomId) {
+            if (!freeGameActive || mpRoomId !== roomId) return;
+            exitFreeRoomToCleanState('🛑 This room has been closed / ended by Admin.');
+        }
+
+        function handleRemovedFromRoomLocally(roomId) {
+            if (!freeGameActive || mpRoomId !== roomId) return;
+            exitFreeRoomToCleanState('⛔ You have been removed from this room by Admin.');
+        }
 
         function buildFreeGameRoomUrl(roomObj) {
             const baseUrl = window.location.origin + window.location.pathname;
@@ -4649,6 +4797,7 @@ window.hostStartFunnyBattleNow = function() {
                             mode: { stringValue: roomObj.mode || 'individual' },
                             stage: { integerValue: '' + Math.round(roomObj.stage || 1) },
                             seed: { integerValue: '' + Math.round(roomObj.seed || 7919) },
+                            status: { stringValue: roomObj.status || 'open' },
                             createdAt: { integerValue: '' + Math.round(roomObj.createdAt || Date.now()) }
                         }
                     })
@@ -4682,6 +4831,7 @@ window.hostStartFunnyBattleNow = function() {
                             mode: f.mode?.stringValue || 'individual',
                             stage: parseInt(f.stage?.integerValue) || 1,
                             seed: parseInt(f.seed?.integerValue) || 7919,
+                            status: f.status?.stringValue || 'open',
                             createdAt: parseInt(f.createdAt?.integerValue) || Date.now()
                         };
                         roomObj.url = buildFreeGameRoomUrl(roomObj);
@@ -4693,10 +4843,127 @@ window.hostStartFunnyBattleNow = function() {
                         cloudRooms.forEach(r => merged.set(r.id, r));
                         freeGameRoomsList = Array.from(merged.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
                         saveLocalFreeGameRooms();
-                        renderFreeGameModalData();
                     }
                 }
+                // Also sync live status & participants for each known room
+                await Promise.all(
+                    (freeGameRoomsList || []).slice(0, 25).map(r => fetchRoomParticipantsForCard(r.id))
+                );
+                renderFreeGameModalData();
             } catch (e) {}
+        };
+
+        async function fetchRoomParticipantsForCard(roomId) {
+            if (!roomId) return [];
+            try {
+                const roomData = await fsPollRoom(roomId);
+                if (!roomData) return roomLivePlayersMap[roomId] || [];
+                const targetRoom = freeGameRoomsList.find(r => r.id === roomId);
+                if (targetRoom && roomData.status === 'ended') {
+                    targetRoom.status = 'ended';
+                }
+                const list = [];
+                for (const [key, val] of Object.entries(roomData)) {
+                    if (key.startsWith('p_') && typeof val === 'string' && val.trim()) {
+                        const pidKey = key.slice(2);
+                        if (roomData['kicked_' + pidKey] === true) continue;
+                        try {
+                            const p = JSON.parse(val);
+                            if (p && p.id && roomData['kicked_' + p.id] !== true) {
+                                list.push(p);
+                            }
+                        } catch (e) {}
+                    }
+                }
+                roomLivePlayersMap[roomId] = list;
+                return list;
+            } catch (e) {
+                return roomLivePlayersMap[roomId] || [];
+            }
+        }
+
+        window.toggleRoomPlayersList = async function(roomId) {
+            if (expandedPlayersRoomIds.has(roomId)) {
+                expandedPlayersRoomIds.delete(roomId);
+                renderFreeGameModalData();
+                return;
+            }
+            expandedPlayersRoomIds.add(roomId);
+            await fetchRoomParticipantsForCard(roomId);
+            renderFreeGameModalData();
+        };
+
+        window.adminCloseFreeGameRoom = async function(roomId, shouldExitBanner) {
+            if (!isWordSearchAdmin() || !roomId) return;
+            const room = freeGameRoomsList.find(r => r.id === roomId);
+            const label = room ? room.name : roomId;
+            if (!confirm(`Close & End room "${label}"? All joined participants will be disconnected.`)) return;
+
+            if (room) {
+                room.status = 'ended';
+                room.endedAt = Date.now();
+                saveLocalFreeGameRooms();
+                saveFreeRoomToCloud(room);
+            }
+            fsPatchRoomFields(roomId, {
+                status: 'ended',
+                endedAt: Date.now(),
+                updatedAt: Date.now()
+            });
+            sendMpEvent({
+                type: 'ROOM_ENDED',
+                roomId: roomId,
+                senderName: getMyPlayerName()
+            });
+
+            if (shouldExitBanner || (freeGameActive && mpRoomId === roomId)) {
+                exitFreeRoomToCleanState(`🛑 Room "${label}" has been closed/ended.`);
+            }
+            renderFreeGameModalData();
+        };
+
+        window.adminReopenFreeGameRoom = async function(roomId) {
+            if (!isWordSearchAdmin() || !roomId) return;
+            const room = freeGameRoomsList.find(r => r.id === roomId);
+            if (!room) return;
+            room.status = 'open';
+            delete room.endedAt;
+            saveLocalFreeGameRooms();
+            saveFreeRoomToCloud(room);
+            fsPatchRoomFields(roomId, {
+                status: 'open',
+                updatedAt: Date.now()
+            });
+            renderFreeGameModalData();
+        };
+
+        window.adminRemoveRoomParticipant = async function(roomId, targetPlayerId, targetName) {
+            if (!isWordSearchAdmin() || !roomId || !targetPlayerId) return;
+            const label = targetName || targetPlayerId;
+            if (!confirm(`Remove participant "${label}" from this room?`)) return;
+
+            if (connectedPlayers[targetPlayerId]) {
+                delete connectedPlayers[targetPlayerId];
+                updateParticipantsScoreUI();
+            }
+            if (Array.isArray(roomLivePlayersMap[roomId])) {
+                roomLivePlayersMap[roomId] = roomLivePlayersMap[roomId].filter(p => p.id !== targetPlayerId);
+            }
+
+            await fsPatchRoomFields(roomId, {
+                ['kicked_' + targetPlayerId]: true,
+                ['p_' + targetPlayerId]: '',
+                updatedAt: Date.now()
+            });
+
+            sendMpEvent({
+                type: 'PLAYER_KICKED',
+                roomId: roomId,
+                targetId: targetPlayerId,
+                targetName: label
+            });
+
+            renderFreeGameModalData();
         };
 
         function ensureStarterFreeRooms(stageNum) {
@@ -4712,7 +4979,7 @@ window.hostStartFunnyBattleNow = function() {
                 starters.forEach((st) => {
                     const id = `ws_fg_${st.prefix}_s${s}_${Math.random().toString(36).substring(2, 7)}`;
                     const seed = Math.floor(Math.random() * 900000 + 100000);
-                    const roomObj = { id, name: st.name, mode: st.mode, stage: s, seed, createdAt: now + st.offset };
+                    const roomObj = { id, name: st.name, mode: st.mode, stage: s, seed, status: 'open', createdAt: now + st.offset };
                     roomObj.url = buildFreeGameRoomUrl(roomObj);
                     freeGameRoomsList.push(roomObj);
                     saveFreeRoomToCloud(roomObj);
@@ -4760,6 +5027,7 @@ window.hostStartFunnyBattleNow = function() {
                 mode,
                 stage: s,
                 seed,
+                status: 'open',
                 createdAt: Date.now()
             };
             roomObj.url = buildFreeGameRoomUrl(roomObj);
@@ -4860,6 +5128,14 @@ window.hostStartFunnyBattleNow = function() {
             if (!isWordSearchAdmin()) return;
             const room = freeGameRoomsList.find(r => r.id === roomId);
             if (!room) return;
+            if (room.status === 'ended') {
+                if (!confirm(`Room "${room.name}" is currently Ended. Reopen & enter it now?`)) return;
+                room.status = 'open';
+                delete room.endedAt;
+                saveLocalFreeGameRooms();
+                saveFreeRoomToCloud(room);
+                fsPatchRoomFields(room.id, { status: 'open', updatedAt: Date.now() });
+            }
             closeFreeGameModal();
             const rawAdminName = (currentAuthUser && currentAuthUser.name) ? currentAuthUser.name.replace(/\s*\(Admin\)\s*/i, '').trim() : 'Surya';
             startFreeGamePlay(rawAdminName || 'Surya', '👑', room.stage, room.mode, room.id, room.seed, true, room.name);
@@ -4919,20 +5195,35 @@ window.hostStartFunnyBattleNow = function() {
                     listEl.innerHTML = filtered.map(room => {
                         const th = cardTheme[room.mode] || cardTheme.individual;
                         const isCurrentlyPlayingRoom = freeGameActive && mpRoomId === room.id;
+                        const isEnded = room.status === 'ended';
                         const isQrExpanded = expandedInlineQrRoomIds.has(room.id);
+                        const isPlayersExpanded = expandedPlayersRoomIds.has(room.id);
+                        const roomPlayers = isCurrentlyPlayingRoom
+                            ? Object.values(connectedPlayers)
+                            : (roomLivePlayersMap[room.id] || []);
+                        const statusBadge = isEnded
+                            ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30">🔴 Ended</span>'
+                            : '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">🟢 Open</span>';
+
                         return `
-                            <div class="p-3.5 rounded-2xl border ${th.wrap} space-y-2 ${isCurrentlyPlayingRoom ? 'ring-2 ring-emerald-500' : ''}">
+                            <div class="p-3.5 rounded-2xl border ${th.wrap} space-y-2 ${isCurrentlyPlayingRoom ? 'ring-2 ring-emerald-500' : ''} ${isEnded ? 'opacity-80' : ''}">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                                         <span class="text-xs font-extrabold ${th.title} truncate">🏷️ ${escapeHtml(room.name)}</span>
+                                        ${statusBadge}
                                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${th.badge}">${th.label}</span>
                                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700">Stage ${room.stage}</span>
-                                        ${isCurrentlyPlayingRoom ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white">● Active Now</span>' : ''}
+                                        ${isCurrentlyPlayingRoom ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600 text-white">● In Room</span>' : ''}
                                     </div>
-                                    <div class="flex items-center gap-1">
+                                    <div class="flex flex-wrap items-center gap-1">
+                                        <button type="button" onclick="toggleRoomPlayersList('${escapeHtml(room.id)}')" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition whitespace-nowrap" title="View & Remove Participants">👥 ${roomPlayers.length}</button>
                                         <button type="button" onclick="renameFreeGameRoom('${escapeHtml(room.id)}')" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition" title="Rename room">✏️</button>
                                         <button type="button" onclick="toggleRoomInlineQr('${escapeHtml(room.id)}')" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition whitespace-nowrap">${isQrExpanded ? 'Hide QR' : 'QR Code'}</button>
-                                        <button type="button" onclick="deleteFreeGameRoom('${escapeHtml(room.id)}')" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 text-rose-600 hover:bg-rose-50 transition" title="Delete room">🗑️</button>
+                                        ${isEnded
+                                            ? `<button type="button" onclick="adminReopenFreeGameRoom('${escapeHtml(room.id)}')" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition whitespace-nowrap" title="Reopen this room">▶ Reopen</button>`
+                                            : `<button type="button" onclick="adminCloseFreeGameRoom('${escapeHtml(room.id)}', false)" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition whitespace-nowrap" title="Close / End this open room">🛑 End</button>`
+                                        }
+                                        <button type="button" onclick="deleteFreeGameRoom('${escapeHtml(room.id)}')" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 text-rose-600 hover:bg-rose-50 transition" title="Delete room permanently">🗑️</button>
                                     </div>
                                 </div>
                                 <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
@@ -4941,6 +5232,27 @@ window.hostStartFunnyBattleNow = function() {
                                     <button type="button" onclick="shareFreeGameRoomWhatsApp('${escapeHtml(room.id)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Share via WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>
                                     <button type="button" onclick="adminEnterFreeGameRoom('${escapeHtml(room.id)}')" class="bg-slate-900 hover:bg-slate-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition whitespace-nowrap" title="Admin: Enter & inspect/play this room">▶ Enter Room</button>
                                 </div>
+                                ${isPlayersExpanded ? `
+                                    <div class="p-2.5 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                                        <div class="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                                            <span>👥 Joined Participants (${roomPlayers.length})</span>
+                                            <button type="button" onclick="fetchRoomParticipantsForCard('${escapeHtml(room.id)}').then(() => renderFreeGameModalData())" class="text-[10px] text-blue-600 dark:text-blue-400 hover:underline">Refresh ↻</button>
+                                        </div>
+                                        ${roomPlayers.length === 0 ? `
+                                            <p class="text-[11px] text-slate-400 py-1">No active participants in this room yet.</p>
+                                        ` : roomPlayers.map(p => `
+                                            <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                                                <div class="flex items-center gap-2 min-w-0">
+                                                    <span class="font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(p.name)}</span>
+                                                    <span class="text-[10px] text-slate-500 dark:text-slate-400 whitespace-nowrap">${p.wordCount || 0} words • ${p.points || 0} pts${p.finished ? ' ✅' : ''}</span>
+                                                </div>
+                                                ${p.id !== myPlayerId ? `
+                                                    <button type="button" onclick="adminRemoveRoomParticipant('${escapeHtml(room.id)}', '${escapeHtml(p.id)}', '${escapeHtml(p.name)}')" class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition whitespace-nowrap">✕ Remove</button>
+                                                ` : '<span class="text-[10px] font-bold text-emerald-600">You (Admin)</span>'}
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                ` : ''}
                                 ${isQrExpanded ? `
                                     <div class="pt-2 flex flex-col items-center justify-center bg-white rounded-xl p-3 border border-slate-200">
                                         <span class="text-[11px] font-bold text-slate-700 mb-1.5">${escapeHtml(room.name)} • Stage ${room.stage}</span>
@@ -5066,12 +5378,27 @@ window.hostStartFunnyBattleNow = function() {
             });
         }
 
-        window.openFreeJoinModal = function(stageNum, fmode, roomId, seed, isHostFlag, roomName) {
+        window.openFreeJoinModal = async function(stageNum, fmode, roomId, seed, isHostFlag, roomName) {
             const targetStage = Math.max(1, Math.min(1000, parseInt(stageNum) || 1));
             const normalizedMode = (fmode === 'battle' || fmode === 'group' || fmode === 'individual') ? fmode : 'individual';
             const targetSeed = seed || (targetStage * 7919);
             const targetRoom = roomId || `ws_fg_${normalizedMode}_s${targetStage}`;
             const targetRoomName = (roomName || '').trim();
+
+            // Block non-admin participants from joining an ended room or one they were kicked from
+            if (!isHostFlag && !isWordSearchAdmin()) {
+                try {
+                    const liveRoom = await fsPollRoom(targetRoom);
+                    if (liveRoom && liveRoom.status === 'ended') {
+                        alert('🛑 This room has been closed / ended by Admin.');
+                        return;
+                    }
+                    if (liveRoom && liveRoom['kicked_' + myPlayerId] === true) {
+                        alert('⛔ You have been removed from this room by Admin.');
+                        return;
+                    }
+                } catch (e) {}
+            }
 
             pendingFreeJoinConfig = {
                 stage: targetStage,
@@ -5140,6 +5467,7 @@ window.hostStartFunnyBattleNow = function() {
 
             renderFreeJoinEmojiGrid();
             updateFreeJoinPreview();
+            updateAdminUI();
             syncFreeGameHeaderVisibility();
             showGameModal(document.getElementById('freeJoinModal'));
             if (nameInput) setTimeout(() => nameInput.focus(), 60);
@@ -5197,6 +5525,8 @@ window.hostStartFunnyBattleNow = function() {
             };
 
             showBannerForMultiplayer();
+            updateAdminUI();
+            syncFreeGameHeaderVisibility();
             setPartnerStatus(true, `🟢 Joined as ${freeGamePlayer.displayName}`);
             updateParticipantsScoreUI();
 
@@ -5204,6 +5534,7 @@ window.hostStartFunnyBattleNow = function() {
             const fieldKey = `p_${myPlayerId}`;
             fsPatchRoomFields(mpRoomId, {
                 roomType: 'free_game',
+                status: 'open',
                 mode: mpActiveMode,
                 fmode: fmode,
                 roomName: freeGameRoomName,
