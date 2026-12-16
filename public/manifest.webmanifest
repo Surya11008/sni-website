@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Super Natural Intelligence (SNI)",
+  "name": "SNI",
   "short_name": "SNI",
-  "description": "Super Natural Intelligence (SNI) - Official Portal, Sermons, Worship & Programs.",
+  "description": "SNI - Official Portal, Sermons, Worship & Programs.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
