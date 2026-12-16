@@ -25,6 +25,7 @@ export function NotionToolbar({
   onToggleMultiPage,
   onOpenEmbed,
   onToggleSchedule,
+  isScheduleOpen = false,
   hasSchedule = false,
   targetPagesCount = 1,
   hasMedia = false,
@@ -238,7 +239,27 @@ export function NotionToolbar({
                 onClick={() => setShowExtraProperties(true)}
                 className="text-[11px] text-slate-400 hover:text-slate-600 px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200/80 cursor-pointer"
               >
-                {fontFamily} · {fontSize || '16px'} · Schedule / Media
+                {fontFamily} · {fontSize || '16px'} · Media
+              </button>
+            )}
+            {onToggleSchedule && (
+              <button
+                type="button"
+                onClick={onToggleSchedule}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border transition cursor-pointer ${
+                  isScheduleOpen || hasSchedule
+                    ? 'bg-amber-100 text-amber-900 border-amber-300'
+                    : 'bg-slate-50 hover:bg-amber-50 text-slate-600 hover:text-amber-900 border-slate-200 hover:border-amber-200'
+                }`}
+              >
+                <Calendar className="w-3 h-3 text-[#C59B27]" />
+                <span>
+                  {isScheduleOpen
+                    ? 'Hide Schedule & Calendar'
+                    : hasSchedule
+                    ? '📅 Schedule & Calendar (Set)'
+                    : '+ Schedule & Calendar'}
+                </span>
               </button>
             )}
           </div>
@@ -374,12 +395,12 @@ export function NotionToolbar({
                   type="button"
                   onClick={onToggleSchedule}
                   className={`px-2.5 py-0.5 rounded-full font-bold text-[11px] transition cursor-pointer flex items-center gap-1 ${
-                    hasSchedule
+                    isScheduleOpen || hasSchedule
                       ? 'bg-amber-100 text-amber-900 border border-amber-300'
                       : 'bg-slate-100 hover:bg-slate-200 text-[#071B3B]'
                   }`}
                 >
-                  {hasSchedule ? '📅 Scheduled (Edit)' : '+ Date & Time'}
+                  {isScheduleOpen ? 'Hide Schedule' : hasSchedule ? '📅 Scheduled (Edit)' : '+ Date & Time'}
                 </button>
               </div>
             )}

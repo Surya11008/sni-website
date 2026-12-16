@@ -472,7 +472,7 @@ export default function DynamicPage() {
     setEventType(pageSlug === 'events' ? 'Sacred Assembly' : 'Worship Service');
     setEventLocation('');
     setRecurrence('none');
-    setShowCalendarScheduler(Boolean(initialDateStr) || isCalendarPage);
+    setShowCalendarScheduler(Boolean(initialDateStr));
     setShowMediaAttachments(false);
     setShowMultiPageSelect(false);
     setShowCoverPicker(false);
@@ -557,7 +557,7 @@ export default function DynamicPage() {
     setEventType(item.eventType || 'Worship Service');
     setEventLocation(item.eventLocation || item.location || '');
     setRecurrence(item.recurrence || 'none');
-    setShowCalendarScheduler(Boolean(item.eventDate || item.eventTime || isCalendarPage));
+    setShowCalendarScheduler(Boolean(item.eventDate || item.eventTime));
     setShowMediaAttachments(Boolean(item.videoUrl || item.audioUrl || item.fileUrl || item.downloadUrl || item.websiteUrl || item.embedUrl));
     setShowMultiPageSelect(false);
     setShowCoverPicker(false);
@@ -958,6 +958,7 @@ export default function DynamicPage() {
                 onToggleMultiPage={() => setShowMultiPageSelect(!showMultiPageSelect)}
                 onOpenEmbed={() => setShowEmbedDrawer(true)}
                 onToggleSchedule={() => setShowCalendarScheduler(!showCalendarScheduler)}
+                isScheduleOpen={showCalendarScheduler}
                 hasSchedule={Boolean(eventDate || eventTime)}
                 targetPagesCount={targetPages.length}
                 hasMedia={Boolean(videoUrl || audioUrl || fileUrl || downloadUrl || websiteUrl)}
@@ -969,17 +970,28 @@ export default function DynamicPage() {
                 onFontSizeChange={setContentFontSize}
               />
 
-              {/* Schedule & Calendar Details Drawer */}
-              {(showCalendarScheduler || isCalendarPage) && (
+              {/* Schedule & Calendar Details Drawer (Optional toggle) */}
+              {showCalendarScheduler && (
                 <div className="mx-6 md:mx-12 mt-3 p-5 rounded-3xl bg-gradient-to-br from-amber-50/60 via-white to-slate-50 border border-amber-200/90 shadow-xs space-y-4 text-xs animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between border-b border-amber-200/60 pb-2.5">
+                  <div className="flex items-center justify-between border-b border-amber-200/60 pb-2.5 gap-2">
                     <div className="flex items-center gap-2 font-black text-slate-800">
                       <CalendarDays className="w-4 h-4 text-[#C59B27]" />
                       <span className="text-sm font-bold">📅 Schedule & Calendar Details</span>
                     </div>
-                    <span className="text-[11px] font-bold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-200">
-                      Calendar Integration
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="hidden sm:inline-block text-[11px] font-bold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-200">
+                        Calendar Integration
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowCalendarScheduler(false)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-800 border border-slate-200 text-[11px] font-bold transition cursor-pointer"
+                        title="Hide Schedule & Calendar Details"
+                      >
+                        <X className="w-3 h-3" />
+                        <span>Hide</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
