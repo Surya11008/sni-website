@@ -2121,8 +2121,8 @@
         // ==============================================================
         // 3. CROSS-DEVICE CLOUD & REAL-TIME LEADERBOARD SYSTEM (ALL DEVICES SYNC)
         // ==============================================================
-        const FIREBASE_API_KEY = "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI";
-        const FIREBASE_PROJECT = "sni-org-in";
+        const FIREBASE_API_KEY = "AIzaSyCHbY0cE3ORZlIjl1dtZWf2SKBvBZLBkgM";
+        const FIREBASE_PROJECT = "game-sni-org-in";
 
         let cloudUsersCache = [];
         let isFetchingCloudUsers = false;
@@ -2854,8 +2854,8 @@
         // CLOUD FIRESTORE BRIDGE + DUAL MQTT REAL-TIME ENGINE
         // Guarantees 100% Instant Connection Across Any Device/Network
         // ==============================================================
-        const FS_PROJECT = "sni-org-in";
-        const FS_API_KEY = "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI";
+        const FS_PROJECT = "game-sni-org-in";
+        const FS_API_KEY = "AIzaSyCHbY0cE3ORZlIjl1dtZWf2SKBvBZLBkgM";
         const FS_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FS_PROJECT}/databases/(default)/documents/wordsearch_rooms`;
 
         let fsPollTimer = null;
@@ -4348,7 +4348,7 @@ window.hostStartFunnyBattleNow = function() {
 
         const FREE_GAME_EMOJIS = Array.from(new Set(SNI_EMOJI_CATEGORIES.flatMap(c => c.emojis)));
         const FREE_ROOMS_STORAGE_KEY = 'sni_ws_free_rooms_v1';
-        const FS_FREE_ROOMS_URL = 'https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/word_search_free_rooms';
+        const FS_FREE_ROOMS_URL = 'https://firestore.googleapis.com/v1/projects/game-sni-org-in/databases/(default)/documents/word_search_free_rooms';
         let activeFreeEmojiCategory = 'all';
         let currentFreeShareStage = 1;
         let currentFreeCreateMode = 'individual';
