@@ -89,6 +89,35 @@ service cloud.firestore {
     //   - endedAt: int (optional, > 0)
     //   - allowAdminHints: bool (optional)
     //
+    // Subcollection: wordsearch_rooms/{roomId}/messages/{msgId}
+    //               game_rooms/{roomId}/messages/{msgId}
+    // Document ID: {msgId} (1..128 chars)
+    // Fields:
+    //   - text: string (required, 1..500 chars)
+    //   - id: string (optional, 1..128 chars)
+    //   - senderId: string (optional, 1..128 chars)
+    //   - senderName: string (optional, 0..100 chars)
+    //   - sender: string (optional, 0..100 chars)
+    //   - mode: string (optional, 0..40 chars)
+    //   - ts: int (optional)
+    //   - timestamp: int (optional)
+    //
+    // Subcollection: game_rooms/{roomId}/participants/{playerId}
+    // Document ID: {playerId} (1..128 chars)
+    // Fields:
+    //   - id: string (required, 1..128 chars)
+    //   - name: string (required, 1..80 chars)
+    //   - updatedAt: int (required) - epoch ms timestamp
+    //   - emoji: string (optional, 0..16 chars)
+    //   - mode: string (optional, 0..32 chars)
+    //   - answersJson: string (optional, 0..4096 chars)
+    //   - score: int (optional, 0..100000)
+    //   - answered: int (optional, 0..1000)
+    //   - total: int (optional, 0..1000)
+    //   - correct: int (optional, 0..1000)
+    //   - wrong: int (optional, 0..1000)
+    //   - finished: bool (optional)
+    //
     // Collection: biblequiz_leaderboard
     // Document ID: {playerId} (1..128 chars)
     // Fields:
@@ -276,6 +305,40 @@ service cloud.firestore {
         data.updatedAt is int;
     }
 
+    function isValidRoomMessage(data, roomId, msgId) {
+      return roomId.size() >= 1 && roomId.size() <= 128 &&
+        msgId.size() >= 1 && msgId.size() <= 128 &&
+        hasOnlyAllowedFields(['id', 'senderId', 'senderName', 'sender', 'text', 'ts', 'timestamp', 'mode']) &&
+        hasRequiredFields(['text']) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        isValidOptionalString('id', 1, 128) &&
+        isValidOptionalString('senderId', 1, 128) &&
+        isValidOptionalString('senderName', 0, 100) &&
+        isValidOptionalString('sender', 0, 100) &&
+        isValidOptionalString('mode', 0, 40) &&
+        (!('ts' in data) || data.ts is int) &&
+        (!('timestamp' in data) || data.timestamp is int);
+    }
+
+    function isValidRoomParticipant(data, roomId, playerId) {
+      return roomId.size() >= 1 && roomId.size() <= 128 &&
+        playerId.size() >= 1 && playerId.size() <= 128 &&
+        hasOnlyAllowedFields(['id', 'name', 'emoji', 'score', 'answered', 'total', 'correct', 'wrong', 'finished', 'mode', 'answersJson', 'updatedAt']) &&
+        hasRequiredFields(['id', 'name', 'updatedAt']) &&
+        validStringLength('id', 1, 128) &&
+        validStringLength('name', 1, 80) &&
+        isValidOptionalString('emoji', 0, 16) &&
+        isValidOptionalString('mode', 0, 32) &&
+        isValidOptionalString('answersJson', 0, 4096) &&
+        isValidOptionalIntRange('score', 0, 100000) &&
+        isValidOptionalIntRange('answered', 0, 1000) &&
+        isValidOptionalIntRange('total', 0, 1000) &&
+        isValidOptionalIntRange('correct', 0, 1000) &&
+        isValidOptionalIntRange('wrong', 0, 1000) &&
+        (!('finished' in data) || data.finished is bool) &&
+        data.updatedAt is int;
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -312,6 +375,12 @@ service cloud.firestore {
         isValidWordsearchRoom(request.resource.data) &&
         request.resource.data.diff(resource.data).affectedKeys().size() <= 25;
       allow delete: if false;
+
+      // Room Chat messages (Word Search)
+      match /messages/{msgId} {
+        allow read, delete: if true;
+        allow create, update: if isValidRoomMessage(request.resource.data, roomId, msgId);
+      }
     }
 
     // Guest-accessible Free Game rooms catalog
@@ -330,6 +399,18 @@ service cloud.firestore {
       allow update: if isValidUniversalGameRoom(request.resource.data, roomId) &&
         areImmutableFieldsUnchanged(['id', 'gameId', 'seed', 'createdAt']);
       allow delete: if true;
+
+      // Room Chat messages (Bible Quiz & future games)
+      match /messages/{msgId} {
+        allow read, delete: if true;
+        allow create, update: if isValidRoomMessage(request.resource.data, roomId, msgId);
+      }
+
+      // Universal Room Participants
+      match /participants/{playerId} {
+        allow read, delete: if true;
+        allow create, update: if isValidRoomParticipant(request.resource.data, roomId, playerId);
+      }
     }
 
     // Bible Quiz Arena 1,189-stage leaderboard entries

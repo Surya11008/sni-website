@@ -1803,23 +1803,47 @@
 
         async function fetchHubRoomParticipants(roomId) {
           try {
-            const res = await fetch(`${WS_ROOM_STATE_FS_URL}/${encodeURIComponent(roomId)}?key=${FIREBASE_API_KEY}`);
-            if (!res.ok) { hubRoomPlayersMap[roomId] = []; return; }
-            const doc = await res.json();
-            const f = doc.fields || {};
-            const players = [];
-            Object.keys(f).forEach((k) => {
-              if (!k.startsWith('p_')) return;
-              const pid = k.slice(2);
-              if (f['kicked_' + pid]?.booleanValue) return;
-              const raw = f[k]?.stringValue || '';
-              if (!raw) return;
-              try {
-                const p = JSON.parse(raw);
-                if (p && p.name) players.push({ id: pid, name: p.name, wordCount: p.wordCount || 0, points: p.points || 0 });
-              } catch (err) {}
-            });
-            hubRoomPlayersMap[roomId] = players;
+            const [wsRes, univRes] = await Promise.all([
+              fetch(`${WS_ROOM_STATE_FS_URL}/${encodeURIComponent(roomId)}?key=${FIREBASE_API_KEY}`).catch(() => null),
+              fetch(`${GAME_ROOMS_FS_URL}/${encodeURIComponent(roomId)}/participants?pageSize=60&key=${FIREBASE_API_KEY}`).catch(() => null)
+            ]);
+            const playersMap = new Map();
+            if (wsRes && wsRes.ok) {
+              const doc = await wsRes.json();
+              const f = doc.fields || {};
+              Object.keys(f).forEach((k) => {
+                if (!k.startsWith('p_')) return;
+                const pid = k.slice(2);
+                if (f['kicked_' + pid]?.booleanValue) return;
+                const raw = f[k]?.stringValue || '';
+                if (!raw) return;
+                try {
+                  const p = JSON.parse(raw);
+                  if (p && p.name) playersMap.set(pid, { id: pid, name: p.name, countLabel: `${p.wordCount || 0} words`, source: 'ws' });
+                } catch (err) {}
+              });
+            }
+            if (univRes && univRes.ok) {
+              const data = await univRes.json();
+              (data.documents || []).forEach((d) => {
+                const f = d.fields || {};
+                const pid = f.id?.stringValue || d.name.split('/').pop();
+                const pname = f.name?.stringValue || '';
+                const em = f.emoji?.stringValue || '';
+                const score = parseInt(f.score?.integerValue || '0', 10) || 0;
+                const ans = parseInt(f.answered?.integerValue || '0', 10) || 0;
+                const tot = parseInt(f.total?.integerValue || '0', 10) || 0;
+                if (pid && pname) {
+                  playersMap.set(pid, {
+                    id: pid,
+                    name: `${em ? em + ' ' : ''}${pname}`,
+                    countLabel: tot ? `${ans}/${tot} Qs • ${score} pts` : `${score} pts`,
+                    source: 'univ'
+                  });
+                }
+              });
+            }
+            hubRoomPlayersMap[roomId] = Array.from(playersMap.values());
           } catch (e) {
             hubRoomPlayersMap[roomId] = [];
           }
@@ -1914,7 +1938,7 @@
                     </div>
                     ${!players.length ? '<p class="text-[11px] text-slate-400">No active players in this room yet.</p>' : players.map((p) => `
                       <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg">
-                        <span class="font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHubHtml(p.name)} (${p.wordCount || 0} words)</span>
+                        <span class="font-bold text-slate-800 dark:text-slate-100 truncate">${escapeHubHtml(p.name)} (${escapeHubHtml(p.countLabel || ((p.wordCount || 0) + ' words'))})</span>
                         <button type="button" data-hub-kick-player="${escapeHubHtml(p.id)}" data-hub-kick-room="${escapeHubHtml(room.id)}" data-hub-kick-name="${escapeHubHtml(p.name)}" class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold">✕ Remove</button>
                       </div>
                     `).join('')}
@@ -1997,17 +2021,22 @@
               const rid = btn.getAttribute('data-hub-kick-room');
               const pname = btn.getAttribute('data-hub-kick-name');
               if (!confirm(`Remove "${pname}" from this room?`)) return;
-              await fetch(`${WS_ROOM_STATE_FS_URL}/${encodeURIComponent(rid)}?key=${FIREBASE_API_KEY}&updateMask.fieldPaths=${encodeURIComponent('kicked_' + pid)}&updateMask.fieldPaths=${encodeURIComponent('p_' + pid)}&updateMask.fieldPaths=updatedAt`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  fields: {
-                    ['kicked_' + pid]: { booleanValue: true },
-                    ['p_' + pid]: { stringValue: '' },
-                    updatedAt: { integerValue: String(Date.now()) }
-                  }
-                })
-              }).catch(() => {});
+              await Promise.all([
+                fetch(`${WS_ROOM_STATE_FS_URL}/${encodeURIComponent(rid)}?key=${FIREBASE_API_KEY}&updateMask.fieldPaths=${encodeURIComponent('kicked_' + pid)}&updateMask.fieldPaths=${encodeURIComponent('p_' + pid)}&updateMask.fieldPaths=updatedAt`, {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    fields: {
+                      ['kicked_' + pid]: { booleanValue: true },
+                      ['p_' + pid]: { stringValue: '' },
+                      updatedAt: { integerValue: String(Date.now()) }
+                    }
+                  })
+                }).catch(() => {}),
+                fetch(`${GAME_ROOMS_FS_URL}/${encodeURIComponent(rid)}/participants/${encodeURIComponent(pid)}?key=${FIREBASE_API_KEY}`, {
+                  method: 'DELETE'
+                }).catch(() => {})
+              ]);
               await fetchHubRoomParticipants(rid);
               renderHubRooms();
             });

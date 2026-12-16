@@ -111,16 +111,22 @@
 
   <!-- Free Room Banner (visible only when launched via Room URL) -->
   <div id="roomBanner" class="hidden bg-gradient-to-r from-emerald-950/90 via-teal-950/90 to-slate-900 border-b border-emerald-500/30">
-    <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-extrabold uppercase text-[10px]">Live Room</span>
-        <span id="roomBannerTitle" class="font-bold text-white truncate">Fellowship Room</span>
-        <span id="roomBannerMode" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold">Individual</span>
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2 space-y-2 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-extrabold uppercase text-[10px]">Live Room</span>
+          <span id="roomBannerTitle" class="font-bold text-white truncate">Fellowship Room</span>
+          <span id="roomBannerMode" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold">Individual</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="roomParticipantsPill" class="px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px] font-bold text-emerald-300">👥 1 online</span>
+          <button id="openRoomChatBtn" type="button" class="relative px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1">
+            <span>💬 Room Chat</span>
+            <span id="roomChatUnreadBadge" class="hidden px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[9px] font-black">0</span>
+          </button>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="roomParticipantsPill" class="px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px] font-bold text-emerald-300">👥 1 online</span>
-        <button id="openRoomChatBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">💬 Room Chat</button>
-      </div>
+      <div id="roomParticipantsStrip" class="flex flex-wrap items-center gap-1.5"></div>
     </div>
   </div>
 
@@ -381,16 +387,30 @@
       const GAME_ADMIN_EMAIL = 'admin11008@gmail.com';
       const PROGRESS_STORAGE_KEY = 'bible_quiz_progress_v1';
       const SOUND_PREF_KEY = 'game_sounds_enabled';
+      const FIREBASE_API_KEY = 'AIzaSyCHbY0cE3ORZlIjl1dtZWf2SKBvBZLBkgM';
       const FS_PROJECT_BASE = 'https://firestore.googleapis.com/v1/projects/game-sni-org-in/databases/(default)/documents';
       const LETTERS = ['A', 'B', 'C', 'D'];
 
       const params = new URLSearchParams(window.location.search);
       const isEmbed = params.get('embed') === '1';
-      const isFreeRoom = params.get('free') === '1';
+      const isFreeRoom = params.get('free') === '1' || params.has('fmode') || params.has('room');
       const roomId = params.get('room') || '';
       const roomName = params.get('rname') || 'Bible Quiz Room';
-      const roomMode = params.get('fmode') || 'individual';
+      const rawFMode = (params.get('fmode') || 'individual').toLowerCase();
+      const roomMode = (rawFMode === 'battle' || rawFMode === 'group') ? rawFMode : 'individual';
       const paramStage = parseInt(params.get('stage') || '0', 10) || 0;
+      const roomPlayerId = (() => {
+        try {
+          let pid = localStorage.getItem('bible_quiz_pid');
+          if (!pid) {
+            pid = 'bq_' + Math.random().toString(36).slice(2, 10);
+            localStorage.setItem('bible_quiz_pid', pid);
+          }
+          return pid;
+        } catch (e) {
+          return 'bq_' + Math.random().toString(36).slice(2, 10);
+        }
+      })();
 
       // Update Home button href to preserve embed=1
       const homeNavBtn = document.getElementById('homeNavBtn');
@@ -936,6 +956,9 @@
               }
             }
             updateProgressBars();
+            if (isFreeRoom && roomId && (roomMode === 'battle' || roomMode === 'group')) {
+              scheduleRoomStateSync(false);
+            }
           });
         });
 
@@ -993,6 +1016,9 @@
           list.classList.remove('hidden');
           activeRawStageTitle = title;
           renderQuestions();
+          if (isFreeRoom && roomId) {
+            scheduleRoomStateSync(true);
+          }
           if (currentLang !== 'te') {
             applyLanguageSilently(currentLang);
           }
@@ -1070,13 +1096,18 @@
           }
           saveProgress();
           syncLeaderboardCloud();
-          if (isFreeRoom) publishRoomScore(correct, total);
+          if (isFreeRoom) {
+            publishRoomScore(correct, total, true, wrong);
+          }
 
           document.getElementById('stageSolvedBadge').classList.remove('hidden');
           document.getElementById('nextStageTopBtn').disabled = activeStage >= 1189;
           nextBtn.classList.toggle('hidden', activeStage >= 1189);
         } else {
           playRetrySound();
+          if (isFreeRoom && roomId) {
+            publishRoomScore(correct, total, false, wrong);
+          }
           iconBox.textContent = '🤔';
           iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-amber-500/20 border border-amber-500/40';
           heading.textContent = 'మళ్ళీ ఆలోచించి ప్రయత్నించండి!';
@@ -1228,23 +1259,332 @@
         }
       }
 
-      // Free Room + Chat support
+      // Free Room (Individual / Battle / Group) + Real-Time Chat support
       let roomPlayer = null;
+      let roomPollTimer = null;
+      let roomSyncDebounce = null;
+      let roomParticipantsList = [];
+      let localChatMessages = [];
+      const seenChatMsgIds = new Set();
+      let unreadChatCount = 0;
+      let roomEndedHandled = false;
       const ROOM_EMOJIS = ['😇', '🦁', '🕊️', '🔥', '⭐', '🙏', '📖', '👑'];
+
+      function ensureRoomPlayerIdentity() {
+        if (roomPlayer && roomPlayer.name) return roomPlayer;
+        try {
+          const saved = JSON.parse(localStorage.getItem('sni_free_player_profile') || 'null');
+          if (saved && saved.name) {
+            roomPlayer = { name: saved.name, emoji: saved.emoji || '😇' };
+            return roomPlayer;
+          }
+        } catch (e) {}
+        const u = getStoredSessionUser();
+        if (u && (u.name || u.username)) {
+          roomPlayer = { name: String(u.name || u.username).slice(0, 28), emoji: isAdminUser() ? '👑' : '📖' };
+          return roomPlayer;
+        }
+        return null;
+      }
+
+      function syncUnreadBadgeUI() {
+        const badge = document.getElementById('roomChatUnreadBadge');
+        if (!badge) return;
+        if (unreadChatCount > 0) {
+          badge.textContent = unreadChatCount > 99 ? '99+' : String(unreadChatCount);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function renderRoomParticipantsStrip() {
+        const strip = document.getElementById('roomParticipantsStrip');
+        const pill = document.getElementById('roomParticipantsPill');
+        if (!strip) return;
+
+        const map = new Map();
+        roomParticipantsList.forEach((p) => { if (p && p.id) map.set(p.id, p); });
+        if (roomPlayer) {
+          const totalQ = activeQuestions.length || 0;
+          const ansCnt = Object.keys(userSelections).length;
+          const existing = map.get(roomPlayerId) || {};
+          map.set(roomPlayerId, {
+            id: roomPlayerId,
+            name: roomPlayer.name,
+            emoji: roomPlayer.emoji || '😇',
+            answered: roomMode === 'individual' ? (existing.finished ? totalQ : 0) : ansCnt,
+            total: totalQ || existing.total || 0,
+            correct: existing.correct || 0,
+            wrong: existing.wrong || 0,
+            score: existing.score || 0,
+            finished: !!existing.finished,
+            updatedAt: Date.now()
+          });
+        }
+
+        const sorted = Array.from(map.values()).sort((a, b) => {
+          if (roomMode === 'battle') {
+            if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+            if (!!b.finished !== !!a.finished) return b.finished ? 1 : -1;
+            return (b.answered || 0) - (a.answered || 0);
+          }
+          if (!!b.finished !== !!a.finished) return b.finished ? 1 : -1;
+          return (b.answered || 0) - (a.answered || 0);
+        });
+
+        if (pill) {
+          pill.textContent = `👥 ${Math.max(1, sorted.length)} joined`;
+        }
+
+        strip.innerHTML = sorted.map((p, idx) => {
+          const isMe = p.id === roomPlayerId;
+          const medal = roomMode === 'battle'
+            ? (idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : (p.emoji || '👤'))
+            : (p.finished ? '✅' : (p.emoji || '👤'));
+          let detail = '';
+          if (roomMode === 'individual') {
+            detail = p.finished ? '✅ Solved' : '🎯 Playing';
+          } else if (roomMode === 'battle') {
+            detail = p.finished
+              ? `✅ ${p.score || 0} pts`
+              : `⭐ ${p.score || 0} pts • ${p.answered || 0}/${p.total || activeQuestions.length || 0}`;
+          } else {
+            detail = p.finished
+              ? '🤝 Team Done!'
+              : `🤝 ${p.answered || 0}/${p.total || activeQuestions.length || 0}`;
+          }
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+              isMe
+                ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-100'
+                : 'bg-slate-900/90 border-slate-700 text-slate-200'
+            }">
+              <span>${medal}</span>
+              <span class="truncate max-w-[100px]">${escapeHtml(p.name)}${isMe ? ' (You)' : ''}</span>
+              <span class="text-[10px] opacity-85 text-amber-300">${detail}</span>
+            </span>
+          `;
+        }).join('');
+      }
+
+      async function syncRoomParticipant(overrides = {}) {
+        if (!isFreeRoom || !roomId) return;
+        const rp = ensureRoomPlayerIdentity();
+        if (!rp) return;
+        const safeRoom = encodeURIComponent(roomId);
+        const safePid = encodeURIComponent(roomPlayerId);
+        const totalQ = activeQuestions.length || 0;
+        const answeredCount = Object.keys(userSelections).length;
+
+        const fields = {
+          id: { stringValue: roomPlayerId },
+          name: { stringValue: rp.name.slice(0, 60) },
+          emoji: { stringValue: rp.emoji || '😇' },
+          mode: { stringValue: roomMode },
+          total: { integerValue: String(totalQ) },
+          score: { integerValue: String(overrides.score ?? 0) },
+          correct: { integerValue: String(overrides.correct ?? 0) },
+          wrong: { integerValue: String(overrides.wrong ?? 0) },
+          finished: { booleanValue: Boolean(overrides.finished) },
+          updatedAt: { integerValue: String(Date.now()) }
+        };
+        if (roomMode === 'battle' || roomMode === 'group') {
+          fields.answered = { integerValue: String(answeredCount) };
+        } else {
+          fields.answered = { integerValue: String(overrides.finished ? totalQ : 0) };
+        }
+        if (roomMode === 'group') {
+          fields.answersJson = { stringValue: JSON.stringify(userSelections).slice(0, 4000) };
+        }
+
+        try {
+          await fetch(`${FS_PROJECT_BASE}/game_rooms/${safeRoom}/participants/${safePid}?key=${FIREBASE_API_KEY}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fields })
+          });
+        } catch (e) {}
+        renderRoomParticipantsStrip();
+      }
+
+      function scheduleRoomStateSync(immediate = false) {
+        if (!isFreeRoom || !roomId) return;
+        renderRoomParticipantsStrip();
+        if (immediate) {
+          if (roomSyncDebounce) clearTimeout(roomSyncDebounce);
+          syncRoomParticipant();
+          return;
+        }
+        if (roomSyncDebounce) clearTimeout(roomSyncDebounce);
+        roomSyncDebounce = setTimeout(() => { syncRoomParticipant(); }, 250);
+      }
+
+      async function pollRoomParticipants() {
+        if (!isFreeRoom || !roomId) return;
+        const safeRoom = encodeURIComponent(roomId);
+        try {
+          const [roomRes, partRes] = await Promise.all([
+            fetch(`${FS_PROJECT_BASE}/game_rooms/${safeRoom}?key=${FIREBASE_API_KEY}`).catch(() => null),
+            fetch(`${FS_PROJECT_BASE}/game_rooms/${safeRoom}/participants?pageSize=60&key=${FIREBASE_API_KEY}`).catch(() => null)
+          ]);
+
+          if (roomRes && roomRes.ok) {
+            const roomDoc = await roomRes.json();
+            if (roomDoc?.fields?.status?.stringValue === 'ended' && !isAdminUser() && !roomEndedHandled) {
+              roomEndedHandled = true;
+              alert('🛑 This room has been closed by Admin.');
+            }
+          }
+
+          if (partRes && partRes.ok) {
+            const data = await partRes.json();
+            const list = (data.documents || []).map((d) => {
+              const f = d.fields || {};
+              return {
+                id: f.id?.stringValue || d.name.split('/').pop(),
+                name: f.name?.stringValue || 'Player',
+                emoji: f.emoji?.stringValue || '😇',
+                mode: f.mode?.stringValue || roomMode,
+                score: parseInt(f.score?.integerValue || '0', 10) || 0,
+                answered: parseInt(f.answered?.integerValue || '0', 10) || 0,
+                total: parseInt(f.total?.integerValue || '0', 10) || 0,
+                correct: parseInt(f.correct?.integerValue || '0', 10) || 0,
+                wrong: parseInt(f.wrong?.integerValue || '0', 10) || 0,
+                finished: !!f.finished?.booleanValue,
+                answersJson: f.answersJson?.stringValue || '',
+                updatedAt: parseInt(f.updatedAt?.integerValue || '0', 10) || 0
+              };
+            });
+
+            if (roomPlayer && window.__hasSyncedSelfOnce && !list.some((p) => p.id === roomPlayerId) && !isAdminUser()) {
+              roomParticipantsList = list;
+              renderRoomParticipantsStrip();
+              return;
+            }
+            if (list.some((p) => p.id === roomPlayerId)) window.__hasSyncedSelfOnce = true;
+
+            roomParticipantsList = list;
+
+            if (roomMode === 'group' && activeQuestions.length) {
+              let changed = false;
+              const newestFirst = list
+                .filter((p) => p.id !== roomPlayerId && p.answersJson)
+                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+              newestFirst.forEach((mate) => {
+                try {
+                  const map = JSON.parse(mate.answersJson);
+                  Object.entries(map).forEach(([qKey, optVal]) => {
+                    const qi = parseInt(qKey, 10);
+                    const oi = parseInt(optVal, 10);
+                    if (!Number.isNaN(qi) && !Number.isNaN(oi) && userSelections[qi] === undefined && oi >= 0 && oi <= 3) {
+                      userSelections[qi] = oi;
+                      changed = true;
+                      const card = document.getElementById(`q-card-${qi}`);
+                      if (card) {
+                        card.querySelectorAll('.opt-card').forEach((b, k) => b.classList.toggle('opt-selected', k === oi));
+                        const tag = document.getElementById(`q-status-tag-${qi}`);
+                        if (tag) {
+                          tag.textContent = `🤝 ${mate.name}: ${LETTERS[oi]}`;
+                          tag.className = 'text-[11px] font-bold text-emerald-300';
+                        }
+                      }
+                    }
+                  });
+                } catch (err) {}
+              });
+              if (changed) updateProgressBars();
+            }
+
+            renderRoomParticipantsStrip();
+          }
+        } catch (e) {}
+      }
+
+      function renderChatMessagesList() {
+        const box = document.getElementById('roomChatMessages');
+        if (!box) return;
+        const msgs = localChatMessages.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+        if (!msgs.length) {
+          box.innerHTML = '<p class="text-center text-slate-500 py-8">No messages yet. Say hello!</p>';
+          return;
+        }
+        const nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
+        box.innerHTML = msgs.map((m) => {
+          const isMe = m.senderId === roomPlayerId;
+          const timeStr = m.ts ? new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          return `
+            <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+              <span class="text-[10px] text-slate-400 mb-0.5 px-1">${escapeHtml(isMe ? 'You' : (m.sender || m.senderName || 'Player'))} ${timeStr ? '• ' + timeStr : ''}</span>
+              <div class="max-w-[85%] rounded-2xl px-3 py-2 text-xs break-words ${
+                isMe
+                  ? 'bg-emerald-600 text-white rounded-tr-sm'
+                  : 'bg-slate-950 border border-slate-800 text-slate-200 rounded-tl-sm'
+              }">${escapeHtml(m.text)}</div>
+            </div>
+          `;
+        }).join('');
+        if (nearBottom || msgs.length <= 5) box.scrollTop = box.scrollHeight;
+      }
+
+      async function pollRoomChat() {
+        if (!isFreeRoom || !roomId) return;
+        const safeRoom = encodeURIComponent(roomId);
+        try {
+          const res = await fetch(`${FS_PROJECT_BASE}/game_rooms/${safeRoom}/messages?pageSize=80&key=${FIREBASE_API_KEY}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const chatOpen = !document.getElementById('roomChatModal').classList.contains('hidden');
+          let addedOther = false;
+          (data.documents || []).forEach((d) => {
+            const f = d.fields || {};
+            const mid = f.id?.stringValue || d.name.split('/').pop();
+            const txt = f.text?.stringValue || '';
+            if (!mid || !txt || seenChatMsgIds.has(mid)) return;
+            seenChatMsgIds.add(mid);
+            const msg = {
+              id: mid,
+              senderId: f.senderId?.stringValue || '',
+              sender: f.sender?.stringValue || f.senderName?.stringValue || 'Player',
+              text: txt,
+              ts: parseInt(f.ts?.integerValue || f.timestamp?.integerValue || '0', 10) || Date.now()
+            };
+            localChatMessages.push(msg);
+            if (msg.senderId && msg.senderId !== roomPlayerId) {
+              addedOther = true;
+              if (!chatOpen) unreadChatCount++;
+            }
+          });
+          if (addedOther) {
+            playTapSound();
+            syncUnreadBadgeUI();
+          }
+          renderChatMessagesList();
+        } catch (e) {}
+      }
+
+      function startRoomPollingLoop() {
+        if (!isFreeRoom || !roomId) return;
+        syncRoomParticipant();
+        pollRoomParticipants();
+        pollRoomChat();
+        if (roomPollTimer) clearInterval(roomPollTimer);
+        roomPollTimer = setInterval(() => {
+          pollRoomParticipants();
+          pollRoomChat();
+        }, 2500);
+      }
+
       function initRoomMode() {
         if (!isFreeRoom || !roomId) return;
         document.getElementById('roomBanner').classList.remove('hidden');
         document.getElementById('roomBannerTitle').textContent = roomName;
-        const modeMap = { individual: 'Individual Complete', battle: 'Battle Arena', unity: 'Group Unity' };
+        const modeMap = { individual: '🎯 Individual Complete', battle: '⚔️ Battle Arena', group: '🤝 Group Unity' };
         document.getElementById('roomBannerMode').textContent = modeMap[roomMode] || roomMode;
         document.getElementById('roomChatSub').textContent = `${roomName} • ${modeMap[roomMode] || roomMode}`;
 
-        try {
-          const saved = JSON.parse(localStorage.getItem('sni_free_player_profile') || 'null');
-          if (saved && saved.name) roomPlayer = saved;
-        } catch (e) {}
-
-        if (!roomPlayer) {
+        const rp = ensureRoomPlayerIdentity();
+        if (!rp) {
           const emojiRow = document.getElementById('guestEmojiRow');
           let pickedEmoji = ROOM_EMOJIS[0];
           emojiRow.innerHTML = ROOM_EMOJIS.map((em, i) => `
@@ -1269,54 +1609,57 @@
             document.getElementById('guestJoinModal').classList.add('hidden');
             if (playerChip) playerChip.textContent = `${pickedEmoji} ${nm}`;
             playWinSound();
-            pollRoomChat();
+            startRoomPollingLoop();
           });
         } else {
-          if (playerChip) playerChip.textContent = `${roomPlayer.emoji} ${roomPlayer.name}`;
-          pollRoomChat();
+          if (playerChip) playerChip.textContent = `${rp.emoji} ${rp.name}`;
+          startRoomPollingLoop();
         }
       }
 
-      async function publishRoomScore(correct, total) {
-        if (!roomId || !roomPlayer) return;
-        // Individual Complete does NOT stream live clicks/touches to peers
+      async function publishRoomScore(correct, total, isSolvedAll = false, wrongCount = 0) {
+        if (!roomId) return;
+        const rp = ensureRoomPlayerIdentity() || { name: 'Player', emoji: '😇' };
+        const scorePts = correct * 10;
+        await syncRoomParticipant({
+          score: scorePts,
+          correct,
+          wrong: wrongCount,
+          finished: !!isSolvedAll
+        });
+        if (!isSolvedAll && roomMode === 'individual') return;
+
         const safeRoom = encodeURIComponent(roomId);
-        const safeMsgId = encodeURIComponent(`${roomPlayer.name}_${Date.now()}`);
+        const msgId = `score_${roomPlayerId}_${Date.now()}`;
+        const statusTxt = isSolvedAll
+          ? `🏆 Completed Stage ${activeStage} (${correct}/${total} — 100%)!`
+          : `📊 Attempted Stage ${activeStage}: ${correct}/${total} (${scorePts} pts)`;
+        const msg = {
+          id: msgId,
+          senderId: roomPlayerId,
+          sender: `${rp.emoji} ${rp.name}`,
+          text: statusTxt,
+          ts: Date.now()
+        };
+        seenChatMsgIds.add(msgId);
+        localChatMessages.push(msg);
+        renderChatMessagesList();
         try {
-          await fetch(`${FS_PROJECT_BASE}/wordsearch_rooms/${safeRoom}/messages/${safeMsgId}`, {
+          await fetch(`${FS_PROJECT_BASE}/game_rooms/${safeRoom}/messages/${encodeURIComponent(msgId)}?key=${FIREBASE_API_KEY}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               fields: {
-                sender: { stringValue: `${roomPlayer.emoji} ${roomPlayer.name}` },
-                text: { stringValue: `✅ Completed Stage ${activeStage} (${correct}/${total})` },
-                ts: { integerValue: String(Date.now()) }
+                id: { stringValue: msgId },
+                senderId: { stringValue: roomPlayerId },
+                senderName: { stringValue: rp.name },
+                sender: { stringValue: msg.sender },
+                text: { stringValue: statusTxt },
+                mode: { stringValue: roomMode },
+                ts: { integerValue: String(msg.ts) }
               }
             })
           });
-        } catch (e) {}
-      }
-
-      async function pollRoomChat() {
-        if (!isFreeRoom || !roomId) return;
-        const safeRoom = encodeURIComponent(roomId);
-        try {
-          const res = await fetch(`${FS_PROJECT_BASE}/wordsearch_rooms/${safeRoom}/messages?pageSize=40`);
-          const data = await res.json();
-          const msgs = (data.documents || []).map((d) => ({
-            sender: d.fields?.sender?.stringValue || 'Player',
-            text: d.fields?.text?.stringValue || '',
-            ts: parseInt(d.fields?.ts?.integerValue || '0', 10) || 0,
-          })).sort((a, b) => a.ts - b.ts);
-
-          const uniqPlayers = new Set(msgs.map((m) => m.sender));
-          document.getElementById('roomParticipantsPill').textContent = `👥 ${Math.max(1, uniqPlayers.size)} joined`;
-
-          const box = document.getElementById('roomChatMessages');
-          box.innerHTML = msgs.length
-            ? msgs.map((m) => `<div class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2"><span class="font-extrabold text-emerald-300">${escapeHtml(m.sender)}:</span> <span class="text-slate-200">${escapeHtml(m.text)}</span></div>`).join('')
-            : '<p class="text-center text-slate-500 py-8">No messages yet. Say hello!</p>';
-          box.scrollTop = box.scrollHeight;
         } catch (e) {}
       }
 
@@ -1324,24 +1667,36 @@
         e.preventDefault();
         const inp = document.getElementById('roomChatInput');
         const txt = inp.value.trim();
-        if (!txt || !roomId) return;
+        if (!txt) return;
+        const targetRoom = roomId || `bq_global_s${activeStage}`;
         inp.value = '';
-        const sender = roomPlayer ? `${roomPlayer.emoji} ${roomPlayer.name}` : (currentUser?.name || 'Player');
-        const safeRoom = encodeURIComponent(roomId);
-        const docId = encodeURIComponent(`msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+        const rp = ensureRoomPlayerIdentity() || { name: 'Player', emoji: '😇' };
+        const sender = `${rp.emoji} ${rp.name}`;
+        const docId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const ts = Date.now();
+        const msg = { id: docId, senderId: roomPlayerId, sender, text: txt, ts };
+
+        seenChatMsgIds.add(docId);
+        localChatMessages.push(msg);
+        renderChatMessagesList();
+        playTapSound();
+
         try {
-          await fetch(`${FS_PROJECT_BASE}/wordsearch_rooms/${safeRoom}/messages/${docId}`, {
+          await fetch(`${FS_PROJECT_BASE}/game_rooms/${encodeURIComponent(targetRoom)}/messages/${encodeURIComponent(docId)}?key=${FIREBASE_API_KEY}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               fields: {
+                id: { stringValue: docId },
+                senderId: { stringValue: roomPlayerId },
+                senderName: { stringValue: rp.name },
                 sender: { stringValue: sender },
-                text: { stringValue: txt },
-                ts: { integerValue: String(Date.now()) }
+                text: { stringValue: txt.slice(0, 480) },
+                mode: { stringValue: roomMode },
+                ts: { integerValue: String(ts) }
               }
             })
           });
-          pollRoomChat();
         } catch (err) {}
       });
 
@@ -1411,7 +1766,10 @@
       });
       document.getElementById('openRoomChatBtn').addEventListener('click', () => {
         playClickSound();
+        unreadChatCount = 0;
+        syncUnreadBadgeUI();
         document.getElementById('roomChatModal').classList.remove('hidden');
+        renderChatMessagesList();
         pollRoomChat();
       });
       document.getElementById('closeRoomChatBtn').addEventListener('click', () => {
