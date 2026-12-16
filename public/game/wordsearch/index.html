@@ -61,7 +61,7 @@
     <meta name="theme-color" content="#071b3b">
     <link rel="icon" type="image/svg+xml" href="../icon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="../Images/apple-touch-icon.png">
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="../manifest.webmanifest">
     <style>
         body {
             font-family: 'Poppins', sans-serif;
@@ -86,7 +86,7 @@
         .grid-cell {
             touch-action: none;
         }
-        #authModal, #stageMapModal, #winModal, #freeGameModal, #freeJoinModal {
+        #stageMapModal, #winModal, #freeGameModal, #freeJoinModal {
             z-index: 100000 !important;
         }
         #freeJoinModal {
@@ -105,77 +105,10 @@
     </script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Firebase App & Auth (Google Sign-In for Game) -->
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <style>body { padding-top: 0 !important; }</style>
     <script>if(window.top===window.self&&location.hostname==='sni.org.in'&&!location.search.includes('embed=1')&&!location.search.includes('free=1')&&!location.search.includes('fmode=')&&!location.search.includes('mode=')){location.replace('/app/wordsearch'+location.search+location.hash);}</script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col justify-between transition-colors duration-300">
-
-    <!-- Auth / Login & Sign Up Modal -->
-    <div id="authModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-        <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-8 max-w-md w-full border border-blue-500/30 transform transition-all relative">
-            <button type="button" onclick="closeAuthModal()" class="absolute top-5 right-5 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xl font-bold p-1 leading-none">&times;</button>
-            <div class="flex justify-center mb-4">
-                <!-- Custom SVG Magnifying Glass Over Letter Tiles Logo -->
-                <div class="w-20 h-20 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-xl border border-blue-300">
-                    <svg class="w-12 h-12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-                        <circle cx="17.5" cy="17.5" r="4.5"></circle>
-                        <path d="M21 21l-2-2"></path>
-                    </svg>
-                </div>
-            </div>
-            <h2 id="authTitle" class="text-2xl font-bold text-center text-blue-600 dark:text-blue-400 mb-1">Word Search</h2>
-            <p id="authSubtitle" class="text-center text-xs text-slate-500 dark:text-slate-400 mb-5">Sign in with Google or your Name to save your 1000-stage journey</p>
-
-            <!-- Continue with Google -->
-            <button type="button" id="googleLoginBtn" class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 font-bold text-sm shadow-sm transition transform active:scale-[0.99]">
-                <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                </svg>
-                <span>Continue with Google</span>
-            </button>
-
-            <div class="relative my-5 flex items-center">
-                <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
-                <span class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">or continue with Name</span>
-                <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
-            </div>
-
-            <form id="authForm" class="space-y-4">
-                <div>
-                    <label for="authName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name</label>
-                    <input type="text" id="authName" required autocomplete="name" placeholder="Enter your name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                </div>
-                <div>
-                    <label for="authPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Password <span class="text-slate-400 font-normal">(Optional)</span></label>
-                    <input type="password" id="authPassword" autocomplete="current-password" placeholder="Optional password to protect your name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none">
-                    <p class="text-[11px] text-slate-400 mt-1">Leave blank for instant Name login, or add a password to protect &amp; sync your name.</p>
-                </div>
-                <div id="authError" class="hidden text-rose-500 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
-                <button type="submit" id="authSubmitBtn" class="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-bold py-3.5 rounded-xl shadow-lg transition transform active:scale-95 text-sm">
-                    Continue with Name
-                </button>
-                <div class="pt-1 text-center">
-                    <button type="button" id="guestPlayBtn" class="text-xs text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 font-medium underline transition">
-                        Skip &amp; Play as Guest
-                    </button>
-                </div>
-                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 text-center">
-                    <button type="button" onclick="openAdminModalFromAuth()" class="text-xs text-amber-500 hover:text-amber-600 dark:text-amber-400 font-bold transition flex items-center justify-center gap-1.5 mx-auto">
-                        <span>👑 Click here for Admin Login Portal</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
 
     <!-- Main Header -->
     <header class="bg-white/80 dark:bg-slate-900/90 backdrop-blur-md shadow-md border-b border-blue-500/20 py-3 px-6 relative z-20 transition-colors duration-300">
@@ -221,11 +154,10 @@
                     <div id="userAvatar" class="w-8 h-8 rounded-full bg-blue-500 text-white font-bold flex items-center justify-center text-sm shadow overflow-hidden">
                         U
                     </div>
-                    <div class="text-left pr-2">
+                    <div class="text-left pr-1">
                         <span id="displayUserName" class="block text-xs font-bold text-slate-800 dark:text-slate-200 leading-tight">Player</span>
                         <span id="displayUserIdentifier" class="block text-[10px] text-slate-500 dark:text-slate-400">Game Player</span>
                     </div>
-                    <button id="logoutBtn" class="ml-2 text-[10px] bg-slate-200 dark:bg-slate-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-slate-700 dark:text-slate-300 px-2 py-1 rounded transition" title="Log Out">Logout</button>
                 </div>
 
                 <!-- 2-Player Button -->
@@ -1149,26 +1081,10 @@
 
         // DOM Elements
         const themeToggleBtn = document.getElementById('themeToggleBtn');
-        const authModal = document.getElementById('authModal');
-        try {
-            const _initP = new URLSearchParams(window.location.search);
-            if (authModal && (_initP.get('free') === '1' || _initP.has('fmode') || _initP.has('mode'))) {
-                authModal.classList.add('hidden');
-                authModal.style.display = 'none';
-            }
-        } catch (e) {}
-        const authForm = document.getElementById('authForm');
-        const authTitle = document.getElementById('authTitle');
-        const authSubtitle = document.getElementById('authSubtitle');
-        const googleLoginBtn = document.getElementById('googleLoginBtn');
-        const authName = document.getElementById('authName');
-        const authPassword = document.getElementById('authPassword');
-        const authSubmitBtn = document.getElementById('authSubmitBtn');
 
         const displayUserName = document.getElementById('displayUserName');
         const displayUserIdentifier = document.getElementById('displayUserIdentifier');
         const userAvatar = document.getElementById('userAvatar');
-        const logoutBtn = document.getElementById('logoutBtn');
 
         const stageMapBtn = document.getElementById('stageMapBtn');
         const currentStageBadge = document.getElementById('currentStageBadge');
@@ -1210,35 +1126,6 @@
                 localStorage.setItem('word_search_theme', 'dark');
             }
         });
-
-        const authErrorEl = document.getElementById('authError');
-        const guestPlayBtn = document.getElementById('guestPlayBtn');
-
-        function hideAuthError() {
-            if (authErrorEl) {
-                authErrorEl.textContent = '';
-                authErrorEl.classList.add('hidden');
-            }
-        }
-
-        function showAuthError(msg) {
-            if (authErrorEl) {
-                authErrorEl.textContent = msg;
-                authErrorEl.classList.remove('hidden');
-            } else {
-                alert(msg);
-            }
-        }
-
-        function resetAuthModalState() {
-            hideAuthError();
-            if (authTitle) authTitle.textContent = "Word Search";
-            if (authSubtitle) authSubtitle.textContent = "Sign in with Google or your Name to save your 1000-stage journey";
-            if (authSubmitBtn) authSubmitBtn.textContent = "Continue with Name";
-        }
-
-        if (authPassword) authPassword.addEventListener('input', hideAuthError);
-        if (authName) authName.addEventListener('input', hideAuthError);
 
         // Safe storage helpers (gracefully falls back if cookies/storage blocked)
         const memoryStore = {};
@@ -1302,316 +1189,11 @@
             return null;
         }
 
-        const WS_FIREBASE_CONFIG = {
-            apiKey: "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI",
-            authDomain: "sni-org-in.firebaseapp.com",
-            projectId: "sni-org-in",
-            storageBucket: "sni-org-in.firebasestorage.app",
-            messagingSenderId: "717850324141",
-            appId: "1:717850324141:web:17280789950030ea386a24"
-        };
-
-        function getWsFirebaseAuth() {
-            try {
-                if (!window.firebase) return null;
-                if (!firebase.apps || !firebase.apps.length) {
-                    firebase.initializeApp(WS_FIREBASE_CONFIG);
-                }
-                return firebase.auth();
-            } catch (e) {
-                return null;
-            }
-        }
-
-        function hashGamePassword(nameKey, password) {
-            const input = 'sni_game_v1:' + String(nameKey || '').trim().toLowerCase() + ':' + String(password || '');
-            let h1 = 0x811c9dc5;
-            let h2 = 0x9e3779b9;
-            for (let i = 0; i < input.length; i++) {
-                const c = input.charCodeAt(i);
-                h1 ^= c;
-                h1 = Math.imul(h1, 0x01000193);
-                h2 ^= (c + i);
-                h2 = Math.imul(h2, 0x85ebca6b);
-            }
-            return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
-        }
-
         function saveGamePlayerSession(userObj) {
             const serialized = JSON.stringify(userObj);
             safeSetStorage('word_search_current_user', serialized);
             safeSetStorage('game_player_session', serialized);
         }
-
-        async function fetchGamePlayerDoc(docSlug) {
-            try {
-                const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${encodeURIComponent(docSlug)}?key=${FIREBASE_API_KEY}`;
-                const res = await fetch(url);
-                if (!res.ok) return null;
-                const doc = await res.json();
-                const f = doc.fields || {};
-                return {
-                    identifier: f.identifier?.stringValue || docSlug,
-                    name: f.name?.stringValue || '',
-                    email: f.email?.stringValue || '',
-                    photoURL: f.photoURL?.stringValue || '',
-                    authProvider: f.authProvider?.stringValue || 'name',
-                    passwordHash: f.passwordHash?.stringValue || '',
-                    maxStage: parseInt(f.maxStage?.integerValue || '1', 10) || 1
-                };
-            } catch (e) {
-                return null;
-            }
-        }
-
-        async function fetchLeaderboardStage(docSlug) {
-            try {
-                const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${encodeURIComponent(docSlug)}?key=${FIREBASE_API_KEY}`;
-                const res = await fetch(url);
-                if (!res.ok) return 1;
-                const doc = await res.json();
-                return parseInt(doc.fields?.maxStage?.integerValue || '1', 10) || 1;
-            } catch (e) {
-                return 1;
-            }
-        }
-
-        // Save Game player profile to Cloud Firestore (game_players collection)
-        async function upsertGamePlayerDoc(player) {
-            if (!player || !player.identifier) return;
-            const safeDocId = encodeURIComponent(player.identifier.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_'));
-            const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${safeDocId}?key=${FIREBASE_API_KEY}`;
-            try {
-                await fetch(url, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        fields: {
-                            identifier: { stringValue: player.identifier },
-                            name: { stringValue: player.name || 'Player' },
-                            email: { stringValue: player.email || '' },
-                            photoURL: { stringValue: player.photoURL || '' },
-                            authProvider: { stringValue: player.authProvider || 'name' },
-                            hasPassword: { booleanValue: Boolean(player.passwordHash) },
-                            passwordHash: { stringValue: player.passwordHash || '' },
-                            maxStage: { integerValue: String(parseInt(player.maxStage || 1, 10) || 1) },
-                            updatedAt: { stringValue: new Date().toISOString() }
-                        }
-                    })
-                });
-            } catch (e) {
-                console.warn('Could not sync game player to Firestore:', e);
-            }
-        }
-
-        function completeMemberLogin(sessionUser) {
-            currentAuthUser = sessionUser;
-            saveGamePlayerSession(currentAuthUser);
-
-            try {
-                usersDB = JSON.parse(safeGetStorage('word_search_users_db') || '{}');
-                usersDB[currentAuthUser.identifier.toLowerCase()] = {
-                    ...(usersDB[currentAuthUser.identifier.toLowerCase()] || {}),
-                    identifier: currentAuthUser.identifier,
-                    name: currentAuthUser.name,
-                    email: currentAuthUser.email || '',
-                    photoURL: currentAuthUser.photoURL || '',
-                    authProvider: currentAuthUser.authProvider || 'name',
-                    passwordHash: currentAuthUser.passwordHash || usersDB[currentAuthUser.identifier.toLowerCase()]?.passwordHash || '',
-                    maxStage: currentAuthUser.maxStage || 1
-                };
-                safeSetStorage('word_search_users_db', JSON.stringify(usersDB));
-            } catch (e) {}
-
-            maxUnlockedStage = currentAuthUser.maxStage || 1;
-            currentStage = maxUnlockedStage;
-
-            updateUserUI();
-            updateAdminUI();
-            authModal.classList.add('hidden');
-            authModal.style.display = 'none';
-            resetAuthModalState();
-            if (authForm) authForm.reset();
-            loadStage(currentStage);
-            renderLeaderboard();
-            if (typeof broadcastLeaderboardUpdate === 'function') {
-                broadcastLeaderboardUpdate(currentAuthUser.name, currentAuthUser.identifier, currentAuthUser.maxStage);
-            }
-        }
-
-        // Continue with Google Handler
-        if (googleLoginBtn) {
-            googleLoginBtn.addEventListener('click', async () => {
-                hideAuthError();
-                const auth = getWsFirebaseAuth();
-                if (!auth || !window.firebase?.auth?.GoogleAuthProvider) {
-                    showAuthError("Google Sign-In is still loading. Please try again or enter your Name below.");
-                    return;
-                }
-                const origHtml = googleLoginBtn.innerHTML;
-                googleLoginBtn.disabled = true;
-                googleLoginBtn.innerHTML = '<span>Signing in with Google...</span>';
-                try {
-                    const provider = new firebase.auth.GoogleAuthProvider();
-                    provider.setCustomParameters({ prompt: 'select_account' });
-                    const result = await auth.signInWithPopup(provider);
-                    const u = result.user;
-                    const docSlug = ('google_' + u.uid).toLowerCase();
-                    const displayName = u.displayName || (u.email ? u.email.split('@')[0] : 'Google Player');
-                    const [cloudDoc, lbStage] = await Promise.all([
-                        fetchGamePlayerDoc(docSlug),
-                        fetchLeaderboardStage(docSlug)
-                    ]);
-                    const maxStage = Math.max(cloudDoc?.maxStage || 1, lbStage || 1);
-                    const sessionUser = {
-                        identifier: docSlug,
-                        name: displayName,
-                        email: u.email || '',
-                        photoURL: u.photoURL || '',
-                        authProvider: 'google',
-                        maxStage,
-                        role: 'member',
-                        updatedAt: Date.now()
-                    };
-                    await upsertGamePlayerDoc({ ...sessionUser, passwordHash: '' });
-                    completeMemberLogin(sessionUser);
-                } catch (err) {
-                    const code = err?.code || '';
-                    if (code === 'auth/popup-closed-by-user') {
-                        showAuthError("Google sign-in was cancelled.");
-                    } else if (code === 'auth/popup-blocked') {
-                        showAuthError("Popup was blocked by your browser. Please allow popups or sign in with your Name below.");
-                    } else if (code === 'auth/operation-not-allowed' || code === 'auth/unauthorized-domain') {
-                        showAuthError("Google Sign-In is not enabled for this domain yet. You can sign in with your Name right below.");
-                    } else {
-                        showAuthError(err?.message || "Google sign-in failed. Please try your Name below.");
-                    }
-                } finally {
-                    googleLoginBtn.disabled = false;
-                    googleLoginBtn.innerHTML = origHtml;
-                }
-            });
-        }
-
-        // Name & Optional Password Form Handler
-        authForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            hideAuthError();
-
-            const rawName = (authName?.value || '').trim();
-            const rawPass = (authPassword?.value || '').trim();
-
-            if (!rawName) {
-                showAuthError("Please enter your Name.");
-                return;
-            }
-
-            const nameKey = rawName.toLowerCase().replace(/\s+/g, ' ');
-            const docSlug = 'name_' + nameKey.replace(/[^a-z0-9_-]/g, '_');
-            const origBtnText = authSubmitBtn ? authSubmitBtn.textContent : 'Continue with Name';
-            if (authSubmitBtn) {
-                authSubmitBtn.disabled = true;
-                authSubmitBtn.textContent = 'Signing in...';
-            }
-
-            try {
-                try {
-                    usersDB = JSON.parse(safeGetStorage('word_search_users_db') || '{}');
-                } catch (err) {
-                    usersDB = {};
-                }
-
-                const localRec = usersDB[docSlug] || null;
-                const [cloudDoc, lbStage] = await Promise.all([
-                    fetchGamePlayerDoc(docSlug),
-                    fetchLeaderboardStage(docSlug)
-                ]);
-
-                const existingHash = cloudDoc?.passwordHash || localRec?.passwordHash || '';
-                const enteredHash = rawPass ? hashGamePassword(nameKey, rawPass) : '';
-
-                if (existingHash) {
-                    if (!rawPass) {
-                        showAuthError("This name is protected with a password. Please enter the password or choose another name.");
-                        return;
-                    }
-                    if (enteredHash !== existingHash) {
-                        showAuthError("Incorrect password for this name. Please try again.");
-                        return;
-                    }
-                }
-
-                const finalHash = existingHash || enteredHash;
-                const maxStage = Math.max(cloudDoc?.maxStage || 1, localRec?.maxStage || 1, lbStage || 1);
-
-                const sessionUser = {
-                    identifier: docSlug,
-                    name: rawName,
-                    authProvider: 'name',
-                    hasPassword: Boolean(finalHash),
-                    passwordHash: finalHash,
-                    maxStage,
-                    role: 'member',
-                    updatedAt: Date.now()
-                };
-
-                await upsertGamePlayerDoc(sessionUser);
-                completeMemberLogin(sessionUser);
-            } finally {
-                if (authSubmitBtn) {
-                    authSubmitBtn.disabled = false;
-                    authSubmitBtn.textContent = origBtnText;
-                }
-            }
-        });
-
-        if (guestPlayBtn) {
-            guestPlayBtn.addEventListener('click', () => {
-                isAdminActive = false;
-                try {
-                    sessionStorage.setItem('word_search_admin_suppressed', 'true');
-                    sessionStorage.removeItem('word_search_admin_auth');
-                    localStorage.removeItem('word_search_admin_auth');
-                } catch (e) {}
-                currentAuthUser = {
-                    identifier: 'guest',
-                    name: 'Guest Player',
-                    authProvider: 'guest',
-                    maxStage: 1,
-                    role: 'guest'
-                };
-                saveGamePlayerSession(currentAuthUser);
-                maxUnlockedStage = 1;
-                currentStage = 1;
-                updateUserUI();
-                updateAdminUI();
-                authModal.classList.add('hidden');
-                authModal.style.display = 'none';
-                resetAuthModalState();
-                authForm.reset();
-                loadStage(currentStage);
-            });
-        }
-
-        logoutBtn.addEventListener('click', () => {
-            currentAuthUser = null;
-            isAdminActive = false;
-            maxUnlockedStage = 1;
-            safeRemoveStorage('word_search_current_user');
-            safeRemoveStorage('game_player_session');
-            try {
-                const auth = getWsFirebaseAuth();
-                if (auth) auth.signOut().catch(() => {});
-                sessionStorage.setItem('word_search_admin_suppressed', 'true');
-                sessionStorage.removeItem('word_search_admin_auth');
-                localStorage.removeItem('word_search_admin_auth');
-            } catch (e) {}
-            updateAdminUI();
-            resetAuthModalState();
-            authForm.reset();
-            authModal.classList.remove('hidden');
-            authModal.style.display = 'flex';
-        });
 
         function updateUserUI() {
             if (!currentAuthUser) return;
@@ -1619,7 +1201,7 @@
             displayUserIdentifier.textContent =
                 currentAuthUser.email ||
                 (currentAuthUser.authProvider === 'google' ? 'Google Account' :
-                 currentAuthUser.role === 'guest' ? 'Guest Mode' :
+                 currentAuthUser.authProvider === 'email' ? 'Gmail Account' :
                  currentAuthUser.role === 'admin' ? 'Admin' : 'Game Player');
             if (currentAuthUser.photoURL) {
                 userAvatar.innerHTML = `<img src="${currentAuthUser.photoURL}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer" />`;
@@ -1670,21 +1252,7 @@
             }
         }
 
-        // Initialize Session Check
-        window.closeAuthModal = function() {
-            authModal.classList.add('hidden');
-            authModal.style.display = 'none';
-        };
-
-        window.openAdminModalFromAuth = function() {
-            authModal.classList.add('hidden');
-            authModal.style.display = 'none';
-            const adminModal = document.getElementById('adminModal');
-            showGameModal(adminModal);
-            const adminIdInput = document.getElementById('adminIdInput');
-            if (adminIdInput) adminIdInput.value = 'surya11008';
-        };
-
+        // Initialize Session Check (No blocking login modal in Word Search)
         function initAppSession() {
             const urlParams = new URLSearchParams(window.location.search);
             const isFreeGameLink = urlParams.get('free') === '1' || urlParams.has('fmode');
@@ -1714,12 +1282,8 @@
                 currentAuthUser = null;
             }
 
-            // Free Game links NEVER require ID/Password login; checkUrlMultiplayerParams handles Name + Emoji join modal
+            // Free Game links use Name + Emoji join modal
             if (isFreeGameLink) {
-                if (authModal) {
-                    authModal.classList.add('hidden');
-                    authModal.style.display = 'none';
-                }
                 if (currentAuthUser && isWordSearchAdmin()) {
                     isAdminActive = true;
                     maxUnlockedStage = 1000;
@@ -1731,39 +1295,30 @@
                 return;
             }
 
-            // If partner joined via QR scan or share link, NEVER block with login modal!
-            if (!currentAuthUser && isMultiplayerGuest) {
+            if (!currentAuthUser) {
+                const localStage = parseInt(safeGetStorage('word_search_guest_max_stage') || '1', 10) || 1;
                 currentAuthUser = {
-                    name: 'Guest Player ' + myPlayerId.substring(2, 6),
+                    name: 'Player',
                     identifier: myPlayerId,
-                    maxStage: 1,
+                    authProvider: 'guest',
+                    maxStage: localStage,
                     role: 'guest'
                 };
             }
 
-            if (currentAuthUser && currentAuthUser.name) {
-                const adminMode = isWordSearchAdmin();
-                if (adminMode) {
-                    isAdminActive = true;
-                    maxUnlockedStage = 1000;
-                    currentStage = 1;
-                } else {
-                    maxUnlockedStage = currentAuthUser.maxStage || 1;
-                    currentStage = maxUnlockedStage;
-                }
-                updateUserUI();
-                updateAdminUI();
-                authModal.classList.add('hidden');
-                authModal.style.display = 'none';
-                // Only load default stage if NOT joining a multiplayer link (checkUrlMultiplayerParams handles multiplayer init)
-                if (!isMultiplayerGuest) {
-                    loadStage(currentStage);
-                }
+            const adminMode = isWordSearchAdmin();
+            if (adminMode) {
+                isAdminActive = true;
+                maxUnlockedStage = 1000;
+                currentStage = 1;
             } else {
-                updateAdminUI();
-                resetAuthModalState();
-                authModal.classList.remove('hidden');
-                authModal.style.display = 'flex';
+                maxUnlockedStage = currentAuthUser.maxStage || 1;
+                currentStage = maxUnlockedStage;
+            }
+            updateUserUI();
+            updateAdminUI();
+            if (!isMultiplayerGuest) {
+                loadStage(currentStage);
             }
         }
 
@@ -5541,9 +5096,6 @@ window.hostStartFunnyBattleNow = function() {
             renderWordList();
             renderGrid();
 
-            const authEl = document.getElementById('authModal');
-            if (authEl) { authEl.classList.add('hidden'); authEl.style.display = 'none'; }
-
             const freeJoinTitleEl = document.getElementById('freeJoinTitle');
             if (freeJoinTitleEl) {
                 freeJoinTitleEl.textContent = targetRoomName ? `🏷️ ${targetRoomName}` : 'Join Word Search';
@@ -5766,8 +5318,6 @@ window.hostStartFunnyBattleNow = function() {
                 } else if (seed) {
                     parsedWords = selectBiblicalWordsForDifficulty(diffParam, seed);
                 }
-                const authEl = document.getElementById('authModal');
-                if (authEl) { authEl.classList.add('hidden'); authEl.style.display = 'none'; }
                 startFunnyBattleMode(parsedWords, room, seed, false, diffParam);
             } else if (mode === 'group') {
                 let parsedWords = null;
@@ -5778,8 +5328,6 @@ window.hostStartFunnyBattleNow = function() {
                 } else if (seed) {
                     parsedWords = selectBiblicalWordsForDifficulty(diffParam, seed);
                 }
-                const authEl = document.getElementById('authModal');
-                if (authEl) { authEl.classList.add('hidden'); authEl.style.display = 'none'; }
                 startGroupPlayMode(parsedWords, room, seed, false, diffParam);
             }
         }
@@ -6893,8 +6441,8 @@ function initWordSearchFeatures() {
                 window.matchMedia('(display-mode: minimal-ui)').matches ||
                 window.navigator.standalone === true;
 
-            if ('serviceWorker' in navigator && !isEmbed && location.hostname === 'game.sni.org.in') {
-                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            if ('serviceWorker' in navigator && !isEmbed) {
+                navigator.serviceWorker.register('../sw.js', { scope: '../' }).catch(() => {});
             }
 
             let deferredPrompt = null;
@@ -6928,16 +6476,8 @@ function initWordSearchFeatures() {
                     localStorage.setItem('game_install_dismissed_at', String(Date.now()));
                 } catch (e) {}
             }
-            function isAuthModalBlocking() {
-                const am = document.getElementById('authModal');
-                return am && !am.classList.contains('hidden') && am.style.display !== 'none';
-            }
             function maybeShowBanner() {
                 if (!installBanner || isEmbed || isStandalone || isAppMarkedInstalled() || isBannerRecentlyDismissed()) return;
-                if (isAuthModalBlocking()) {
-                    setTimeout(maybeShowBanner, 1200);
-                    return;
-                }
                 installBanner.classList.remove('hidden');
             }
             function showManualInstallGuide() {
@@ -6955,7 +6495,6 @@ function initWordSearchFeatures() {
             }
 
             async function initWsPwaInstall() {
-                if (isEmbed) return;
                 if (isStandalone) {
                     markAppInstalled();
                     return;
@@ -6972,19 +6511,21 @@ function initWordSearchFeatures() {
                 if (isAppMarkedInstalled()) return;
 
                 if (installBtn) installBtn.classList.remove('hidden');
-                setTimeout(maybeShowBanner, 800);
+                if (!isEmbed) {
+                    setTimeout(maybeShowBanner, 800);
+                }
             }
             initWsPwaInstall();
 
             window.addEventListener('beforeinstallprompt', (e) => {
                 e.preventDefault();
                 deferredPrompt = e;
-                if (isEmbed || isStandalone) return;
+                if (isStandalone) return;
                 try { localStorage.removeItem('game_app_installed'); } catch (err) {}
                 if (manualGuide) manualGuide.classList.add('hidden');
                 if (markInstalledBtn) markInstalledBtn.classList.add('hidden');
                 if (installBtn) installBtn.classList.remove('hidden');
-                maybeShowBanner();
+                if (!isEmbed) maybeShowBanner();
             });
 
             window.addEventListener('appinstalled', () => {
@@ -6993,6 +6534,13 @@ function initWordSearchFeatures() {
             });
 
             async function triggerInstall() {
+                if (isEmbed) {
+                    try {
+                        const hubUrl = new URL('../?install=1', window.location.href);
+                        window.open(hubUrl.toString(), '_blank', 'noopener');
+                    } catch (e) {}
+                    return;
+                }
                 if (deferredPrompt) {
                     deferredPrompt.prompt();
                     try {

@@ -26,7 +26,7 @@
     <!-- Icons & PWA -->
     <link rel="icon" type="image/svg+xml" href="./icon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="./Images/apple-touch-icon.png">
-    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="./manifest.webmanifest">
     <meta name="theme-color" content="#0f294a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Game">
@@ -188,7 +188,7 @@
     </footer>
 
     <!-- Install App Popup -->
-    <div id="pwaInstallBanner" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-40 rounded-2xl bg-white dark:bg-slate-900 border border-indigo-500/40 shadow-2xl p-4">
+    <div id="pwaInstallBanner" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-[60] rounded-2xl bg-white dark:bg-slate-900 border border-indigo-500/40 shadow-2xl p-4">
       <button id="pwaInstallCloseX" type="button" class="absolute top-2.5 right-3 text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg font-bold leading-none" aria-label="Close">&times;</button>
       <div class="flex items-start gap-3 pr-4">
         <img src="./Images/pwa-icon-192.png" alt="Game App" class="w-12 h-12 rounded-xl shrink-0 shadow-md border border-indigo-400/30" />
@@ -208,16 +208,51 @@
       </div>
     </div>
 
-    <!-- Game Member Login Modal (Google + Name & Optional Password) -->
-    <div id="hubAuthModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 items-center justify-center p-4">
-      <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 sm:p-8 max-w-md w-full border border-indigo-500/30 relative">
-        <button id="closeHubAuthModalBtn" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xl font-bold transition" aria-label="Close">&times;</button>
+    <!-- Game Member Sign In & Sign Up Modal (Gmail + Password & Google) -->
+    <div id="hubAuthModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 sm:p-8 max-w-md w-full border border-indigo-500/30 relative my-auto">
+        <button id="closeHubAuthModalBtn" type="button" class="hidden absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xl font-bold transition" aria-label="Close">&times;</button>
 
-        <div class="flex justify-center mb-4">
+        <div class="flex justify-center mb-3">
           <img src="./icon.svg" alt="Game" class="w-16 h-16 rounded-2xl shadow-lg border border-indigo-400/30" />
         </div>
-        <h2 class="text-2xl font-extrabold text-center text-slate-900 dark:text-white mb-1">Welcome to Game</h2>
-        <p class="text-center text-xs text-slate-500 dark:text-slate-400 mb-6">Sign in with Google or your Name to save progress across games</p>
+        <h2 id="hubAuthTitle" class="text-2xl font-extrabold text-center text-slate-900 dark:text-white mb-1">Sign In to Game</h2>
+        <p id="hubAuthSubtitle" class="text-center text-xs text-slate-500 dark:text-slate-400 mb-5">Sign in or create your account with Gmail &amp; Password</p>
+
+        <!-- Sign In / Sign Up Tabs -->
+        <div class="flex bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl mb-5 border border-slate-200 dark:border-slate-700">
+          <button type="button" id="hubTabSignIn" class="flex-1 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition">Sign In</button>
+          <button type="button" id="hubTabSignUp" class="flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Sign Up</button>
+        </div>
+
+        <form id="hubAuthForm" class="space-y-3.5">
+          <div id="hubNameFieldGroup" class="hidden">
+            <label for="hubAuthName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name</label>
+            <input type="text" id="hubAuthName" autocomplete="name" placeholder="Enter your full name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label for="hubAuthEmail" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Gmail / Email</label>
+            <input type="email" id="hubAuthEmail" required autocomplete="email" placeholder="yourname@gmail.com" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="hubAuthPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Password</label>
+              <button type="button" id="hubForgotPasswordBtn" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Forgot password?</button>
+            </div>
+            <input type="password" id="hubAuthPassword" required minlength="6" autocomplete="current-password" placeholder="Enter password (min 6 chars)" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div id="hubAuthStatus" class="hidden text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
+          <div id="hubAuthError" class="hidden text-rose-500 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
+          <button id="hubAuthSubmitBtn" type="submit" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3.5 rounded-xl shadow-lg transition transform active:scale-95 text-sm">
+            Sign In
+          </button>
+        </form>
+
+        <div class="relative my-4 flex items-center">
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+          <span class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">or</span>
+          <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+        </div>
 
         <button id="hubGoogleLoginBtn" type="button" class="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 font-bold text-sm shadow-sm transition active:scale-[0.99]">
           <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
@@ -228,30 +263,6 @@
           </svg>
           <span>Continue with Google</span>
         </button>
-
-        <div class="relative my-5 flex items-center">
-          <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
-          <span class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">or continue with Name</span>
-          <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
-        </div>
-
-        <form id="hubAuthForm" class="space-y-3.5">
-          <div>
-            <label for="hubAuthName" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Your Name</label>
-            <input type="text" id="hubAuthName" required autocomplete="name" placeholder="Enter your name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
-          </div>
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="hubAuthPassword" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Password <span class="text-slate-400 font-normal">(Optional)</span></label>
-            </div>
-            <input type="password" id="hubAuthPassword" autocomplete="current-password" placeholder="Optional password to protect your name" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 focus:outline-none" />
-            <p class="text-[11px] text-slate-400 mt-1">Leave blank for instant Name login, or add a password to protect &amp; sync your name.</p>
-          </div>
-          <div id="hubAuthError" class="hidden text-rose-500 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs p-2.5 rounded-xl text-center font-medium"></div>
-          <button id="hubAuthSubmitBtn" type="submit" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3.5 rounded-xl shadow-lg transition transform active:scale-95 text-sm">
-            Continue with Name
-          </button>
-        </form>
       </div>
     </div>
 
@@ -288,7 +299,7 @@
           });
         }
 
-        // Game Member Session & Login (Google + Name & Optional Password)
+        // Game Member Session & Firebase Auth (Gmail + Password Sign In / Sign Up & Google)
         const GAME_FIREBASE_CONFIG = {
           apiKey: "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI",
           authDomain: "sni-org-in.firebaseapp.com",
@@ -299,6 +310,7 @@
         };
         const FIREBASE_PROJECT = GAME_FIREBASE_CONFIG.projectId;
         const FIREBASE_API_KEY = GAME_FIREBASE_CONFIG.apiKey;
+        const wantsDirectInstall = params.get('install') === '1';
 
         function getGameFirebaseAuth() {
           try {
@@ -310,20 +322,6 @@
           } catch (e) {
             return null;
           }
-        }
-
-        function hashGamePassword(nameKey, password) {
-          const input = 'sni_game_v1:' + String(nameKey || '').trim().toLowerCase() + ':' + String(password || '');
-          let h1 = 0x811c9dc5;
-          let h2 = 0x9e3779b9;
-          for (let i = 0; i < input.length; i++) {
-            const c = input.charCodeAt(i);
-            h1 ^= c;
-            h1 = Math.imul(h1, 0x01000193);
-            h2 ^= (c + i);
-            h2 = Math.imul(h2, 0x85ebca6b);
-          }
-          return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
         }
 
         async function fetchGamePlayerDoc(docSlug) {
@@ -338,8 +336,7 @@
               name: f.name?.stringValue || '',
               email: f.email?.stringValue || '',
               photoURL: f.photoURL?.stringValue || '',
-              authProvider: f.authProvider?.stringValue || 'name',
-              passwordHash: f.passwordHash?.stringValue || '',
+              authProvider: f.authProvider?.stringValue || 'email',
               maxStage: parseInt(f.maxStage?.integerValue || '1', 10) || 1
             };
           } catch (e) {
@@ -364,21 +361,20 @@
           const safeDocId = encodeURIComponent(player.identifier.toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_'));
           const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${safeDocId}?key=${FIREBASE_API_KEY}`;
           try {
-            const fields = {
-              identifier: { stringValue: player.identifier },
-              name: { stringValue: player.name || 'Player' },
-              email: { stringValue: player.email || '' },
-              photoURL: { stringValue: player.photoURL || '' },
-              authProvider: { stringValue: player.authProvider || 'name' },
-              hasPassword: { booleanValue: Boolean(player.passwordHash) },
-              passwordHash: { stringValue: player.passwordHash || '' },
-              maxStage: { integerValue: String(parseInt(player.maxStage || 1, 10) || 1) },
-              updatedAt: { stringValue: new Date().toISOString() }
-            };
             await fetch(url, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ fields })
+              body: JSON.stringify({
+                fields: {
+                  identifier: { stringValue: player.identifier },
+                  name: { stringValue: player.name || 'Player' },
+                  email: { stringValue: player.email || '' },
+                  photoURL: { stringValue: player.photoURL || '' },
+                  authProvider: { stringValue: player.authProvider || 'email' },
+                  maxStage: { integerValue: String(parseInt(player.maxStage || 1, 10) || 1) },
+                  updatedAt: { stringValue: new Date().toISOString() }
+                }
+              })
             });
           } catch (e) {}
         }
@@ -390,19 +386,22 @@
           } catch (e) {}
         }
 
-        function loadGameUserChip() {
-          let user = null;
+        function getStoredGameUser() {
           try {
             const raw = JSON.parse(
               localStorage.getItem('game_player_session') ||
               localStorage.getItem('word_search_current_user') ||
               'null'
             );
-            if (raw && (raw.authProvider || raw.role === 'admin' || raw.role === 'guest')) {
-              user = raw;
+            if (raw && raw.name && (raw.authProvider === 'email' || raw.authProvider === 'google' || raw.role === 'admin')) {
+              return raw;
             }
           } catch (e) {}
+          return null;
+        }
 
+        function loadGameUserChip() {
+          const user = getStoredGameUser();
           const loginBtn = document.getElementById('hubLoginBtn');
           const chip = document.getElementById('userChip');
           const avatar = document.getElementById('userChipAvatar');
@@ -413,8 +412,7 @@
             const name = user.name || 'Player';
             const roleLabel =
               user.role === 'admin' ? 'Admin' :
-              user.authProvider === 'google' ? 'Google Account' :
-              user.role === 'guest' ? 'Guest' : 'Player';
+              user.email || (user.authProvider === 'google' ? 'Google Account' : 'Gmail Account');
             if (avatar) {
               if (user.photoURL) {
                 avatar.innerHTML = `<img src="${user.photoURL}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer" />`;
@@ -429,39 +427,86 @@
               chip.classList.add('flex');
             }
             if (loginBtn) loginBtn.classList.add('hidden');
+            return true;
           } else {
             if (chip) {
               chip.classList.add('hidden');
               chip.classList.remove('flex');
             }
             if (loginBtn) loginBtn.classList.remove('hidden');
+            return false;
           }
         }
-        loadGameUserChip();
 
         const hubAuthModal = document.getElementById('hubAuthModal');
         const hubLoginBtn = document.getElementById('hubLoginBtn');
         const hubLogoutBtn = document.getElementById('hubLogoutBtn');
         const closeHubAuthModalBtn = document.getElementById('closeHubAuthModalBtn');
+        const hubTabSignIn = document.getElementById('hubTabSignIn');
+        const hubTabSignUp = document.getElementById('hubTabSignUp');
+        const hubNameFieldGroup = document.getElementById('hubNameFieldGroup');
+        const hubAuthTitle = document.getElementById('hubAuthTitle');
+        const hubAuthSubtitle = document.getElementById('hubAuthSubtitle');
+        const hubForgotPasswordBtn = document.getElementById('hubForgotPasswordBtn');
         const hubGoogleLoginBtn = document.getElementById('hubGoogleLoginBtn');
         const hubAuthForm = document.getElementById('hubAuthForm');
         const hubAuthName = document.getElementById('hubAuthName');
+        const hubAuthEmail = document.getElementById('hubAuthEmail');
         const hubAuthPassword = document.getElementById('hubAuthPassword');
+        const hubAuthStatus = document.getElementById('hubAuthStatus');
         const hubAuthError = document.getElementById('hubAuthError');
         const hubAuthSubmitBtn = document.getElementById('hubAuthSubmitBtn');
+        let isHubSignUpMode = false;
 
         function showHubAuthError(msg) {
+          if (hubAuthStatus) hubAuthStatus.classList.add('hidden');
           if (!hubAuthError) return;
           hubAuthError.textContent = msg;
           hubAuthError.classList.remove('hidden');
         }
-        function hideHubAuthError() {
-          if (!hubAuthError) return;
-          hubAuthError.textContent = '';
-          hubAuthError.classList.add('hidden');
+        function showHubAuthStatus(msg) {
+          if (hubAuthError) hubAuthError.classList.add('hidden');
+          if (!hubAuthStatus) return;
+          hubAuthStatus.textContent = msg;
+          hubAuthStatus.classList.remove('hidden');
+        }
+        function hideHubAuthMessages() {
+          if (hubAuthError) {
+            hubAuthError.textContent = '';
+            hubAuthError.classList.add('hidden');
+          }
+          if (hubAuthStatus) {
+            hubAuthStatus.textContent = '';
+            hubAuthStatus.classList.add('hidden');
+          }
+        }
+        function setHubAuthMode(signUp) {
+          isHubSignUpMode = Boolean(signUp);
+          hideHubAuthMessages();
+          if (isHubSignUpMode) {
+            if (hubTabSignUp) hubTabSignUp.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition';
+            if (hubTabSignIn) hubTabSignIn.className = 'flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+            if (hubNameFieldGroup) hubNameFieldGroup.classList.remove('hidden');
+            if (hubAuthName) hubAuthName.setAttribute('required', 'true');
+            if (hubForgotPasswordBtn) hubForgotPasswordBtn.classList.add('hidden');
+            if (hubAuthTitle) hubAuthTitle.textContent = 'Create Game Account';
+            if (hubAuthSubtitle) hubAuthSubtitle.textContent = 'Sign up with your Gmail & Password to play';
+            if (hubAuthPassword) hubAuthPassword.setAttribute('autocomplete', 'new-password');
+            if (hubAuthSubmitBtn) hubAuthSubmitBtn.textContent = 'Sign Up & Play';
+          } else {
+            if (hubTabSignIn) hubTabSignIn.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-indigo-600 text-white shadow transition';
+            if (hubTabSignUp) hubTabSignUp.className = 'flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+            if (hubNameFieldGroup) hubNameFieldGroup.classList.add('hidden');
+            if (hubAuthName) hubAuthName.removeAttribute('required');
+            if (hubForgotPasswordBtn) hubForgotPasswordBtn.classList.remove('hidden');
+            if (hubAuthTitle) hubAuthTitle.textContent = 'Sign In to Game';
+            if (hubAuthSubtitle) hubAuthSubtitle.textContent = 'Sign in with your Gmail & Password to continue';
+            if (hubAuthPassword) hubAuthPassword.setAttribute('autocomplete', 'current-password');
+            if (hubAuthSubmitBtn) hubAuthSubmitBtn.textContent = 'Sign In';
+          }
         }
         function openHubAuthModal() {
-          hideHubAuthError();
+          hideHubAuthMessages();
           if (hubAuthModal) {
             hubAuthModal.classList.remove('hidden');
             hubAuthModal.classList.add('flex');
@@ -474,15 +519,40 @@
           }
         }
 
+        if (hubTabSignIn) hubTabSignIn.addEventListener('click', () => setHubAuthMode(false));
+        if (hubTabSignUp) hubTabSignUp.addEventListener('click', () => setHubAuthMode(true));
         if (hubLoginBtn) hubLoginBtn.addEventListener('click', openHubAuthModal);
         if (closeHubAuthModalBtn) closeHubAuthModalBtn.addEventListener('click', closeHubAuthModal);
-        if (hubAuthModal) {
-          hubAuthModal.addEventListener('click', (e) => {
-            if (e.target === hubAuthModal) closeHubAuthModal();
-          });
+        if (hubAuthName) hubAuthName.addEventListener('input', hideHubAuthMessages);
+        if (hubAuthEmail) hubAuthEmail.addEventListener('input', hideHubAuthMessages);
+        if (hubAuthPassword) hubAuthPassword.addEventListener('input', hideHubAuthMessages);
+
+        async function finalizeFirebaseUserSession(firebaseUser, preferredName, providerType) {
+          const docSlug = ((providerType === 'google' ? 'google_' : 'email_') + firebaseUser.uid).toLowerCase();
+          const fallbackName = firebaseUser.email ? firebaseUser.email.split('@')[0] : 'Player';
+          const displayName = preferredName || firebaseUser.displayName || fallbackName;
+          const [cloudDoc, lbStage] = await Promise.all([
+            fetchGamePlayerDoc(docSlug),
+            fetchLeaderboardStage(docSlug)
+          ]);
+          const maxStage = Math.max(cloudDoc?.maxStage || 1, lbStage || 1);
+          const sessionUser = {
+            identifier: docSlug,
+            uid: firebaseUser.uid,
+            name: displayName,
+            email: firebaseUser.email || '',
+            photoURL: firebaseUser.photoURL || '',
+            authProvider: providerType,
+            maxStage,
+            role: 'member',
+            updatedAt: Date.now()
+          };
+          await upsertGamePlayerDoc(sessionUser);
+          saveGameSession(sessionUser);
+          loadGameUserChip();
+          closeHubAuthModal();
+          if (typeof maybeShowInstallBanner === 'function') maybeShowInstallBanner();
         }
-        if (hubAuthName) hubAuthName.addEventListener('input', hideHubAuthError);
-        if (hubAuthPassword) hubAuthPassword.addEventListener('input', hideHubAuthError);
 
         if (hubLogoutBtn) {
           hubLogoutBtn.addEventListener('click', () => {
@@ -493,15 +563,39 @@
               if (auth) auth.signOut().catch(() => {});
             } catch (e) {}
             loadGameUserChip();
+            setHubAuthMode(false);
+            openHubAuthModal();
+          });
+        }
+
+        if (hubForgotPasswordBtn) {
+          hubForgotPasswordBtn.addEventListener('click', async () => {
+            hideHubAuthMessages();
+            const email = (hubAuthEmail?.value || '').trim();
+            if (!email) {
+              showHubAuthError('Please enter your Gmail / Email first, then click Forgot password.');
+              return;
+            }
+            const auth = getGameFirebaseAuth();
+            if (!auth) {
+              showHubAuthError('Auth service is still loading. Please try again in a moment.');
+              return;
+            }
+            try {
+              await auth.sendPasswordResetEmail(email);
+              showHubAuthStatus('Password reset link sent to ' + email + '. Check your Inbox or Spam folder.');
+            } catch (err) {
+              showHubAuthError(err?.message || 'Could not send reset email.');
+            }
           });
         }
 
         if (hubGoogleLoginBtn) {
           hubGoogleLoginBtn.addEventListener('click', async () => {
-            hideHubAuthError();
+            hideHubAuthMessages();
             const auth = getGameFirebaseAuth();
             if (!auth || !window.firebase?.auth?.GoogleAuthProvider) {
-              showHubAuthError('Google Sign-In is still loading. Please try again or use your Name below.');
+              showHubAuthError('Google Sign-In is still loading. Please use Gmail & Password above.');
               return;
             }
             const origHtml = hubGoogleLoginBtn.innerHTML;
@@ -511,38 +605,17 @@
               const provider = new firebase.auth.GoogleAuthProvider();
               provider.setCustomParameters({ prompt: 'select_account' });
               const result = await auth.signInWithPopup(provider);
-              const u = result.user;
-              const docSlug = ('google_' + u.uid).toLowerCase();
-              const displayName = u.displayName || (u.email ? u.email.split('@')[0] : 'Google Player');
-              const [cloudDoc, lbStage] = await Promise.all([
-                fetchGamePlayerDoc(docSlug),
-                fetchLeaderboardStage(docSlug)
-              ]);
-              const maxStage = Math.max(cloudDoc?.maxStage || 1, lbStage || 1);
-              const sessionUser = {
-                identifier: docSlug,
-                name: displayName,
-                email: u.email || '',
-                photoURL: u.photoURL || '',
-                authProvider: 'google',
-                maxStage,
-                role: 'member',
-                updatedAt: Date.now()
-              };
-              await upsertGamePlayerDoc({ ...sessionUser, passwordHash: '' });
-              saveGameSession(sessionUser);
-              loadGameUserChip();
-              closeHubAuthModal();
+              await finalizeFirebaseUserSession(result.user, result.user.displayName, 'google');
             } catch (err) {
               const code = err?.code || '';
               if (code === 'auth/popup-closed-by-user') {
                 showHubAuthError('Google sign-in was cancelled.');
               } else if (code === 'auth/popup-blocked') {
-                showHubAuthError('Popup was blocked by your browser. Please allow popups or sign in with your Name below.');
+                showHubAuthError('Popup was blocked by your browser. Please use Gmail & Password above.');
               } else if (code === 'auth/operation-not-allowed' || code === 'auth/unauthorized-domain') {
-                showHubAuthError('Google Sign-In is not enabled for this domain yet. You can sign in with your Name right below.');
+                showHubAuthError('Google 1-tap sign-in is not enabled in Firebase Console yet. Please sign in or sign up with your Gmail & Password above.');
               } else {
-                showHubAuthError(err?.message || 'Google sign-in failed. Please try your Name below.');
+                showHubAuthError(err?.message || 'Google sign-in failed. Please use Gmail & Password above.');
               }
             } finally {
               hubGoogleLoginBtn.disabled = false;
@@ -554,69 +627,80 @@
         if (hubAuthForm) {
           hubAuthForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            hideHubAuthError();
-            const rawName = (hubAuthName?.value || '').trim();
-            const rawPass = (hubAuthPassword?.value || '').trim();
-            if (!rawName) {
+            hideHubAuthMessages();
+            const email = (hubAuthEmail?.value || '').trim();
+            const password = hubAuthPassword?.value || '';
+            const name = (hubAuthName?.value || '').trim();
+
+            if (!email) {
+              showHubAuthError('Please enter your Gmail / Email.');
+              return;
+            }
+            if (!password || password.length < 6) {
+              showHubAuthError('Please enter a password (at least 6 characters).');
+              return;
+            }
+            if (isHubSignUpMode && !name) {
               showHubAuthError('Please enter your Name.');
               return;
             }
-            const nameKey = rawName.toLowerCase().replace(/\s+/g, ' ');
-            const docSlug = 'name_' + nameKey.replace(/[^a-z0-9_-]/g, '_');
-            const origText = hubAuthSubmitBtn ? hubAuthSubmitBtn.textContent : 'Continue with Name';
+
+            const auth = getGameFirebaseAuth();
+            if (!auth) {
+              showHubAuthError('Authentication service is still loading. Please try again.');
+              return;
+            }
+
+            const origText = hubAuthSubmitBtn ? hubAuthSubmitBtn.textContent : 'Sign In';
             if (hubAuthSubmitBtn) {
               hubAuthSubmitBtn.disabled = true;
-              hubAuthSubmitBtn.textContent = 'Signing in...';
+              hubAuthSubmitBtn.textContent = isHubSignUpMode ? 'Creating Account...' : 'Signing In...';
             }
+
             try {
-              let localDb = {};
-              try { localDb = JSON.parse(localStorage.getItem('word_search_users_db') || '{}'); } catch (err) {}
-              const localRec = localDb[docSlug] || null;
-              const [cloudDoc, lbStage] = await Promise.all([
-                fetchGamePlayerDoc(docSlug),
-                fetchLeaderboardStage(docSlug)
-              ]);
-              const existingHash = cloudDoc?.passwordHash || localRec?.passwordHash || '';
-              const enteredHash = rawPass ? hashGamePassword(nameKey, rawPass) : '';
-              if (existingHash) {
-                if (!rawPass) {
-                  showHubAuthError('This name is protected with a password. Please enter the password or choose another name.');
-                  return;
-                }
-                if (enteredHash !== existingHash) {
-                  showHubAuthError('Incorrect password for this name.');
-                  return;
-                }
+              let cred;
+              if (isHubSignUpMode) {
+                cred = await auth.createUserWithEmailAndPassword(email, password);
+                try { await cred.user.updateProfile({ displayName: name }); } catch (err) {}
+                await finalizeFirebaseUserSession(cred.user, name, 'email');
+              } else {
+                cred = await auth.signInWithEmailAndPassword(email, password);
+                await finalizeFirebaseUserSession(cred.user, cred.user.displayName, 'email');
               }
-              const finalHash = existingHash || enteredHash;
-              const maxStage = Math.max(cloudDoc?.maxStage || 1, localRec?.maxStage || 1, lbStage || 1);
-              const sessionUser = {
-                identifier: docSlug,
-                name: rawName,
-                authProvider: 'name',
-                hasPassword: Boolean(finalHash),
-                maxStage,
-                role: 'member',
-                updatedAt: Date.now()
-              };
-              localDb[docSlug] = {
-                identifier: docSlug,
-                name: rawName,
-                authProvider: 'name',
-                passwordHash: finalHash,
-                maxStage
-              };
-              try { localStorage.setItem('word_search_users_db', JSON.stringify(localDb)); } catch (err) {}
-              await upsertGamePlayerDoc({ ...sessionUser, passwordHash: finalHash });
-              saveGameSession(sessionUser);
-              loadGameUserChip();
               hubAuthForm.reset();
-              closeHubAuthModal();
+            } catch (err) {
+              const code = err?.code || '';
+              if (code === 'auth/email-already-in-use') {
+                showHubAuthError('This Gmail is already registered. Switch to Sign In and enter your password.');
+              } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-login-credentials') {
+                showHubAuthError('Incorrect Gmail or Password. Check your details or switch to Sign Up.');
+              } else if (code === 'auth/weak-password') {
+                showHubAuthError('Password must be at least 6 characters.');
+              } else if (code === 'auth/invalid-email') {
+                showHubAuthError('Please enter a valid Gmail / Email address.');
+              } else {
+                showHubAuthError(err?.message || 'Sign in failed. Please try again.');
+              }
             } finally {
               if (hubAuthSubmitBtn) {
                 hubAuthSubmitBtn.disabled = false;
                 hubAuthSubmitBtn.textContent = origText;
               }
+            }
+          });
+        }
+
+        const hasStoredSession = loadGameUserChip();
+        if (!hasStoredSession && !wantsDirectInstall) {
+          setHubAuthMode(false);
+          openHubAuthModal();
+        }
+        const _fbAuth = getGameFirebaseAuth();
+        if (_fbAuth) {
+          _fbAuth.onAuthStateChanged((fbUser) => {
+            if (fbUser && !getStoredGameUser()) {
+              const isGoogle = (fbUser.providerData || []).some((p) => p && p.providerId === 'google.com');
+              finalizeFirebaseUserSession(fbUser, fbUser.displayName, isGoogle ? 'google' : 'email');
             }
           });
         }
@@ -711,8 +795,8 @@
         renderGames();
 
         // Register Service Worker & Smart PWA Install Prompt
-        if ('serviceWorker' in navigator && !isEmbed && location.hostname === 'game.sni.org.in') {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        if ('serviceWorker' in navigator && !isEmbed) {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
         }
 
         let deferredPrompt = null;
@@ -766,8 +850,17 @@
           if (installBanner) installBanner.classList.remove('hidden');
         }
 
+        function isAuthModalCurrentlyOpen() {
+          return hubAuthModal && !hubAuthModal.classList.contains('hidden') && hubAuthModal.style.display !== 'none';
+        }
+        function maybeShowInstallBanner() {
+          if (!installBanner || isEmbed || isStandalone || isAppMarkedInstalled()) return;
+          if (!wantsDirectInstall && isBannerRecentlyDismissed()) return;
+          if (!wantsDirectInstall && isAuthModalCurrentlyOpen()) return;
+          installBanner.classList.remove('hidden');
+        }
+
         async function initPwaInstallUI() {
-          if (isEmbed) return;
           if (isStandalone) {
             markAppInstalled();
             return;
@@ -784,12 +877,8 @@
           if (isAppMarkedInstalled()) return;
 
           if (installBtn) installBtn.classList.remove('hidden');
-          if (installBanner && !isBannerRecentlyDismissed()) {
-            setTimeout(() => {
-              if (!isStandalone && !isAppMarkedInstalled() && !isBannerRecentlyDismissed()) {
-                installBanner.classList.remove('hidden');
-              }
-            }, 650);
+          if (!isEmbed && installBanner) {
+            setTimeout(maybeShowInstallBanner, wantsDirectInstall ? 150 : 650);
           }
         }
         initPwaInstallUI();
@@ -797,14 +886,12 @@
         window.addEventListener('beforeinstallprompt', (e) => {
           e.preventDefault();
           deferredPrompt = e;
-          if (isEmbed || isStandalone) return;
+          if (isStandalone) return;
           try { localStorage.removeItem('game_app_installed'); } catch (err) {}
           if (manualGuide) manualGuide.classList.add('hidden');
           if (markInstalledBtn) markInstalledBtn.classList.add('hidden');
           if (installBtn) installBtn.classList.remove('hidden');
-          if (installBanner && !isBannerRecentlyDismissed()) {
-            installBanner.classList.remove('hidden');
-          }
+          if (!isEmbed) maybeShowInstallBanner();
         });
 
         window.addEventListener('appinstalled', () => {
@@ -813,6 +900,15 @@
         });
 
         async function triggerInstall() {
+          if (isEmbed) {
+            try {
+              const installUrl = new URL(window.location.href);
+              installUrl.searchParams.delete('embed');
+              installUrl.searchParams.set('install', '1');
+              window.open(installUrl.toString(), '_blank', 'noopener');
+            } catch (e) {}
+            return;
+          }
           if (deferredPrompt) {
             deferredPrompt.prompt();
             try {
