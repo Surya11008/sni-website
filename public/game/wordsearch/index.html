@@ -60,6 +60,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <meta name="theme-color" content="#071b3b">
     <link rel="icon" type="image/svg+xml" href="../icon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="../Images/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.webmanifest">
     <style>
         body {
@@ -205,6 +206,11 @@
 
             <!-- User Profile, Theme Toggle & Stage Map Button -->
             <div class="flex flex-wrap items-center justify-center sm:justify-end gap-2 sm:gap-3">
+                <button id="installAppBtn" type="button" class="hidden inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white shadow-md transition active:scale-95" title="Install Game App">
+                    <img src="../Images/pwa-icon-192.png" alt="Game" class="w-5 h-5 rounded-md shadow-xs shrink-0" />
+                    <span>Install</span>
+                </button>
+
                 <!-- Theme Toggle Button -->
                 <button id="themeToggleBtn" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-blue-400 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 transition shadow-xs flex items-center justify-center" title="Toggle Light/Dark Theme">
                     <svg id="themeIconSun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
@@ -6854,6 +6860,159 @@ function initWordSearchFeatures() {
         }
         window.addEventListener('load', initWordSearchFeatures);
 
+    </script>
+
+    <!-- Install App Popup -->
+    <div id="pwaInstallBanner" class="hidden fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:max-w-sm z-[99990] rounded-2xl bg-white dark:bg-slate-900 border border-indigo-500/40 shadow-2xl p-4">
+        <button id="pwaInstallCloseX" type="button" class="absolute top-2.5 right-3 text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg font-bold leading-none" aria-label="Close">&times;</button>
+        <div class="flex items-start gap-3 pr-4">
+            <img src="../Images/pwa-icon-192.png" alt="Game App" class="w-12 h-12 rounded-xl shrink-0 shadow-md border border-indigo-400/30" />
+            <div class="flex-1 min-w-0">
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white">Game</div>
+                <p id="pwaInstallDesc" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Install Game on your phone for quick full-screen play.</p>
+                <div id="pwaManualGuide" class="hidden mt-2 p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 text-[11px] text-slate-700 dark:text-slate-200 leading-relaxed"></div>
+                <div class="flex flex-wrap items-center gap-2 mt-3">
+                    <button id="pwaInstallConfirmBtn" type="button" class="inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-bold shadow transition active:scale-95">
+                        <img src="../Images/pwa-icon-192.png" alt="" class="w-4 h-4 rounded shrink-0" />
+                        <span>Install</span>
+                    </button>
+                    <button id="pwaInstallDismissBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold transition">Later</button>
+                    <button id="pwaMarkInstalledBtn" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition">Installed &check;</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const params = new URLSearchParams(window.location.search);
+            const isEmbed = params.get('embed') === '1';
+            const isStandalone =
+                window.matchMedia('(display-mode: standalone)').matches ||
+                window.matchMedia('(display-mode: fullscreen)').matches ||
+                window.matchMedia('(display-mode: minimal-ui)').matches ||
+                window.navigator.standalone === true;
+
+            if ('serviceWorker' in navigator && !isEmbed && location.hostname === 'game.sni.org.in') {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            }
+
+            let deferredPrompt = null;
+            const installBtn = document.getElementById('installAppBtn');
+            const installBanner = document.getElementById('pwaInstallBanner');
+            const confirmBtn = document.getElementById('pwaInstallConfirmBtn');
+            const dismissBtn = document.getElementById('pwaInstallDismissBtn');
+            const closeXBtn = document.getElementById('pwaInstallCloseX');
+            const markInstalledBtn = document.getElementById('pwaMarkInstalledBtn');
+            const manualGuide = document.getElementById('pwaManualGuide');
+
+            function isAppMarkedInstalled() {
+                try { return localStorage.getItem('game_app_installed') === '1'; } catch (e) { return false; }
+            }
+            function markAppInstalled() {
+                try { localStorage.setItem('game_app_installed', '1'); } catch (e) {}
+                if (installBtn) installBtn.classList.add('hidden');
+                if (installBanner) installBanner.classList.add('hidden');
+            }
+            function isBannerRecentlyDismissed() {
+                try {
+                    if (sessionStorage.getItem('game_install_dismissed') === '1') return true;
+                    const at = Number(localStorage.getItem('game_install_dismissed_at') || '0');
+                    return at > 0 && (Date.now() - at) < 24 * 60 * 60 * 1000;
+                } catch (e) { return false; }
+            }
+            function dismissBanner() {
+                if (installBanner) installBanner.classList.add('hidden');
+                try {
+                    sessionStorage.setItem('game_install_dismissed', '1');
+                    localStorage.setItem('game_install_dismissed_at', String(Date.now()));
+                } catch (e) {}
+            }
+            function isAuthModalBlocking() {
+                const am = document.getElementById('authModal');
+                return am && !am.classList.contains('hidden') && am.style.display !== 'none';
+            }
+            function maybeShowBanner() {
+                if (!installBanner || isEmbed || isStandalone || isAppMarkedInstalled() || isBannerRecentlyDismissed()) return;
+                if (isAuthModalBlocking()) {
+                    setTimeout(maybeShowBanner, 1200);
+                    return;
+                }
+                installBanner.classList.remove('hidden');
+            }
+            function showManualInstallGuide() {
+                if (!manualGuide) return;
+                const ua = navigator.userAgent || '';
+                const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                if (isIOS) {
+                    manualGuide.innerHTML = 'Tap the <strong>Share</strong> icon in Safari, then tap <strong>Add to Home Screen</strong>.';
+                } else {
+                    manualGuide.innerHTML = 'Tap your browser menu (<strong>&#8942;</strong>) at the top right, then tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.';
+                }
+                manualGuide.classList.remove('hidden');
+                if (markInstalledBtn) markInstalledBtn.classList.remove('hidden');
+                if (installBanner) installBanner.classList.remove('hidden');
+            }
+
+            async function initWsPwaInstall() {
+                if (isEmbed) return;
+                if (isStandalone) {
+                    markAppInstalled();
+                    return;
+                }
+                if (typeof navigator.getInstalledRelatedApps === 'function') {
+                    try {
+                        const related = await navigator.getInstalledRelatedApps();
+                        if (Array.isArray(related) && related.length > 0) {
+                            markAppInstalled();
+                            return;
+                        }
+                    } catch (e) {}
+                }
+                if (isAppMarkedInstalled()) return;
+
+                if (installBtn) installBtn.classList.remove('hidden');
+                setTimeout(maybeShowBanner, 800);
+            }
+            initWsPwaInstall();
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                if (isEmbed || isStandalone) return;
+                try { localStorage.removeItem('game_app_installed'); } catch (err) {}
+                if (manualGuide) manualGuide.classList.add('hidden');
+                if (markInstalledBtn) markInstalledBtn.classList.add('hidden');
+                if (installBtn) installBtn.classList.remove('hidden');
+                maybeShowBanner();
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredPrompt = null;
+                markAppInstalled();
+            });
+
+            async function triggerInstall() {
+                if (deferredPrompt) {
+                    deferredPrompt.prompt();
+                    try {
+                        const choice = await deferredPrompt.userChoice;
+                        if (choice && choice.outcome === 'accepted') {
+                            markAppInstalled();
+                        }
+                    } catch (e) {}
+                    deferredPrompt = null;
+                } else {
+                    showManualInstallGuide();
+                }
+            }
+
+            if (installBtn) installBtn.addEventListener('click', triggerInstall);
+            if (confirmBtn) confirmBtn.addEventListener('click', triggerInstall);
+            if (dismissBtn) dismissBtn.addEventListener('click', dismissBanner);
+            if (closeXBtn) closeXBtn.addEventListener('click', dismissBanner);
+            if (markInstalledBtn) markInstalledBtn.addEventListener('click', markAppInstalled);
+        })();
     </script>
 
 
