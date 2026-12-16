@@ -140,9 +140,15 @@
               👑 Admin Hints ON
             </span>
           </div>
-          <h2 id="stageTitleEl" class="text-xl sm:text-2xl font-extrabold text-white telugu-text">
-            ఆదికాండం-1
-          </h2>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 id="stageTitleEl" dir="auto" class="text-xl sm:text-2xl font-extrabold text-white telugu-text">
+              ఆదికాండం-1
+            </h2>
+            <button id="openLangModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-violet-500/40 text-xs font-extrabold text-violet-200 shadow-sm transition">
+              <span>🌐</span>
+              <span id="currentLangBtnText">Language</span>
+            </button>
+          </div>
           <p id="stageMetaLine" class="text-xs text-slate-400 mt-0.5 telugu-text">
             BSI తెలుగు బైబిలు • లోడ్ అవుతోంది...
           </p>
@@ -286,6 +292,23 @@
         </div>
       </div>
       <div id="adminAnswersBody" class="p-4 sm:p-5 overflow-y-auto space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- World Languages Picker Modal -->
+  <div id="langModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="max-w-2xl w-full max-h-[85vh] flex flex-col rounded-3xl bg-slate-900 border border-violet-500/35 shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-extrabold text-white">🌐 Choose Language</h3>
+          <p class="text-xs text-slate-400">Select any world language for questions &amp; options</p>
+        </div>
+        <button id="closeLangModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">&times;</button>
+      </div>
+      <div class="px-4 pt-3 pb-2 border-b border-slate-800/80">
+        <input id="langSearchInput" type="text" placeholder="Search language (e.g. English, Hindi, Tamil, Spanish, Arabic)..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-violet-500" />
+      </div>
+      <div id="langGridContainer" class="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
     </div>
   </div>
 
@@ -490,13 +513,257 @@
         try { localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
       }
 
-      // Data cache
+      // Data cache & Language Engine
       let manifest = null;
       const bookCache = {};
       let activeStage = paramStage >= 1 && paramStage <= 1189 ? paramStage : progress.currentStage;
+      let activeRawStageTitle = 'ఆదికాండం-1';
       let activeQuestions = [];
       let userSelections = {}; // qIdx -> 0..3
       let activeBookIdxInModal = 0;
+
+      const LANG_PREF_KEY = 'bible_quiz_lang_v1';
+      const LANG_CACHE_KEY = 'bible_quiz_tcache_v1';
+      const WORLD_LANGUAGES = [
+        ['te', 'తెలుగు (Telugu — BSI Original)'],
+        ['en', 'English'],
+        ['hi', 'हिन्दी (Hindi)'],
+        ['ta', 'தமிழ் (Tamil)'],
+        ['kn', 'ಕನ್ನಡ (Kannada)'],
+        ['ml', 'മലയാളം (Malayalam)'],
+        ['mr', 'मराठी (Marathi)'],
+        ['bn', 'বাংলা (Bengali)'],
+        ['gu', 'ગુજરાતી (Gujarati)'],
+        ['pa', 'ਪੰਜਾਬੀ (Punjabi)'],
+        ['or', 'ଓଡ଼ିଆ (Odia)'],
+        ['ur', 'اردو (Urdu)'],
+        ['as', 'অসমীয়া (Assamese)'],
+        ['sa', 'संस्कृतम् (Sanskrit)'],
+        ['kok', 'कोंकणी (Konkani)'],
+        ['mai', 'मैथिली (Maithili)'],
+        ['mni-Mtei', 'ꯃꯩꯇꯩꯂꯣꯟ (Meitei)'],
+        ['lus', 'Mizo ṭawng (Mizo)'],
+        ['ne', 'नेपाली (Nepali)'],
+        ['si', 'සිංහල (Sinhala)'],
+        ['af', 'Afrikaans'], ['sq', 'Shqip (Albanian)'], ['am', 'አማርኛ (Amharic)'], ['ar', 'العربية (Arabic)'],
+        ['hy', 'Հայերեն (Armenian)'], ['az', 'Azərbaycan (Azerbaijani)'], ['ay', 'Aymara'], ['bm', 'Bamanankan (Bambara)'],
+        ['eu', 'Euskara (Basque)'], ['be', 'Беларуская (Belarusian)'], ['bho', 'भोजपुरी (Bhojpuri)'], ['bs', 'Bosanski (Bosnian)'],
+        ['bg', 'Български (Bulgarian)'], ['my', 'မြန်မာ (Burmese)'], ['ca', 'Català (Catalan)'], ['ceb', 'Cebuano'],
+        ['ny', 'Chichewa'], ['zh-CN', '简体中文 (Chinese Simplified)'], ['zh-TW', '繁體中文 (Chinese Traditional)'], ['co', 'Corsu (Corsican)'],
+        ['hr', 'Hrvatski (Croatian)'], ['cs', 'Čeština (Czech)'], ['da', 'Dansk (Danish)'], ['dv', 'ދިވެހި (Dhivehi)'],
+        ['doi', 'डोगरी (Dogri)'], ['nl', 'Nederlands (Dutch)'], ['eo', 'Esperanto'], ['et', 'Eesti (Estonian)'],
+        ['ee', 'Eʋegbe (Ewe)'], ['tl', 'Filipino (Tagalog)'], ['fi', 'Suomi (Finnish)'], ['fr', 'Français (French)'],
+        ['fy', 'Frysk (Frisian)'], ['gl', 'Galego (Galician)'], ['ka', 'ქართული (Georgian)'], ['de', 'Deutsch (German)'],
+        ['el', 'Ελληνικά (Greek)'], ['gn', 'Guarani'], ['ht', 'Kreyòl Ayisyen (Haitian Creole)'], ['ha', 'Hausa'],
+        ['haw', 'ʻŌlelo Hawaiʻi (Hawaiian)'], ['he', 'עברית (Hebrew)'], ['hmn', 'Hmoob (Hmong)'], ['hu', 'Magyar (Hungarian)'],
+        ['is', 'Íslenska (Icelandic)'], ['ig', 'Igbo'], ['ilo', 'Iloko (Ilocano)'], ['id', 'Bahasa Indonesia (Indonesian)'],
+        ['ga', 'Gaeilge (Irish)'], ['it', 'Italiano (Italian)'], ['ja', '日本語 (Japanese)'], ['jw', 'Basa Jawa (Javanese)'],
+        ['kk', 'Қазақ (Kazakh)'], ['km', 'ខ្មែរ (Khmer)'], ['rw', 'Kinyarwanda'], ['ko', '한국어 (Korean)'],
+        ['kri', 'Krio'], ['ku', 'Kurdî (Kurdish Kurmanji)'], ['ckb', 'کوردی (Kurdish Sorani)'], ['ky', 'Кыргызча (Kyrgyz)'],
+        ['lo', 'ລາວ (Lao)'], ['la', 'Latina (Latin)'], ['lv', 'Latviešu (Latvian)'], ['ln', 'Lingála (Lingala)'],
+        ['lt', 'Lietuvių (Lithuanian)'], ['lg', 'Luganda'], ['lb', 'Lëtzebuergesch (Luxembourgish)'], ['mk', 'Македонски (Macedonian)'],
+        ['mg', 'Malagasy'], ['ms', 'Bahasa Melayu (Malay)'], ['mt', 'Malti (Maltese)'], ['mi', 'Māori'],
+        ['mn', 'Монгол (Mongolian)'], ['nso', 'Sepedi'], ['no', 'Norsk (Norwegian)'], ['om', 'Afaan Oromoo (Oromo)'],
+        ['ps', 'پښتو (Pashto)'], ['fa', 'فارسی (Persian)'], ['pl', 'Polski (Polish)'], ['pt', 'Português (Portuguese)'],
+        ['qu', 'Runasimi (Quechua)'], ['ro', 'Română (Romanian)'], ['ru', 'Русский (Russian)'], ['sm', 'Gagana Sāmoa (Samoan)'],
+        ['gd', 'Gàidhlig (Scots Gaelic)'], ['sr', 'Српски (Serbian)'], ['st', 'Sesotho'], ['sn', 'chiShona (Shona)'],
+        ['sd', 'سنڌي (Sindhi)'], ['sk', 'Slovenčina (Slovak)'], ['sl', 'Slovenščina (Slovenian)'], ['so', 'Soomaali (Somali)'],
+        ['es', 'Español (Spanish)'], ['su', 'Basa Sunda (Sundanese)'], ['sw', 'Kiswahili (Swahili)'], ['sv', 'Svenska (Swedish)'],
+        ['tg', 'Тоҷикӣ (Tajik)'], ['tt', 'Татар (Tatar)'], ['th', 'ไทย (Thai)'], ['ti', 'ትግርኛ (Tigrinya)'],
+        ['ts', 'Xitsonga'], ['tr', 'Türkçe (Turkish)'], ['tk', 'Türkmençe (Turkmen)'], ['ak', 'Twi (Akan)'],
+        ['uk', 'Українська (Ukrainian)'], ['ug', 'ئۇيغۇرچە (Uyghur)'], ['uz', 'Oʻzbekcha (Uzbek)'], ['vi', 'Tiếng Việt (Vietnamese)'],
+        ['cy', 'Cymraeg (Welsh)'], ['xh', 'isiXhosa (Xhosa)'], ['yi', 'ייִדיש (Yiddish)'], ['yo', 'Yorùbá'], ['zu', 'isiZulu (Zulu)']
+      ];
+
+      let currentLang = localStorage.getItem(LANG_PREF_KEY) || 'te';
+      let langRequestSeq = 0;
+      const stageTranslationMem = {};
+      try {
+        const persisted = JSON.parse(localStorage.getItem(LANG_CACHE_KEY) || '{}');
+        if (persisted && typeof persisted === 'object') {
+          Object.assign(stageTranslationMem, persisted);
+        }
+      } catch (e) {}
+
+      function persistStageTranslation(cacheKey, value) {
+        stageTranslationMem[cacheKey] = value;
+        try {
+          const keys = Object.keys(stageTranslationMem);
+          if (keys.length > 8) {
+            delete stageTranslationMem[keys[0]];
+          }
+          localStorage.setItem(LANG_CACHE_KEY, JSON.stringify(stageTranslationMem));
+        } catch (e) {}
+      }
+
+      function syncLangButtonLabel() {
+        const lbl = document.getElementById('currentLangBtnText');
+        if (!lbl) return;
+        if (currentLang === 'te') {
+          lbl.textContent = 'Language';
+          return;
+        }
+        const entry = WORLD_LANGUAGES.find((x) => x[0] === currentLang);
+        const shortName = entry ? entry[1].split('(')[0].trim() : currentLang.toUpperCase();
+        lbl.textContent = `Language (${shortName})`;
+      }
+
+      function getActiveDisplayState() {
+        const key = `${activeStage}:${currentLang}`;
+        if (currentLang !== 'te' && stageTranslationMem[key] && Array.isArray(stageTranslationMem[key].questions) && stageTranslationMem[key].questions.length === activeQuestions.length) {
+          return stageTranslationMem[key];
+        }
+        return { title: activeRawStageTitle, questions: activeQuestions };
+      }
+
+      function encodeForTranslate(s) {
+        return String(s || '').replace(/\n/g, ' ⏎ ').replace(/_____/g, ' [[_]] ');
+      }
+      function decodeFromTranslate(s) {
+        return String(s || '')
+          .replace(/\s*\[\[\s*_\s*\]\]\s*/g, ' _____ ')
+          .replace(/\s*⏎\s*/g, '\n')
+          .replace(/ {2,}/g, ' ')
+          .trim();
+      }
+
+      async function translateSingle(text, tl) {
+        const q = encodeForTranslate(text);
+        if (!q.trim()) return text;
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=te&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Translation fetch failed');
+        const data = await res.json();
+        const joined = Array.isArray(data?.[0]) ? data[0].map((seg) => seg?.[0] || '').join('') : q;
+        return decodeFromTranslate(joined) || text;
+      }
+
+      async function translateBatchSafe(items, tl) {
+        if (!items.length) return [];
+        if (items.length === 1) return [await translateSingle(items[0], tl)];
+        const payload = items.map(encodeForTranslate).join('\n@@@\n');
+        if (payload.length > 1800) {
+          const mid = Math.ceil(items.length / 2);
+          const [a, b] = await Promise.all([
+            translateBatchSafe(items.slice(0, mid), tl),
+            translateBatchSafe(items.slice(mid), tl),
+          ]);
+          return a.concat(b);
+        }
+        try {
+          const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=te&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(payload)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('Batch error');
+          const data = await res.json();
+          const full = Array.isArray(data?.[0]) ? data[0].map((seg) => seg?.[0] || '').join('') : '';
+          const parts = full.split(/\n?\s*@@@\s*\n?/);
+          if (parts.length === items.length && parts.every((p) => p.trim().length > 0)) {
+            return parts.map(decodeFromTranslate);
+          }
+        } catch (e) {}
+        // Guaranteed 1-to-1 fallback so options/questions never shift or mismatch
+        return Promise.all(items.map((s) => translateSingle(s, tl).catch(() => s)));
+      }
+
+      function applyTranslatedDomInPlace(title, questions) {
+        const titleEl = document.getElementById('stageTitleEl');
+        if (titleEl && title) titleEl.textContent = title;
+        questions.forEach((qItem, idx) => {
+          const [qText, opts, ans, hintText] = qItem;
+          const qEl = document.querySelector(`[data-qtext-idx="${idx}"]`);
+          if (qEl) qEl.textContent = qText;
+          opts.forEach((opt, oi) => {
+            const oEl = document.querySelector(`[data-qopt="${idx}-${oi}"]`);
+            if (oEl) oEl.textContent = opt;
+          });
+          const hEl = document.querySelector(`[data-hint-idx="${idx}"]`);
+          if (hEl) hEl.textContent = hintText;
+          const aEl = document.querySelector(`[data-anstext-idx="${idx}"]`);
+          if (aEl) aEl.textContent = opts[ans];
+        });
+      }
+
+      async function applyLanguageSilently(tl) {
+        currentLang = tl || 'te';
+        try { localStorage.setItem(LANG_PREF_KEY, currentLang); } catch (e) {}
+        syncLangButtonLabel();
+        const mySeq = ++langRequestSeq;
+
+        if (currentLang === 'te') {
+          applyTranslatedDomInPlace(activeRawStageTitle, activeQuestions);
+          return;
+        }
+
+        const cacheKey = `${activeStage}:${currentLang}`;
+        const cached = stageTranslationMem[cacheKey];
+        if (cached && Array.isArray(cached.questions) && cached.questions.length === activeQuestions.length) {
+          applyTranslatedDomInPlace(cached.title, cached.questions);
+          return;
+        }
+
+        const admin = isAdminUser();
+        const workingQuestions = activeQuestions.map((q) => [q[0], q[1].slice(), q[2], q[3], q[4]]);
+        let workingTitle = activeRawStageTitle;
+
+        // Translate stage title silently in parallel with question batches
+        const titlePromise = translateSingle(activeRawStageTitle, currentLang)
+          .then((t) => {
+            if (mySeq !== langRequestSeq) return;
+            workingTitle = t;
+            const titleEl = document.getElementById('stageTitleEl');
+            if (titleEl) titleEl.textContent = t;
+          })
+          .catch(() => {});
+
+        // Batch 3 questions at a time (each Q has question + 4 options [+ hint if admin])
+        const CHUNK_Q = 3;
+        const batchPromises = [];
+        for (let start = 0; start < activeQuestions.length; start += CHUNK_Q) {
+          const end = Math.min(activeQuestions.length, start + CHUNK_Q);
+          const flat = [];
+          for (let qi = start; qi < end; qi++) {
+            const qItem = activeQuestions[qi];
+            flat.push(qItem[0], qItem[1][0], qItem[1][1], qItem[1][2], qItem[1][3]);
+            if (admin) flat.push(qItem[3]);
+          }
+          const stride = admin ? 6 : 5;
+          batchPromises.push(
+            translateBatchSafe(flat, currentLang).then((translated) => {
+              if (mySeq !== langRequestSeq) return;
+              for (let qi = start; qi < end; qi++) {
+                const base = (qi - start) * stride;
+                const tQ = translated[base] || workingQuestions[qi][0];
+                const tOpts = [
+                  translated[base + 1] || workingQuestions[qi][1][0],
+                  translated[base + 2] || workingQuestions[qi][1][1],
+                  translated[base + 3] || workingQuestions[qi][1][2],
+                  translated[base + 4] || workingQuestions[qi][1][3],
+                ];
+                const tHint = admin ? (translated[base + 5] || workingQuestions[qi][3]) : workingQuestions[qi][3];
+                workingQuestions[qi] = [tQ, tOpts, workingQuestions[qi][2], tHint, workingQuestions[qi][4]];
+
+                const qEl = document.querySelector(`[data-qtext-idx="${qi}"]`);
+                if (qEl) qEl.textContent = tQ;
+                tOpts.forEach((opt, oi) => {
+                  const oEl = document.querySelector(`[data-qopt="${qi}-${oi}"]`);
+                  if (oEl) oEl.textContent = opt;
+                });
+                if (admin) {
+                  const hEl = document.querySelector(`[data-hint-idx="${qi}"]`);
+                  if (hEl) hEl.textContent = tHint;
+                  const aEl = document.querySelector(`[data-anstext-idx="${qi}"]`);
+                  if (aEl) aEl.textContent = tOpts[workingQuestions[qi][2]];
+                }
+              }
+            }).catch(() => {})
+          );
+        }
+
+        await Promise.all([titlePromise, ...batchPromises]);
+        if (mySeq === langRequestSeq) {
+          persistStageTranslation(cacheKey, { title: workingTitle, questions: workingQuestions });
+        }
+      }
 
       // Sync cloud leaderboard record (non-blocking)
       async function syncLeaderboardCloud() {
@@ -592,9 +859,15 @@
       function renderQuestions() {
         const list = document.getElementById('questionsList');
         const admin = isAdminUser();
+        const disp = getActiveDisplayState();
+        const dispQuestions = disp.questions;
+        if (disp.title) {
+          const titleEl = document.getElementById('stageTitleEl');
+          if (titleEl) titleEl.textContent = disp.title;
+        }
         list.innerHTML = '';
 
-        activeQuestions.forEach((qItem, idx) => {
+        dispQuestions.forEach((qItem, idx) => {
           const [qText, opts, ans, hintText, verseNum] = qItem;
           const card = document.createElement('article');
           card.id = `q-card-${idx}`;
@@ -610,11 +883,11 @@
                      ✅ Answer (Admin)
                    </button>
                  </div>
-                 <div id="admin-hint-box-${idx}" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-200 telugu-text">
-                   💡 ${escapeHtml(hintText)} <span class="opacity-70">(Ref v.${verseNum || 1})</span>
+                 <div id="admin-hint-box-${idx}" dir="auto" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-200 telugu-text">
+                   💡 <span data-hint-idx="${idx}">${escapeHtml(hintText)}</span> <span class="opacity-70">(Ref v.${verseNum || 1})</span>
                  </div>
-                 <div id="admin-ans-box-${idx}" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-500/35 px-3 py-2 text-xs font-extrabold text-emerald-300 telugu-text">
-                   ✅ Answer: ${LETTERS[ans]}) ${escapeHtml(opts[ans])}
+                 <div id="admin-ans-box-${idx}" dir="auto" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-500/35 px-3 py-2 text-xs font-extrabold text-emerald-300 telugu-text">
+                   ✅ Answer: ${LETTERS[ans]}) <span data-anstext-idx="${idx}">${escapeHtml(opts[ans])}</span>
                  </div>
                </div>`
             : '';
@@ -624,7 +897,7 @@
             return `
               <button type="button" class="opt-card ${selClass} w-full text-left flex items-start gap-3 p-3.5 rounded-2xl bg-slate-950/75 hover:bg-slate-800/80 border border-slate-800 text-sm text-slate-100" data-qidx="${idx}" data-oidx="${oi}">
                 <span class="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-extrabold text-violet-300 shrink-0 mt-0.5">${LETTERS[oi]}</span>
-                <span class="telugu-text font-semibold leading-relaxed">${escapeHtml(opt)}</span>
+                <span dir="auto" data-qopt="${idx}-${oi}" class="telugu-text font-semibold leading-relaxed">${escapeHtml(opt)}</span>
               </button>`;
           }).join('');
 
@@ -637,7 +910,7 @@
                 ${userSelections[idx] !== undefined ? `Selected: ${LETTERS[userSelections[idx]]}` : 'Not answered'}
               </span>
             </div>
-            <div class="text-sm sm:text-base font-bold text-white telugu-text whitespace-pre-line leading-relaxed">${escapeHtml(qText)}</div>
+            <div dir="auto" data-qtext-idx="${idx}" class="text-sm sm:text-base font-bold text-white telugu-text whitespace-pre-line leading-relaxed">${escapeHtml(qText)}</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${optsHtml}</div>
             ${hintHtml}
           `;
@@ -718,7 +991,11 @@
 
           loadingBox.classList.add('hidden');
           list.classList.remove('hidden');
+          activeRawStageTitle = title;
           renderQuestions();
+          if (currentLang !== 'te') {
+            applyLanguageSilently(currentLang);
+          }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (err) {
           loadingBox.innerHTML = `<p class="text-sm font-bold text-rose-400">Error loading stage: ${escapeHtml(err.message)}</p>`;
@@ -763,10 +1040,11 @@
 
         const m = manifest;
         const meta = m.stages[activeStage - 1];
-        const title = `${m.books[meta[1]][0]}-${meta[2]}`;
+        const rawTitle = `${m.books[meta[1]][0]}-${meta[2]}`;
+        const dispTitle = getActiveDisplayState().title || rawTitle;
         const allCorrect = wrong === 0;
 
-        document.getElementById('resultStageBadge').textContent = `Stage ${activeStage} • ${title}`;
+        document.getElementById('resultStageBadge').textContent = `Stage ${activeStage} • ${dispTitle}`;
         document.getElementById('resultCorrectNum').textContent = String(correct);
         document.getElementById('resultWrongNum').textContent = String(wrong);
 
@@ -896,14 +1174,16 @@
         playClickSound();
         const m = manifest;
         const meta = m?.stages[activeStage - 1];
-        const title = meta ? `${m.books[meta[1]][0]}-${meta[2]}` : '';
-        document.getElementById('adminAnswersTitle').textContent = `Stage ${activeStage} • ${title} (${activeQuestions.length} Answers)`;
+        const rawTitle = meta ? `${m.books[meta[1]][0]}-${meta[2]}` : '';
+        const disp = getActiveDisplayState();
+        const title = disp.title || rawTitle;
+        document.getElementById('adminAnswersTitle').textContent = `Stage ${activeStage} • ${title} (${disp.questions.length} Answers)`;
 
         const body = document.getElementById('adminAnswersBody');
-        body.innerHTML = activeQuestions.map((qItem, idx) => {
+        body.innerHTML = disp.questions.map((qItem, idx) => {
           const [qText, opts, ans, hint, vNum] = qItem;
           return `
-            <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 space-y-1.5">
+            <div dir="auto" class="rounded-2xl bg-slate-950 border border-slate-800 p-3 space-y-1.5">
               <div class="font-bold text-slate-200 telugu-text"><span class="text-amber-400">Q${idx + 1}.</span> ${escapeHtml(qText)}</div>
               <div class="font-extrabold text-emerald-400 telugu-text">✅ ${LETTERS[ans]}) ${escapeHtml(opts[ans])}</div>
               <div class="text-[11px] text-amber-300/90 telugu-text">💡 Hint: ${escapeHtml(hint)} (v.${vNum || 1})</div>
@@ -1138,7 +1418,51 @@
         document.getElementById('roomChatModal').classList.add('hidden');
       });
 
+      function renderLangModal(filter = '') {
+        const grid = document.getElementById('langGridContainer');
+        if (!grid) return;
+        const q = filter.trim().toLowerCase();
+        const filtered = WORLD_LANGUAGES.filter(([code, label]) => !q || label.toLowerCase().includes(q) || code.toLowerCase().includes(q));
+        grid.innerHTML = filtered.map(([code, label]) => {
+          const active = code === currentLang;
+          return `
+            <button type="button" data-langcode="${escapeHtml(code)}" class="lang-choice-btn text-left px-3 py-2 rounded-xl border text-xs transition ${
+              active
+                ? 'bg-violet-600 border-violet-400 text-white font-extrabold'
+                : 'bg-slate-950 border-slate-800 hover:border-violet-500/60 text-slate-200 font-semibold'
+            }">
+              <span class="block truncate">${escapeHtml(label)}</span>
+              <span class="block text-[10px] opacity-60 uppercase">${escapeHtml(code)}</span>
+            </button>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('.lang-choice-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            playTapSound();
+            const chosenCode = btn.getAttribute('data-langcode');
+            document.getElementById('langModal').classList.add('hidden');
+            applyLanguageSilently(chosenCode);
+          });
+        });
+      }
+
+      document.getElementById('openLangModalBtn').addEventListener('click', () => {
+        playClickSound();
+        document.getElementById('langModal').classList.remove('hidden');
+        const inp = document.getElementById('langSearchInput');
+        if (inp) { inp.value = ''; inp.focus(); }
+        renderLangModal('');
+      });
+      document.getElementById('closeLangModalBtn').addEventListener('click', () => {
+        document.getElementById('langModal').classList.add('hidden');
+      });
+      document.getElementById('langSearchInput').addEventListener('input', (e) => {
+        renderLangModal(e.target.value);
+      });
+
       // Init
+      syncLangButtonLabel();
       syncPlayerUI();
       initRoomMode();
       loadStage(activeStage);
