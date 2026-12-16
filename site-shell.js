@@ -166,13 +166,13 @@ if (installButton) {
             keywords: "videos video library watch youtube player presentations preachings tutorials clips"
         },
         {
-            title: "Word Search — 1000 Stages",
-            desc: "Interactive 1000-stage word search puzzle journey. Horizontal and vertical word finding with stage progression.",
+            title: "Game — SNI Games Hub",
+            desc: "Interactive SNI games hub hosting Word Search (1000 Stages) and upcoming multiplayer games.",
             category: "Portals",
-            categorySlug: "wordsearch",
-            icon: "🔤",
-            url: `${rootPrefix}wordsearch.html`,
-            keywords: "word search 1000 stages puzzle game bible words vocabulary quest levels letters"
+            categorySlug: "game",
+            icon: "🎮",
+            url: `${rootPrefix}game/`,
+            keywords: "game games hub word search 1000 stages puzzle bible words multiplayer battle unity game.sni.org.in"
         },
         {
             title: "Simple Preaching Counter",

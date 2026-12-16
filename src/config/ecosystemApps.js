@@ -53,18 +53,11 @@ export const ECOSYSTEM_APPS = [
     isExternalHost: false,
   },
   {
-    slug: 'wordsearch',
-    name: 'Word Search',
-    iframeSrc: '/wordsearch.html?embed=1',
-    standaloneUrl: '/wordsearch.html',
-    icon: Search,
-    color: 'text-violet-600 bg-violet-50',
-    isExternalHost: false,
-  },
-  {
     slug: 'game',
     name: 'Game',
     iframeSrc: 'https://game.sni.org.in/?embed=1',
+    fallbackIframeSrc: '/game/?embed=1',
+    healthCheckUrl: 'https://game.sni.org.in/icon.svg',
     standaloneUrl: 'https://game.sni.org.in',
     icon: GameIcon,
     color: 'bg-transparent overflow-hidden',
@@ -84,9 +77,26 @@ export const ECOSYSTEM_APPS = [
   },
 ];
 
+// Kept for backward compatibility of existing /app/wordsearch bookmarks & free-game links
+const LEGACY_ECOSYSTEM_APPS = [
+  {
+    slug: 'wordsearch',
+    name: 'Word Search',
+    iframeSrc: '/wordsearch.html?embed=1',
+    standaloneUrl: '/wordsearch.html',
+    icon: Search,
+    color: 'text-violet-600 bg-violet-50',
+    isExternalHost: false,
+  },
+];
+
 export function findEcosystemAppBySlug(slug) {
   const clean = (slug || '').toLowerCase().trim();
-  return ECOSYSTEM_APPS.find((app) => app.slug === clean) || null;
+  return (
+    ECOSYSTEM_APPS.find((app) => app.slug === clean) ||
+    LEGACY_ECOSYSTEM_APPS.find((app) => app.slug === clean) ||
+    null
+  );
 }
 
 export function resolveEcosystemRoute(url = '') {
