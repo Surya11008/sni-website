@@ -130,56 +130,12 @@
 
     <!-- Main Content -->
     <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-8">
-      <!-- Home Tab View (Spotlight + All Games) -->
-      <div id="homeTabView" class="space-y-8">
-      <!-- Featured Spotlight Card -->
-      <section class="relative overflow-hidden rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-slate-900 via-[#0f1f44] to-[#1b1548] text-white shadow-2xl">
-        <div class="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none"></div>
-
-        <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center p-6 sm:p-8 lg:p-10">
-          <div class="lg:col-span-7 space-y-4">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-bold">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>Featured Live Game</span>
-            </div>
-            <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight">Word Search &bull; 1000 Stages</h2>
-            <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
-              Journey through 1,000 curated Scripture & fellowship puzzle stages, or host Free Game rooms with QR & instant share links for Individual Complete, Battle, and Group Unity.
-            </p>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <span class="px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold">1000 Stages</span>
-              <span class="px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold">Individual Complete</span>
-              <span class="px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold">Battle Arena</span>
-              <span class="px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold">Group Unity</span>
-              <span class="px-3 py-1 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold">Live Player Chat</span>
-            </div>
-            <div class="pt-2 flex flex-wrap items-center gap-3">
-              <a data-game-link="./wordsearch/" href="./wordsearch/" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-400 hover:to-indigo-500 text-white text-sm font-extrabold shadow-lg shadow-blue-600/30 transition transform active:scale-95">
-                <span>Play Word Search</span>
-                <span>&rarr;</span>
-              </a>
-              <span class="text-xs text-slate-300/90 font-medium">Hosted inside <strong class="text-white">game.sni.org.in</strong></span>
-            </div>
-          </div>
-
-          <div class="lg:col-span-5">
-            <a data-game-link="./wordsearch/" href="./wordsearch/" class="block rounded-2xl overflow-hidden border border-white/15 shadow-2xl hover:border-blue-400/60 transition">
-              <img src="./Images/wordsearch-preview.png?v=2" alt="Word Search Preview" class="w-full h-auto object-cover block" />
-            </a>
-          </div>
-        </div>
-      </section>
-
+      <!-- Home Tab View (Games) -->
+      <div id="homeTabView" class="space-y-6">
       <!-- Search & Filter Bar -->
       <section class="space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">All Games</h3>
-            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">More interactive games will be added directly into this hub.</p>
-          </div>
-
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
             <div class="relative">
               <input id="gameSearchInput" type="search" placeholder="Search games..." class="w-full sm:w-56 pl-9 pr-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
