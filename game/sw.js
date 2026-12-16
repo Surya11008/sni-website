@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sni-game-hub-v8';
+const CACHE_NAME = 'sni-game-hub-v9';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

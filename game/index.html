@@ -175,7 +175,7 @@
             <div class="flex items-center gap-1.5">
               <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">Stage / Round:</span>
               <button type="button" id="hubRoomStageMinusBtn" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold text-xs">−</button>
-              <input type="number" id="hubRoomStageInput" min="1" max="1000" value="1" class="w-16 text-center bg-white dark:bg-slate-900 border border-emerald-500/60 rounded-lg px-1.5 py-1 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 focus:outline-none" />
+              <input type="number" id="hubRoomStageInput" min="1" max="1189" value="1" class="w-16 text-center bg-white dark:bg-slate-900 border border-emerald-500/60 rounded-lg px-1.5 py-1 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 focus:outline-none" />
               <button type="button" id="hubRoomStagePlusBtn" class="w-7 h-7 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-bold text-xs">+</button>
             </div>
           </div>
@@ -1705,7 +1705,7 @@
               gameTitle: { stringValue: room.gameTitle || 'Word Search' },
               name: { stringValue: (room.name || 'Room').slice(0, 60) },
               mode: { stringValue: room.mode || 'individual' },
-              stage: { integerValue: String(Math.max(1, Math.min(1000, parseInt(room.stage || 1, 10) || 1))) },
+              stage: { integerValue: String(Math.max(1, Math.min(1189, parseInt(room.stage || 1, 10) || 1))) },
               seed: { integerValue: String(parseInt(room.seed || 7919, 10) || 7919) },
               status: { stringValue: room.status === 'ended' ? 'ended' : 'open' },
               createdAt: { integerValue: String(parseInt(room.createdAt || Date.now(), 10) || Date.now()) },
@@ -2089,7 +2089,7 @@
         }
         if (hubRoomStagePlusBtn && hubRoomStageInput) {
           hubRoomStagePlusBtn.addEventListener('click', () => {
-            hubRoomStageInput.value = String(Math.min(1000, (parseInt(hubRoomStageInput.value || '1', 10) || 1) + 1));
+            hubRoomStageInput.value = String(Math.min(1189, (parseInt(hubRoomStageInput.value || '1', 10) || 1) + 1));
           });
         }
 
@@ -2099,7 +2099,7 @@
             if (!isHubAdminUser()) return;
             const gameId = hubRoomGameSelect ? hubRoomGameSelect.value : 'wordsearch';
             const gameObj = catalog.find((g) => g.id === gameId) || { id: gameId, title: 'Game' };
-            const stage = Math.max(1, Math.min(1000, parseInt(hubRoomStageInput?.value || '1', 10) || 1));
+            const stage = Math.max(1, Math.min(1189, parseInt(hubRoomStageInput?.value || '1', 10) || 1));
             const mode = hubRoomCreateMode || 'individual';
             const modeLabel = mode === 'battle' ? 'Battle Room' : mode === 'group' ? 'Group Room' : 'Individual Room';
             const rawName = (hubRoomNameInput?.value || '').trim().slice(0, 60) || `${gameObj.title} ${modeLabel}`;

@@ -1,0 +1,347 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model & Security Architecture Notes
+    // ===============================================================
+    //
+    // Project: game-sni-org-in (static GitHub Pages client using Firestore REST API v1)
+    // Auth Context: Client REST requests currently omit Firebase Auth Bearer tokens
+    // (request.auth == null). Word Search Free Game rooms, Universal Game Hub rooms,
+    // and guest play explicitly require unauthenticated guest access. Therefore, the
+    // active collections below permit unauthenticated REST reads/writes with strict
+    // schema, type, enum, immutability, and size bounds, while admin-only deletes
+    // on player/leaderboard collections require Firebase Auth email admin11008@gmail.com,
+    // and all other paths are denied by default.
+    //
+    // Collection: game_players
+    // Document ID: {playerId} (sanitized identifier slug, e.g., email_<uid> / google_<uid>)
+    // Fields:
+    //   - name: string (required, 1..100 chars) - display name
+    //   - maxStage: int (required, 1..1000) - highest unlocked Word Search stage
+    //   - updatedAt: string (required, ISO 8601 date string, 10..64 chars)
+    //   - identifier: string (optional, 1..128 chars, immutable once set) - player ID slug
+    //   - email: string (optional, empty or valid email <= 254 chars)
+    //   - photoURL: string (optional, empty or http(s) URL <= 1024 chars)
+    //   - authProvider: string (optional, in ['email', 'google', 'guest', 'admin'])
+    //
+    // Collection: wordsearch_leaderboard
+    // Document ID: {playerId}
+    // Fields:
+    //   - name: string (required, 1..100 chars)
+    //   - identifier: string (required, 1..128 chars, immutable)
+    //   - maxStage: int (required, 1..1000)
+    //   - updatedAt: string (required, ISO 8601 date string, 10..64 chars)
+    //
+    // Collection: wordsearch_rooms
+    // Document ID: {roomId} (1..128 chars)
+    // Fields:
+    //   - updatedAt: int (required, > 0) - epoch ms timestamp
+    //   - hostId: string (optional, 1..128 chars)
+    //   - hostName: string (optional, 0..100 chars)
+    //   - guestId: string (optional, 1..128 chars)
+    //   - guestName: string (optional, 0..100 chars)
+    //   - mode: string (optional, in ['help', 'battle', 'group', 'free_individual', 'individual'])
+    //   - fmode: string (optional, in ['individual', 'battle', 'group'])
+    //   - roomType: string (optional, in ['free_game'])
+    //   - roomName: string (optional, 0..100 chars)
+    //   - stage: int (optional, 1..1000)
+    //   - seed: int (optional, 0..2147483647)
+    //   - diff: string (optional, in ['easy', 'normal', 'hard', 'extreme'])
+    //   - status: string (optional, in ['waiting', 'joined', 'active', 'open', 'ended'])
+    //   - gridJson: string (optional, <= 16384 chars)
+    //   - wordsJson: string (optional, <= 8192 chars)
+    //   - foundWordsJson: string (optional, <= 8192 chars)
+    //   - scoresJson: string (optional, <= 16384 chars)
+    //   - lastWordFound: string (optional, 0..64 chars)
+    //   - lastFinderId: string (optional, 0..128 chars)
+    //   - lastFinderName: string (optional, 0..100 chars)
+    //   - endedAt: int (optional, > 0)
+    //   - p_<playerId>: string (dynamic participant state JSON)
+    //   - kicked_<playerId>: bool (dynamic participant kick flag)
+    //
+    // Collection: word_search_free_rooms
+    // Document ID: {roomId} (1..128 chars)
+    // Fields:
+    //   - id: string (required, == roomId, 1..128 chars, immutable)
+    //   - name: string (required, 1..60 chars)
+    //   - mode: string (required, in ['individual', 'battle', 'group'])
+    //   - stage: int (required, 1..1000)
+    //   - seed: int (required, 0..2147483647, immutable)
+    //   - status: string (required, in ['open', 'ended'])
+    //   - createdAt: int (required, > 0, immutable)
+    //
+    // Collection: game_rooms
+    // Document ID: {roomId} (1..128 chars)
+    // Fields:
+    //   - id: string (required, == roomId, 1..128 chars, immutable)
+    //   - gameId: string (required, 1..64 chars, immutable)
+    //   - gameTitle: string (required, 1..80 chars)
+    //   - name: string (required, 1..60 chars)
+    //   - mode: string (required, in ['individual', 'battle', 'group'])
+    //   - stage: int (required, 1..1189)
+    //   - seed: int (required, 0..2147483647, immutable)
+    //   - status: string (required, in ['open', 'ended'])
+    //   - createdAt: int (required, > 0, immutable)
+    //   - updatedAt: int (optional, > 0)
+    //   - endedAt: int (optional, > 0)
+    //   - allowAdminHints: bool (optional)
+    //
+    // Collection: biblequiz_leaderboard
+    // Document ID: {playerId} (1..128 chars)
+    // Fields:
+    //   - name: string (required, 1..60 chars)
+    //   - email: string (optional, <= 120 chars)
+    //   - highestStage: int (required, 1..1189)
+    //   - solvedCount: int (required, 0..1189)
+    //   - updatedAt: int (required) - epoch ms timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'admin11008@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalIntRange(field, minVal, maxVal) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is int &&
+         request.resource.data[field] >= minVal &&
+         request.resource.data[field] <= maxVal);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidGamePlayer(data) {
+      return hasOnlyAllowedFields(['identifier', 'name', 'email', 'photoURL', 'authProvider', 'maxStage', 'updatedAt']) &&
+        hasRequiredFields(['name', 'maxStage', 'updatedAt']) &&
+        validStringLength('name', 1, 100) &&
+        data.maxStage is int && data.maxStage >= 1 && data.maxStage <= 1000 &&
+        data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 64 &&
+        isValidDateString(data.updatedAt) &&
+        isValidOptionalString('identifier', 1, 128) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 254 && (data.email == '' || isValidEmail(data.email)))) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024 && (data.photoURL == '' || isValidUrl(data.photoURL)))) &&
+        (!('authProvider' in data) || (data.authProvider is string && data.authProvider in ['email', 'google', 'guest', 'admin']));
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return hasOnlyAllowedFields(['name', 'identifier', 'maxStage', 'updatedAt']) &&
+        hasRequiredFields(['name', 'identifier', 'maxStage', 'updatedAt']) &&
+        validStringLength('name', 1, 100) &&
+        validStringLength('identifier', 1, 128) &&
+        data.maxStage is int && data.maxStage >= 1 && data.maxStage <= 1000 &&
+        data.updatedAt is string && data.updatedAt.size() >= 10 && data.updatedAt.size() <= 64 &&
+        isValidDateString(data.updatedAt);
+    }
+
+    function isValidWordsearchRoom(data) {
+      // Dynamic participant keys (p_<playerId>, kicked_<playerId>) prevent static hasOnlyAllowedFields;
+      // cap total keys to limit document bloat while strictly validating all known metadata fields.
+      return data.keys().size() <= 100 &&
+        hasRequiredFields(['updatedAt']) &&
+        data.updatedAt is int && data.updatedAt > 0 &&
+        isValidOptionalString('hostId', 1, 128) &&
+        isValidOptionalString('hostName', 0, 100) &&
+        isValidOptionalString('guestId', 1, 128) &&
+        isValidOptionalString('guestName', 0, 100) &&
+        (!('mode' in data) || (data.mode is string && data.mode in ['help', 'battle', 'group', 'free_individual', 'individual'])) &&
+        (!('fmode' in data) || (data.fmode is string && data.fmode in ['individual', 'battle', 'group'])) &&
+        (!('roomType' in data) || (data.roomType is string && data.roomType in ['free_game'])) &&
+        isValidOptionalString('roomName', 0, 100) &&
+        isValidOptionalIntRange('stage', 1, 1000) &&
+        isValidOptionalIntRange('seed', 0, 2147483647) &&
+        (!('diff' in data) || (data.diff is string && data.diff in ['easy', 'normal', 'hard', 'extreme'])) &&
+        (!('status' in data) || (data.status is string && data.status in ['waiting', 'joined', 'active', 'open', 'ended'])) &&
+        isValidOptionalString('gridJson', 0, 16384) &&
+        isValidOptionalString('wordsJson', 0, 8192) &&
+        isValidOptionalString('foundWordsJson', 0, 8192) &&
+        isValidOptionalString('scoresJson', 0, 16384) &&
+        isValidOptionalString('lastWordFound', 0, 64) &&
+        isValidOptionalString('lastFinderId', 0, 128) &&
+        isValidOptionalString('lastFinderName', 0, 100) &&
+        (!('endedAt' in data) || (data.endedAt is int && data.endedAt > 0));
+    }
+
+    function isValidFreeRoom(data, roomId) {
+      return hasOnlyAllowedFields(['id', 'name', 'mode', 'stage', 'seed', 'status', 'createdAt']) &&
+        hasRequiredFields(['id', 'name', 'mode', 'stage', 'seed', 'status', 'createdAt']) &&
+        data.id is string && data.id == roomId && data.id.size() >= 1 && data.id.size() <= 128 &&
+        validStringLength('name', 1, 60) &&
+        data.mode is string && data.mode in ['individual', 'battle', 'group'] &&
+        data.stage is int && data.stage >= 1 && data.stage <= 1000 &&
+        data.seed is int && data.seed >= 0 && data.seed <= 2147483647 &&
+        data.status is string && data.status in ['open', 'ended'] &&
+        data.createdAt is int && data.createdAt > 0;
+    }
+
+    function isValidUniversalGameRoom(data, roomId) {
+      return roomId.size() >= 1 && roomId.size() <= 128 &&
+        hasOnlyAllowedFields([
+          'id', 'gameId', 'gameTitle', 'name', 'mode', 'stage',
+          'seed', 'status', 'createdAt', 'updatedAt', 'endedAt', 'allowAdminHints'
+        ]) &&
+        hasRequiredFields([
+          'id', 'gameId', 'gameTitle', 'name', 'mode', 'stage',
+          'seed', 'status', 'createdAt'
+        ]) &&
+        data.id is string && data.id == roomId && data.id.size() >= 1 && data.id.size() <= 128 &&
+        validStringLength('gameId', 1, 64) &&
+        validStringLength('gameTitle', 1, 80) &&
+        validStringLength('name', 1, 60) &&
+        data.mode is string && data.mode in ['individual', 'battle', 'group'] &&
+        data.stage is int && data.stage >= 1 && data.stage <= 1189 &&
+        data.seed is int && data.seed >= 0 && data.seed <= 2147483647 &&
+        data.status is string && data.status in ['open', 'ended'] &&
+        data.createdAt is int && data.createdAt > 0 &&
+        (!('updatedAt' in data) || (data.updatedAt is int && data.updatedAt > 0)) &&
+        (!('endedAt' in data) || (data.endedAt is int && data.endedAt > 0)) &&
+        (!('allowAdminHints' in data) || data.allowAdminHints is bool);
+    }
+
+    function isValidBibleQuizLeaderboardEntry(data) {
+      return hasOnlyAllowedFields(['name', 'email', 'highestStage', 'solvedCount', 'updatedAt']) &&
+        hasRequiredFields(['name', 'highestStage', 'solvedCount', 'updatedAt']) &&
+        validStringLength('name', 1, 60) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        data.highestStage is int && data.highestStage >= 1 && data.highestStage <= 1189 &&
+        data.solvedCount is int && data.solvedCount >= 0 && data.solvedCount <= 1189 &&
+        data.updatedAt is int;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Player profiles & stage progress synced via unauthenticated REST API
+    match /game_players/{playerId} {
+      allow read: if true;
+      allow create: if playerId.size() >= 1 && playerId.size() <= 128 &&
+        isValidGamePlayer(request.resource.data);
+      allow update: if playerId.size() >= 1 && playerId.size() <= 128 &&
+        isValidGamePlayer(request.resource.data) &&
+        (!('identifier' in resource.data) || !('identifier' in request.resource.data) ||
+         request.resource.data.identifier == resource.data.identifier);
+      allow delete: if isAdmin();
+    }
+
+    // Word Search 1000-stage leaderboard entries
+    match /wordsearch_leaderboard/{playerId} {
+      allow read: if true;
+      allow create: if playerId.size() >= 1 && playerId.size() <= 128 &&
+        isValidLeaderboardEntry(request.resource.data);
+      allow update: if playerId.size() >= 1 && playerId.size() <= 128 &&
+        isValidLeaderboardEntry(request.resource.data) &&
+        request.resource.data.identifier == resource.data.identifier;
+      allow delete: if isAdmin();
+    }
+
+    // Live multiplayer & free-room sync state
+    match /wordsearch_rooms/{roomId} {
+      allow read: if true;
+      allow create: if roomId.size() >= 1 && roomId.size() <= 128 &&
+        isValidWordsearchRoom(request.resource.data);
+      allow update: if roomId.size() >= 1 && roomId.size() <= 128 &&
+        isValidWordsearchRoom(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().size() <= 25;
+      allow delete: if false;
+    }
+
+    // Guest-accessible Free Game rooms catalog
+    match /word_search_free_rooms/{roomId} {
+      allow read: if true;
+      allow create: if isValidFreeRoom(request.resource.data, roomId);
+      allow update: if isValidFreeRoom(request.resource.data, roomId) &&
+        areImmutableFieldsUnchanged(['id', 'seed', 'createdAt']);
+      allow delete: if true;
+    }
+
+    // Universal Game Hub rooms across all games (Word Search + upcoming games)
+    match /game_rooms/{roomId} {
+      allow read: if true;
+      allow create: if isValidUniversalGameRoom(request.resource.data, roomId);
+      allow update: if isValidUniversalGameRoom(request.resource.data, roomId) &&
+        areImmutableFieldsUnchanged(['id', 'gameId', 'seed', 'createdAt']);
+      allow delete: if true;
+    }
+
+    // Bible Quiz Arena 1,189-stage leaderboard entries
+    match /biblequiz_leaderboard/{playerId} {
+      allow read, delete: if true;
+      allow create, update: if playerId.size() >= 1 && playerId.size() <= 128 &&
+        isValidBibleQuizLeaderboardEntry(request.resource.data);
+    }
+
+    // Default deny for all other collections and subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

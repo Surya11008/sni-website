@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="te" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bible Quiz Arena (BSI Telugu) • Game</title>
+  <meta name="description" content="BSI Telugu Bible Quiz Arena — 66 Books, 1,189 Stages (ఆదికాండం-1 to ప్రకటన గ్రంథం-22). Challenging Scripture MCQs." />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'Noto Sans Telugu', 'system-ui', 'sans-serif'],
+            telugu: ['Noto Sans Telugu', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', system-ui, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .telugu-text {
+      font-family: 'Noto Sans Telugu', 'Plus Jakarta Sans', system-ui, sans-serif;
+      line-height: 1.65;
+    }
+    .opt-card {
+      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .opt-card:active {
+      transform: scale(0.985);
+    }
+    .opt-selected {
+      border-color: #8b5cf6 !important;
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.22), rgba(236, 72, 153, 0.14)) !important;
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.35);
+    }
+    .pulse-unanswered {
+      animation: pulseBorder 1.1s ease-in-out 2;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+      50% { box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.55); border-color: #f43f5e; }
+    }
+    /* Custom compact scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-violet-500/30">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-xl">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <a id="homeNavBtn" href="../" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-extrabold text-slate-100 transition shrink-0">
+          <span>🏠</span>
+          <span class="hidden sm:inline">Home</span>
+        </a>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-base sm:text-lg leading-none">📖</span>
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate bg-gradient-to-r from-violet-300 via-fuchsia-300 to-pink-300 bg-clip-text text-transparent">
+              Bible Quiz Arena
+            </h1>
+            <span class="hidden md:inline-flex text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">BSI Telugu</span>
+          </div>
+          <p id="headerSubTitle" class="text-[11px] text-slate-400 truncate telugu-text">
+            66 పుస్తకాలు • 1,189 స్టేజ్‌లు
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Player pill -->
+        <span id="playerChip" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200 max-w-[140px] truncate">
+          👤 Guest
+        </span>
+        <!-- Admin Pill -->
+        <button id="adminAnswersTopBtn" type="button" class="hidden items-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[11px] font-extrabold shadow hover:brightness-110 transition">
+          <span>👑</span>
+          <span class="hidden sm:inline">All Answers</span>
+        </button>
+        <!-- Sound toggle -->
+        <button id="soundToggleBtn" type="button" title="Toggle Sounds" class="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center justify-center text-sm transition">
+          🔊
+        </button>
+        <!-- Rankings button -->
+        <button id="openRanksBtn" type="button" title="Player Rankings" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300 transition flex items-center gap-1">
+          <span>🏆</span>
+          <span class="hidden sm:inline">Ranks</span>
+        </button>
+        <!-- Stages Map Button -->
+        <button id="openStagesBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-extrabold shadow transition flex items-center gap-1">
+          <span>📚</span>
+          <span>Stages</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Free Room Banner (visible only when launched via Room URL) -->
+  <div id="roomBanner" class="hidden bg-gradient-to-r from-emerald-950/90 via-teal-950/90 to-slate-900 border-b border-emerald-500/30">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-extrabold uppercase text-[10px]">Live Room</span>
+        <span id="roomBannerTitle" class="font-bold text-white truncate">Fellowship Room</span>
+        <span id="roomBannerMode" class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold">Individual</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="roomParticipantsPill" class="px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-[11px] font-bold text-emerald-300">👥 1 online</span>
+        <button id="openRoomChatBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">💬 Room Chat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stage Hero / Progress Ribbon -->
+  <section class="max-w-5xl w-full mx-auto px-3 sm:px-5 pt-4 pb-2">
+    <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-violet-950/60 border border-slate-800/90 p-4 sm:p-5 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span id="stageNumBadge" class="px-3 py-1 rounded-full bg-violet-600/25 border border-violet-500/40 text-violet-200 text-xs font-extrabold tracking-wide">
+              Stage 1
+            </span>
+            <span id="stageSolvedBadge" class="hidden px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-extrabold">
+              ✅ Completed 100%
+            </span>
+            <span id="adminStageBadge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] font-extrabold">
+              👑 Admin Hints ON
+            </span>
+          </div>
+          <h2 id="stageTitleEl" class="text-xl sm:text-2xl font-extrabold text-white telugu-text">
+            ఆదికాండం-1
+          </h2>
+          <p id="stageMetaLine" class="text-xs text-slate-400 mt-0.5 telugu-text">
+            BSI తెలుగు బైబిలు • లోడ్ అవుతోంది...
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="prevStageBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold border border-slate-700 transition">
+            &larr; Prev
+          </button>
+          <button id="jumpUnansweredBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700 text-amber-300 transition">
+            🎯 Next Unanswered
+          </button>
+          <button id="nextStageTopBtn" type="button" disabled class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-extrabold text-white transition">
+            Next Stage &rarr;
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Bar & Question Jump Dots -->
+      <div class="mt-4 pt-3 border-t border-slate-800/80">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="font-bold text-slate-300">Answered Progress</span>
+          <span id="answeredCounterText" class="font-extrabold text-violet-300">0 / 0</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+          <div id="progressFillBar" class="h-full bg-gradient-to-r from-violet-500 to-pink-500 transition-all duration-300" style="width: 0%;"></div>
+        </div>
+        <div id="questionPillsBar" class="flex flex-wrap gap-1.5 mt-3"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quiz Questions Container -->
+  <main class="max-w-5xl w-full mx-auto px-3 sm:px-5 pb-28 flex-1">
+    <div id="loadingBox" class="my-10 text-center py-12 rounded-3xl bg-slate-900/60 border border-slate-800">
+      <div class="inline-block w-8 h-8 border-4 border-violet-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+      <p class="text-sm font-bold text-slate-300 telugu-text">ప్రశ్నలు లోడ్ అవుతున్నాయి...</p>
+    </div>
+
+    <div id="questionsList" class="space-y-4 mt-3 hidden"></div>
+  </main>
+
+  <!-- Sticky Bottom Action Bar -->
+  <div class="fixed bottom-0 inset-x-0 z-30 border-t border-slate-800/90 bg-slate-950/95 backdrop-blur-xl">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 py-3 flex items-center justify-between gap-3">
+      <div class="text-xs">
+        <span id="bottomStatusText" class="font-bold text-slate-300">Answer all questions to submit</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="replayBottomBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-extrabold text-slate-200 transition">
+          🔄 Replay
+        </button>
+        <button id="submitQuizBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-pink-600 hover:brightness-110 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-violet-950/60 transition">
+          Submit Answers ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result Summary Modal (STRICT: Shows ONLY Correct Count & Wrong Count; NEVER reveals answers/per-question result to regular players) -->
+  <div id="resultModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="max-w-md w-full rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl p-6 text-center space-y-5">
+      <div id="resultIconBox" class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-violet-500/20 border border-violet-500/40">
+        📊
+      </div>
+      <div>
+        <div id="resultStageBadge" class="text-xs font-extrabold uppercase tracking-wider text-violet-400">Stage 1 • ఆదికాండం-1</div>
+        <h3 id="resultHeading" class="text-xl font-extrabold text-white mt-1 telugu-text">ఫలితం (Result)</h3>
+        <p id="resultSubMsg" class="text-xs text-slate-300 mt-1.5 telugu-text leading-relaxed"></p>
+      </div>
+
+      <!-- ONLY Correct Number & Wrong Number -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/35 p-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Correct (సరైనవి)</div>
+          <div id="resultCorrectNum" class="text-3xl font-extrabold text-emerald-400 mt-1">0</div>
+        </div>
+        <div class="rounded-2xl bg-rose-500/10 border border-rose-500/35 p-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-rose-300">Wrong (తప్పులు)</div>
+          <div id="resultWrongNum" class="text-3xl font-extrabold text-rose-400 mt-1">0</div>
+        </div>
+      </div>
+
+      <div class="text-[11px] text-slate-400 bg-slate-800/70 border border-slate-700/70 rounded-xl px-3 py-2 telugu-text">
+        🔒 ఏ ప్రశ్న తప్పో / సరైనదో చూపబడదు. అన్ని ప్రశ్నలకు సరైన సమాధానం ఇచ్చే వరకు మళ్ళీ ఆడండి.
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button id="resultReplayBtn" type="button" class="flex-1 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sm font-extrabold text-white transition">
+          🔄 Replay Stage
+        </button>
+        <button id="resultNextBtn" type="button" class="hidden flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-sm font-extrabold text-slate-950 shadow-lg transition">
+          Next Stage &rarr;
+        </button>
+      </div>
+      <button id="closeResultOnlyBtn" type="button" class="text-xs font-bold text-slate-400 hover:text-slate-200 underline">
+        Close
+      </button>
+    </div>
+  </div>
+
+  <!-- Books & 1189 Stages Map Modal -->
+  <div id="stagesModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="max-w-4xl w-full max-h-[88vh] flex flex-col rounded-3xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-white">📚 66 Books • 1,189 Chapters (BSI Telugu)</h3>
+          <p id="stagesSummaryText" class="text-xs text-slate-400">Select a book to view its stages</p>
+        </div>
+        <button id="closeStagesModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">&times;</button>
+      </div>
+
+      <div class="px-4 sm:px-5 pt-3 pb-2 border-b border-slate-800/80 flex flex-wrap items-center gap-2">
+        <input id="stageSearchInput" type="text" placeholder="Search book or stage (e.g. ఆదికాండం, కీర్తనలు, 50)..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-violet-500" />
+        <button id="goToStageNumBtn" type="button" class="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-extrabold text-white">Go</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4">
+        <!-- 66 Books List -->
+        <div class="md:col-span-5 space-y-1.5 max-h-[55vh] overflow-y-auto pr-1" id="booksListContainer"></div>
+        <!-- Chapters/Stages Grid for selected book -->
+        <div class="md:col-span-7">
+          <div id="selectedBookHeader" class="text-sm font-extrabold text-violet-300 mb-2 telugu-text">ఆదికాండం</div>
+          <div id="chaptersGridContainer" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[52vh] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin All Correct Answers Drawer Modal (ONLY accessible to Admin) -->
+  <div id="adminAnswersModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="max-w-3xl w-full max-h-[88vh] flex flex-col rounded-3xl bg-slate-900 border border-amber-500/40 shadow-2xl overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between gap-3 bg-amber-500/10">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-400">👑 Admin Only • Answer Key</span>
+          <h3 id="adminAnswersTitle" class="text-base sm:text-lg font-extrabold text-white telugu-text">Stage Answers</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="adminAutoFillBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold">Auto-Fill Correct</button>
+          <button id="closeAdminAnswersBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">&times;</button>
+        </div>
+      </div>
+      <div id="adminAnswersBody" class="p-4 sm:p-5 overflow-y-auto space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Rankings Modal -->
+  <div id="ranksModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="max-w-xl w-full max-h-[85vh] flex flex-col rounded-3xl bg-slate-900 border border-amber-500/30 shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">🏆 Bible Quiz Rankings</h3>
+          <p class="text-xs text-slate-400">Sorted by highest stage reached (out of 1,189)</p>
+        </div>
+        <button id="closeRanksModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">&times;</button>
+      </div>
+      <div class="overflow-y-auto p-4">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead class="text-slate-400 border-b border-slate-800 uppercase">
+            <tr>
+              <th class="py-2 px-2">#</th>
+              <th class="py-2 px-2">Player</th>
+              <th class="py-2 px-2">Highest Stage</th>
+              <th class="py-2 px-2 text-right">Solved</th>
+            </tr>
+          </thead>
+          <tbody id="ranksTableBody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guest Name Join Modal for Room links -->
+  <div id="guestJoinModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <form id="guestJoinForm" class="max-w-sm w-full rounded-3xl bg-slate-900 border border-emerald-500/40 p-6 space-y-4 shadow-2xl">
+      <div class="text-center">
+        <div class="text-3xl mb-1">🙌</div>
+        <h3 class="text-lg font-extrabold text-white">Join Bible Quiz Room</h3>
+        <p id="guestRoomLabel" class="text-xs text-emerald-300 mt-0.5"></p>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-300 mb-1">Your Name / Nickname</label>
+        <input id="guestNameInput" type="text" required maxlength="28" placeholder="Enter your name..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-300 mb-1">Pick Emoji</label>
+        <div id="guestEmojiRow" class="flex flex-wrap gap-2"></div>
+      </div>
+      <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-extrabold text-sm shadow">Enter Room &rarr;</button>
+    </form>
+  </div>
+
+  <!-- Room Chat Modal -->
+  <div id="roomChatModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+    <div class="max-w-md w-full h-[70vh] flex flex-col rounded-3xl bg-slate-900 border border-emerald-500/30 shadow-2xl overflow-hidden">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-white">💬 Room Live Chat</h3>
+          <p id="roomChatSub" class="text-[11px] text-slate-400">Fellowship Chat</p>
+        </div>
+        <button id="closeRoomChatBtn" type="button" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">&times;</button>
+      </div>
+      <div id="roomChatMessages" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs"></div>
+      <form id="roomChatForm" class="p-3 border-t border-slate-800 flex gap-2">
+        <input id="roomChatInput" type="text" maxlength="200" placeholder="Type message..." class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
+        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const GAME_ADMIN_EMAIL = 'admin11008@gmail.com';
+      const PROGRESS_STORAGE_KEY = 'bible_quiz_progress_v1';
+      const SOUND_PREF_KEY = 'game_sounds_enabled';
+      const FS_PROJECT_BASE = 'https://firestore.googleapis.com/v1/projects/game-sni-org-in/databases/(default)/documents';
+      const LETTERS = ['A', 'B', 'C', 'D'];
+
+      const params = new URLSearchParams(window.location.search);
+      const isEmbed = params.get('embed') === '1';
+      const isFreeRoom = params.get('free') === '1';
+      const roomId = params.get('room') || '';
+      const roomName = params.get('rname') || 'Bible Quiz Room';
+      const roomMode = params.get('fmode') || 'individual';
+      const paramStage = parseInt(params.get('stage') || '0', 10) || 0;
+
+      // Update Home button href to preserve embed=1
+      const homeNavBtn = document.getElementById('homeNavBtn');
+      if (homeNavBtn) {
+        homeNavBtn.href = isEmbed ? '../?embed=1' : '../';
+      }
+
+      // Read user & admin status from shared Game Hub localStorage
+      function getStoredSessionUser() {
+        try {
+          const p = JSON.parse(localStorage.getItem('game_player_session') || 'null');
+          if (p && (p.email || p.name || p.username)) return p;
+        } catch (e) {}
+        try {
+          const w = JSON.parse(localStorage.getItem('word_search_current_user') || 'null');
+          if (w && (w.email || w.name || w.username)) return w;
+        } catch (e) {}
+        return null;
+      }
+
+      let currentUser = getStoredSessionUser();
+      function isAdminUser() {
+        const flag = localStorage.getItem('game_admin_auth') === 'true';
+        const u = currentUser || getStoredSessionUser();
+        const email = String(u?.email || '').trim().toLowerCase();
+        return flag || u?.role === 'admin' || email === GAME_ADMIN_EMAIL;
+      }
+
+      // Cute soft Web Audio sounds
+      let audioCtx = null;
+      function isSoundOn() {
+        return localStorage.getItem(SOUND_PREF_KEY) !== 'false';
+      }
+      function ensureAudio() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+      function playCuteTone(freq, dur = 0.08, type = 'sine', vol = 0.07, delay = 0) {
+        if (!isSoundOn()) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const t0 = audioCtx.currentTime + delay;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(0.001, t0);
+          gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.02);
+        } catch (e) {}
+      }
+      function playTapSound() { playCuteTone(580, 0.07, 'sine', 0.06); }
+      function playClickSound() { playCuteTone(480, 0.06, 'triangle', 0.05); }
+      function playWinSound() {
+        playCuteTone(523.25, 0.14, 'triangle', 0.08, 0);
+        playCuteTone(659.25, 0.14, 'triangle', 0.08, 0.09);
+        playCuteTone(783.99, 0.18, 'triangle', 0.09, 0.18);
+        playCuteTone(1046.5, 0.28, 'sine', 0.09, 0.28);
+      }
+      function playRetrySound() {
+        playCuteTone(392, 0.14, 'sine', 0.06, 0);
+        playCuteTone(330, 0.2, 'sine', 0.06, 0.12);
+      }
+
+      // Update Sound Button & Player Chip
+      const soundToggleBtn = document.getElementById('soundToggleBtn');
+      function syncSoundIcon() {
+        if (soundToggleBtn) soundToggleBtn.textContent = isSoundOn() ? '🔊' : '🔇';
+      }
+      syncSoundIcon();
+      if (soundToggleBtn) {
+        soundToggleBtn.addEventListener('click', () => {
+          const next = !isSoundOn();
+          try { localStorage.setItem(SOUND_PREF_KEY, next ? 'true' : 'false'); } catch (e) {}
+          syncSoundIcon();
+          if (next) playTapSound();
+        });
+      }
+
+      const playerChip = document.getElementById('playerChip');
+      function syncPlayerUI() {
+        currentUser = getStoredSessionUser();
+        const admin = isAdminUser();
+        if (playerChip) {
+          const disp = currentUser ? (currentUser.name || currentUser.username || 'Player') : 'Guest';
+          playerChip.textContent = (admin ? '👑 ' : '👤 ') + disp;
+        }
+        const adminTop = document.getElementById('adminAnswersTopBtn');
+        const adminBadge = document.getElementById('adminStageBadge');
+        if (adminTop) adminTop.classList.toggle('hidden', !admin);
+        if (adminTop) adminTop.classList.toggle('inline-flex', admin);
+        if (adminBadge) adminBadge.classList.toggle('hidden', !admin);
+      }
+
+      // Progress persistence
+      function loadProgress() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(PROGRESS_STORAGE_KEY) || '{}');
+          return {
+            currentStage: Math.max(1, Math.min(1189, parseInt(raw.currentStage || 1, 10) || 1)),
+            highestUnlocked: Math.max(1, Math.min(1189, parseInt(raw.highestUnlocked || 1, 10) || 1)),
+            solved: Array.isArray(raw.solved) ? raw.solved : [],
+          };
+        } catch (e) {
+          return { currentStage: 1, highestUnlocked: 1, solved: [] };
+        }
+      }
+      let progress = loadProgress();
+      function saveProgress() {
+        try { localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress)); } catch (e) {}
+      }
+
+      // Data cache
+      let manifest = null;
+      const bookCache = {};
+      let activeStage = paramStage >= 1 && paramStage <= 1189 ? paramStage : progress.currentStage;
+      let activeQuestions = [];
+      let userSelections = {}; // qIdx -> 0..3
+      let activeBookIdxInModal = 0;
+
+      // Sync cloud leaderboard record (non-blocking)
+      async function syncLeaderboardCloud() {
+        const u = getStoredSessionUser();
+        if (!u || !(u.name || u.email)) return;
+        const docId = encodeURIComponent(String(u.uid || u.email || u.name || 'player').toLowerCase().replace(/[^a-z0-9_.-]/g, '_'));
+        const payload = {
+          fields: {
+            name: { stringValue: String(u.name || u.username || 'Player').slice(0, 40) },
+            highestStage: { integerValue: String(progress.highestUnlocked) },
+            solvedCount: { integerValue: String(progress.solved.length) },
+            updatedAt: { integerValue: String(Date.now()) }
+          }
+        };
+        try {
+          await fetch(`${FS_PROJECT_BASE}/biblequiz_leaderboard/${docId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } catch (e) {}
+      }
+
+      async function ensureManifest() {
+        if (manifest) return manifest;
+        const res = await fetch('./data/manifest.json');
+        if (!res.ok) throw new Error('Failed to load quiz manifest');
+        manifest = await res.json();
+        return manifest;
+      }
+
+      async function loadBookFile(bookIdx) {
+        if (bookCache[bookIdx]) return bookCache[bookIdx];
+        const numStr = String(bookIdx + 1).padStart(2, '0');
+        const res = await fetch(`./data/b${numStr}.json`);
+        if (!res.ok) throw new Error(`Failed to load book ${numStr}`);
+        const json = await res.json();
+        bookCache[bookIdx] = json;
+        return json;
+      }
+
+      function escapeHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function maxReachableStage() {
+        if (isAdminUser()) return 1189;
+        if (isFreeRoom && paramStage >= 1) return Math.max(progress.highestUnlocked, paramStage);
+        return progress.highestUnlocked;
+      }
+
+      function updateProgressBars() {
+        const total = activeQuestions.length;
+        const answered = Object.keys(userSelections).length;
+        const pct = total ? Math.round((answered / total) * 100) : 0;
+
+        document.getElementById('answeredCounterText').textContent = `${answered} / ${total}`;
+        document.getElementById('progressFillBar').style.width = `${pct}%`;
+
+        const bottomStatus = document.getElementById('bottomStatusText');
+        if (answered === total && total > 0) {
+          bottomStatus.textContent = `All ${total} questions answered! Ready to submit.`;
+          bottomStatus.className = 'font-extrabold text-emerald-400';
+        } else {
+          bottomStatus.textContent = `${total - answered} question${total - answered === 1 ? '' : 's'} remaining`;
+          bottomStatus.className = 'font-bold text-slate-300';
+        }
+
+        // Update quick jump pills
+        const bar = document.getElementById('questionPillsBar');
+        bar.innerHTML = '';
+        for (let i = 0; i < total; i++) {
+          const isAns = userSelections[i] !== undefined;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = String(i + 1);
+          btn.className = isAns
+            ? 'w-7 h-7 rounded-lg text-[11px] font-extrabold bg-violet-600 text-white border border-violet-400 transition'
+            : 'w-7 h-7 rounded-lg text-[11px] font-bold bg-slate-800/90 text-slate-400 border border-slate-700 hover:border-slate-500 transition';
+          btn.addEventListener('click', () => {
+            playClickSound();
+            const card = document.getElementById(`q-card-${i}`);
+            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+          bar.appendChild(btn);
+        }
+      }
+
+      function renderQuestions() {
+        const list = document.getElementById('questionsList');
+        const admin = isAdminUser();
+        list.innerHTML = '';
+
+        activeQuestions.forEach((qItem, idx) => {
+          const [qText, opts, _ans, hintText, verseNum] = qItem;
+          const card = document.createElement('article');
+          card.id = `q-card-${idx}`;
+          card.className = 'rounded-3xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-lg space-y-3.5 transition';
+
+          const hintHtml = admin
+            ? `<div class="pt-1">
+                 <button type="button" class="admin-hint-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition" data-qidx="${idx}">
+                   💡 Hint (Admin)
+                 </button>
+                 <div id="admin-hint-box-${idx}" class="hidden mt-2 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-200 telugu-text">
+                   ${escapeHtml(hintText)} <span class="opacity-70">(Ref v.${verseNum || 1})</span>
+                 </div>
+               </div>`
+            : '';
+
+          const optsHtml = opts.map((opt, oi) => {
+            const selClass = userSelections[idx] === oi ? 'opt-selected' : '';
+            return `
+              <button type="button" class="opt-card ${selClass} w-full text-left flex items-start gap-3 p-3.5 rounded-2xl bg-slate-950/75 hover:bg-slate-800/80 border border-slate-800 text-sm text-slate-100" data-qidx="${idx}" data-oidx="${oi}">
+                <span class="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-extrabold text-violet-300 shrink-0 mt-0.5">${LETTERS[oi]}</span>
+                <span class="telugu-text font-semibold leading-relaxed">${escapeHtml(opt)}</span>
+              </button>`;
+          }).join('');
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-extrabold border border-slate-700">Q${idx + 1} / ${activeQuestions.length}</span>
+              </div>
+              <span id="q-status-tag-${idx}" class="text-[11px] font-bold ${userSelections[idx] !== undefined ? 'text-violet-300' : 'text-slate-500'}">
+                ${userSelections[idx] !== undefined ? `Selected: ${LETTERS[userSelections[idx]]}` : 'Not answered'}
+              </span>
+            </div>
+            <div class="text-sm sm:text-base font-bold text-white telugu-text whitespace-pre-line leading-relaxed">${escapeHtml(qText)}</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${optsHtml}</div>
+            ${hintHtml}
+          `;
+          list.appendChild(card);
+        });
+
+        // Delegate option clicks cleanly
+        list.querySelectorAll('.opt-card').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const qi = parseInt(btn.getAttribute('data-qidx'), 10);
+            const oi = parseInt(btn.getAttribute('data-oidx'), 10);
+            userSelections[qi] = oi;
+            playTapSound();
+            const card = document.getElementById(`q-card-${qi}`);
+            if (card) {
+              card.querySelectorAll('.opt-card').forEach((b, k) => {
+                b.classList.toggle('opt-selected', k === oi);
+              });
+              const tag = document.getElementById(`q-status-tag-${qi}`);
+              if (tag) {
+                tag.textContent = `Selected: ${LETTERS[oi]}`;
+                tag.className = 'text-[11px] font-bold text-violet-300';
+              }
+            }
+            updateProgressBars();
+          });
+        });
+
+        // Admin inline hint buttons
+        list.querySelectorAll('.admin-hint-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            playClickSound();
+            const qi = btn.getAttribute('data-qidx');
+            const box = document.getElementById(`admin-hint-box-${qi}`);
+            if (box) box.classList.toggle('hidden');
+          });
+        });
+
+        updateProgressBars();
+      }
+
+      async function loadStage(stageNum) {
+        const clamped = Math.max(1, Math.min(1189, parseInt(stageNum || 1, 10) || 1));
+        if (clamped > maxReachableStage()) {
+          alert(`Stage ${clamped} is locked! Complete Stage ${progress.highestUnlocked} with all correct answers first.`);
+          return;
+        }
+        activeStage = clamped;
+        progress.currentStage = activeStage;
+        saveProgress();
+
+        const loadingBox = document.getElementById('loadingBox');
+        const list = document.getElementById('questionsList');
+        loadingBox.classList.remove('hidden');
+        list.classList.add('hidden');
+
+        try {
+          const m = await ensureManifest();
+          const meta = m.stages[activeStage - 1]; // [globalStage, bi, chNum, qCount, vCount]
+          const [, bi, chNum, qCount, vCount] = meta;
+          const bookTe = m.books[bi][0];
+          const title = `${bookTe}-${chNum}`;
+          activeBookIdxInModal = bi;
+
+          const bookJson = await loadBookFile(bi);
+          activeQuestions = bookJson[String(chNum)] || [];
+          userSelections = {};
+
+          const isSolved = progress.solved.includes(activeStage);
+          document.getElementById('stageNumBadge').textContent = `Stage ${activeStage} / 1189`;
+          document.getElementById('stageTitleEl').textContent = title;
+          document.getElementById('stageMetaLine').textContent = `BSI తెలుగు బైబిలు • ${qCount} ప్రశ్నలు • అధ్యాయ వచనాలు: ${vCount}`;
+          document.getElementById('stageSolvedBadge').classList.toggle('hidden', !isSolved);
+
+          document.getElementById('prevStageBtn').disabled = activeStage <= 1;
+          const canGoNext = activeStage < 1189 && (isAdminUser() || isSolved || activeStage < progress.highestUnlocked);
+          document.getElementById('nextStageTopBtn').disabled = !canGoNext;
+
+          loadingBox.classList.add('hidden');
+          list.classList.remove('hidden');
+          renderQuestions();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (err) {
+          loadingBox.innerHTML = `<p class="text-sm font-bold text-rose-400">Error loading stage: ${escapeHtml(err.message)}</p>`;
+        }
+      }
+
+      // Replay Stage cleanly resets all user selections without showing answers
+      function replayStage() {
+        playClickSound();
+        document.getElementById('resultModal').classList.add('hidden');
+        userSelections = {};
+        renderQuestions();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // Submit Stage -> ONLY reveal Correct count and Wrong count!
+      function submitStage() {
+        const total = activeQuestions.length;
+        if (!total) return;
+
+        // Ensure all questions are answered
+        for (let i = 0; i < total; i++) {
+          if (userSelections[i] === undefined) {
+            playRetrySound();
+            const card = document.getElementById(`q-card-${i}`);
+            if (card) {
+              card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              card.classList.remove('pulse-unanswered');
+              void card.offsetWidth;
+              card.classList.add('pulse-unanswered');
+            }
+            return;
+          }
+        }
+
+        let correct = 0;
+        let wrong = 0;
+        for (let i = 0; i < total; i++) {
+          if (userSelections[i] === activeQuestions[i][2]) correct++;
+          else wrong++;
+        }
+
+        const m = manifest;
+        const meta = m.stages[activeStage - 1];
+        const title = `${m.books[meta[1]][0]}-${meta[2]}`;
+        const allCorrect = wrong === 0;
+
+        document.getElementById('resultStageBadge').textContent = `Stage ${activeStage} • ${title}`;
+        document.getElementById('resultCorrectNum').textContent = String(correct);
+        document.getElementById('resultWrongNum').textContent = String(wrong);
+
+        const iconBox = document.getElementById('resultIconBox');
+        const heading = document.getElementById('resultHeading');
+        const subMsg = document.getElementById('resultSubMsg');
+        const nextBtn = document.getElementById('resultNextBtn');
+
+        if (allCorrect) {
+          playWinSound();
+          iconBox.textContent = '🎉';
+          iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-emerald-500/20 border border-emerald-500/40';
+          heading.textContent = 'అభినందనలు! స్టేజ్ పూర్తయింది!';
+          subMsg.textContent = activeStage < 1189
+            ? `${total}/${total} అన్నీ సరైనవే! మీరు ఇప్పుడు తరువాతి స్టేజ్‌కు వెళ్లవచ్చు.`
+            : `అద్భుతం! మొత్తం 1,189 స్టేజ్‌లు పూర్తి చేశారు!`;
+
+          if (!progress.solved.includes(activeStage)) {
+            progress.solved.push(activeStage);
+          }
+          if (activeStage >= progress.highestUnlocked && activeStage < 1189) {
+            progress.highestUnlocked = activeStage + 1;
+          }
+          saveProgress();
+          syncLeaderboardCloud();
+          if (isFreeRoom) publishRoomScore(correct, total);
+
+          document.getElementById('stageSolvedBadge').classList.remove('hidden');
+          document.getElementById('nextStageTopBtn').disabled = activeStage >= 1189;
+          nextBtn.classList.toggle('hidden', activeStage >= 1189);
+        } else {
+          playRetrySound();
+          iconBox.textContent = '🤔';
+          iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-amber-500/20 border border-amber-500/40';
+          heading.textContent = 'మళ్ళీ ఆలోచించి ప్రయత్నించండి!';
+          subMsg.textContent = `మీరు ${total} లో ${correct} సరైనవి మరియు ${wrong} తప్పులు చేశారు. స్టేజ్ పాస్ కావడానికి అన్నీ సరైనవి ఉండాలి.`;
+          nextBtn.classList.toggle('hidden', !isAdminUser() || activeStage >= 1189);
+        }
+
+        document.getElementById('resultModal').classList.remove('hidden');
+      }
+
+      // Stages Map Modal (66 Books x 1,189 Chapters)
+      async function renderStagesModal(filterText = '') {
+        const m = await ensureManifest();
+        const maxStage = maxReachableStage();
+        const booksBox = document.getElementById('booksListContainer');
+        const q = filterText.trim().toLowerCase();
+
+        document.getElementById('stagesSummaryText').textContent = isAdminUser()
+          ? `Admin Access: All 1,189 stages unlocked • Solved: ${progress.solved.length}`
+          : `Unlocked up to Stage ${progress.highestUnlocked} / 1,189 • Solved: ${progress.solved.length}`;
+
+        booksBox.innerHTML = '';
+        m.books.forEach((bInfo, bi) => {
+          const [bookTe, chCount, startSt, endSt] = bInfo;
+          if (q && !bookTe.toLowerCase().includes(q) && !String(bi + 1).includes(q)) return;
+
+          const active = bi === activeBookIdxInModal;
+          const hasUnlocked = isAdminUser() || startSt <= maxStage;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition ${
+            active
+              ? 'bg-violet-600/25 border-violet-500 text-white font-extrabold'
+              : 'bg-slate-950/70 border-slate-800 hover:border-slate-600 text-slate-300 font-bold'
+          }`;
+          btn.innerHTML = `
+            <span class="telugu-text truncate">${bi + 1}. ${escapeHtml(bookTe)}</span>
+            <span class="text-[10px] shrink-0 px-2 py-0.5 rounded-full ${hasUnlocked ? 'bg-slate-800 text-slate-300' : 'bg-slate-900 text-slate-500'}">St ${startSt}-${endSt}</span>
+          `;
+          btn.addEventListener('click', () => {
+            playClickSound();
+            activeBookIdxInModal = bi;
+            renderStagesModal(filterText);
+          });
+          booksBox.appendChild(btn);
+        });
+
+        // Chapters grid for selected book
+        const [bookTe, chCount, startSt] = m.books[activeBookIdxInModal];
+        document.getElementById('selectedBookHeader').textContent = `${activeBookIdxInModal + 1}. ${bookTe} (${chCount} Chapters • Stage ${startSt}–${startSt + chCount - 1})`;
+        const chGrid = document.getElementById('chaptersGridContainer');
+        chGrid.innerHTML = '';
+        for (let ci = 0; ci < chCount; ci++) {
+          const stNum = startSt + ci;
+          const meta = m.stages[stNum - 1];
+          const qCount = meta[3];
+          const solved = progress.solved.includes(stNum);
+          const unlocked = stNum <= maxStage;
+          const isCurr = stNum === activeStage;
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.disabled = !unlocked;
+          card.className = `p-2.5 rounded-xl border text-left transition ${
+            isCurr
+              ? 'bg-violet-600 border-violet-400 text-white'
+              : solved
+              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/25'
+              : unlocked
+              ? 'bg-slate-950 border-slate-700 hover:border-violet-400 text-slate-200'
+              : 'bg-slate-950/40 border-slate-800/60 text-slate-600 cursor-not-allowed'
+          }`;
+          card.innerHTML = `
+            <div class="flex items-center justify-between text-[10px] font-extrabold">
+              <span>St ${stNum}</span>
+              <span>${solved ? '✅' : unlocked ? '🔓' : '🔒'}</span>
+            </div>
+            <div class="text-xs font-bold mt-0.5 truncate telugu-text">${escapeHtml(bookTe)}-${ci + 1}</div>
+            <div class="text-[10px] opacity-80 mt-0.5">${qCount} Qs</div>
+          `;
+          if (unlocked) {
+            card.addEventListener('click', () => {
+              playClickSound();
+              document.getElementById('stagesModal').classList.add('hidden');
+              loadStage(stNum);
+            });
+          }
+          chGrid.appendChild(card);
+        }
+      }
+
+      // Admin Answer Key Drawer
+      function openAdminAnswersModal() {
+        if (!isAdminUser()) return;
+        playClickSound();
+        const m = manifest;
+        const meta = m?.stages[activeStage - 1];
+        const title = meta ? `${m.books[meta[1]][0]}-${meta[2]}` : '';
+        document.getElementById('adminAnswersTitle').textContent = `Stage ${activeStage} • ${title} (${activeQuestions.length} Answers)`;
+
+        const body = document.getElementById('adminAnswersBody');
+        body.innerHTML = activeQuestions.map((qItem, idx) => {
+          const [qText, opts, ans, hint, vNum] = qItem;
+          return `
+            <div class="rounded-2xl bg-slate-950 border border-slate-800 p-3 space-y-1.5">
+              <div class="font-bold text-slate-200 telugu-text"><span class="text-amber-400">Q${idx + 1}.</span> ${escapeHtml(qText)}</div>
+              <div class="font-extrabold text-emerald-400 telugu-text">✅ ${LETTERS[ans]}) ${escapeHtml(opts[ans])}</div>
+              <div class="text-[11px] text-amber-300/90 telugu-text">💡 Hint: ${escapeHtml(hint)} (v.${vNum || 1})</div>
+            </div>
+          `;
+        }).join('');
+        document.getElementById('adminAnswersModal').classList.remove('hidden');
+      }
+
+      // Rankings Modal
+      async function openRanksModal() {
+        playClickSound();
+        document.getElementById('ranksModal').classList.remove('hidden');
+        const tbody = document.getElementById('ranksTableBody');
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Loading rankings...</td></tr>`;
+        try {
+          const res = await fetch(`${FS_PROJECT_BASE}/biblequiz_leaderboard?pageSize=50`);
+          const data = await res.json();
+          const rows = (data.documents || []).map((doc) => {
+            const f = doc.fields || {};
+            return {
+              name: f.name?.stringValue || 'Player',
+              highestStage: parseInt(f.highestStage?.integerValue || '1', 10) || 1,
+              solvedCount: parseInt(f.solvedCount?.integerValue || '0', 10) || 0,
+            };
+          }).sort((a, b) => b.highestStage - a.highestStage || b.solvedCount - a.solvedCount);
+
+          if (!rows.length) {
+            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">No cloud rankings yet. Complete Stage 1 to lead!</td></tr>`;
+            return;
+          }
+          tbody.innerHTML = rows.map((r, i) => `
+            <tr>
+              <td class="py-2.5 px-2 font-extrabold ${i === 0 ? 'text-amber-400' : 'text-slate-400'}">#${i + 1}</td>
+              <td class="py-2.5 px-2 font-bold text-white">${escapeHtml(r.name)}</td>
+              <td class="py-2.5 px-2 font-extrabold text-violet-300">Stage ${r.highestStage}</td>
+              <td class="py-2.5 px-2 text-right font-bold text-emerald-400">${r.solvedCount}</td>
+            </tr>
+          `).join('');
+        } catch (e) {
+          tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Unable to load cloud rankings right now.</td></tr>`;
+        }
+      }
+
+      // Free Room + Chat support
+      let roomPlayer = null;
+      const ROOM_EMOJIS = ['😇', '🦁', '🕊️', '🔥', '⭐', '🙏', '📖', '👑'];
+      function initRoomMode() {
+        if (!isFreeRoom || !roomId) return;
+        document.getElementById('roomBanner').classList.remove('hidden');
+        document.getElementById('roomBannerTitle').textContent = roomName;
+        const modeMap = { individual: 'Individual Complete', battle: 'Battle Arena', unity: 'Group Unity' };
+        document.getElementById('roomBannerMode').textContent = modeMap[roomMode] || roomMode;
+        document.getElementById('roomChatSub').textContent = `${roomName} • ${modeMap[roomMode] || roomMode}`;
+
+        try {
+          const saved = JSON.parse(localStorage.getItem('sni_free_player_profile') || 'null');
+          if (saved && saved.name) roomPlayer = saved;
+        } catch (e) {}
+
+        if (!roomPlayer) {
+          const emojiRow = document.getElementById('guestEmojiRow');
+          let pickedEmoji = ROOM_EMOJIS[0];
+          emojiRow.innerHTML = ROOM_EMOJIS.map((em, i) => `
+            <button type="button" class="emoji-pick w-9 h-9 rounded-xl border text-lg flex items-center justify-center ${i === 0 ? 'bg-emerald-600/30 border-emerald-400' : 'bg-slate-950 border-slate-700'}" data-em="${em}">${em}</button>
+          `).join('');
+          emojiRow.querySelectorAll('.emoji-pick').forEach((b) => {
+            b.addEventListener('click', () => {
+              pickedEmoji = b.getAttribute('data-em');
+              emojiRow.querySelectorAll('.emoji-pick').forEach((x) => {
+                x.className = `emoji-pick w-9 h-9 rounded-xl border text-lg flex items-center justify-center ${x === b ? 'bg-emerald-600/30 border-emerald-400' : 'bg-slate-950 border-slate-700'}`;
+              });
+            });
+          });
+          document.getElementById('guestRoomLabel').textContent = `${roomName} • Stage ${activeStage}`;
+          document.getElementById('guestJoinModal').classList.remove('hidden');
+          document.getElementById('guestJoinForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const nm = document.getElementById('guestNameInput').value.trim();
+            if (!nm) return;
+            roomPlayer = { name: nm, emoji: pickedEmoji };
+            try { localStorage.setItem('sni_free_player_profile', JSON.stringify(roomPlayer)); } catch (err) {}
+            document.getElementById('guestJoinModal').classList.add('hidden');
+            if (playerChip) playerChip.textContent = `${pickedEmoji} ${nm}`;
+            playWinSound();
+            pollRoomChat();
+          });
+        } else {
+          if (playerChip) playerChip.textContent = `${roomPlayer.emoji} ${roomPlayer.name}`;
+          pollRoomChat();
+        }
+      }
+
+      async function publishRoomScore(correct, total) {
+        if (!roomId || !roomPlayer) return;
+        // Individual Complete does NOT stream live clicks/touches to peers
+        const safeRoom = encodeURIComponent(roomId);
+        const safeMsgId = encodeURIComponent(`${roomPlayer.name}_${Date.now()}`);
+        try {
+          await fetch(`${FS_PROJECT_BASE}/wordsearch_rooms/${safeRoom}/messages/${safeMsgId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fields: {
+                sender: { stringValue: `${roomPlayer.emoji} ${roomPlayer.name}` },
+                text: { stringValue: `✅ Completed Stage ${activeStage} (${correct}/${total})` },
+                ts: { integerValue: String(Date.now()) }
+              }
+            })
+          });
+        } catch (e) {}
+      }
+
+      async function pollRoomChat() {
+        if (!isFreeRoom || !roomId) return;
+        const safeRoom = encodeURIComponent(roomId);
+        try {
+          const res = await fetch(`${FS_PROJECT_BASE}/wordsearch_rooms/${safeRoom}/messages?pageSize=40`);
+          const data = await res.json();
+          const msgs = (data.documents || []).map((d) => ({
+            sender: d.fields?.sender?.stringValue || 'Player',
+            text: d.fields?.text?.stringValue || '',
+            ts: parseInt(d.fields?.ts?.integerValue || '0', 10) || 0,
+          })).sort((a, b) => a.ts - b.ts);
+
+          const uniqPlayers = new Set(msgs.map((m) => m.sender));
+          document.getElementById('roomParticipantsPill').textContent = `👥 ${Math.max(1, uniqPlayers.size)} joined`;
+
+          const box = document.getElementById('roomChatMessages');
+          box.innerHTML = msgs.length
+            ? msgs.map((m) => `<div class="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2"><span class="font-extrabold text-emerald-300">${escapeHtml(m.sender)}:</span> <span class="text-slate-200">${escapeHtml(m.text)}</span></div>`).join('')
+            : '<p class="text-center text-slate-500 py-8">No messages yet. Say hello!</p>';
+          box.scrollTop = box.scrollHeight;
+        } catch (e) {}
+      }
+
+      document.getElementById('roomChatForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('roomChatInput');
+        const txt = inp.value.trim();
+        if (!txt || !roomId) return;
+        inp.value = '';
+        const sender = roomPlayer ? `${roomPlayer.emoji} ${roomPlayer.name}` : (currentUser?.name || 'Player');
+        const safeRoom = encodeURIComponent(roomId);
+        const docId = encodeURIComponent(`msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`);
+        try {
+          await fetch(`${FS_PROJECT_BASE}/wordsearch_rooms/${safeRoom}/messages/${docId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fields: {
+                sender: { stringValue: sender },
+                text: { stringValue: txt },
+                ts: { integerValue: String(Date.now()) }
+              }
+            })
+          });
+          pollRoomChat();
+        } catch (err) {}
+      });
+
+      // Wire UI Buttons
+      document.getElementById('submitQuizBtn').addEventListener('click', submitStage);
+      document.getElementById('replayBottomBtn').addEventListener('click', replayStage);
+      document.getElementById('resultReplayBtn').addEventListener('click', replayStage);
+      document.getElementById('closeResultOnlyBtn').addEventListener('click', () => {
+        document.getElementById('resultModal').classList.add('hidden');
+      });
+      document.getElementById('resultNextBtn').addEventListener('click', () => {
+        document.getElementById('resultModal').classList.add('hidden');
+        if (activeStage < 1189) loadStage(activeStage + 1);
+      });
+      document.getElementById('prevStageBtn').addEventListener('click', () => {
+        if (activeStage > 1) { playClickSound(); loadStage(activeStage - 1); }
+      });
+      document.getElementById('nextStageTopBtn').addEventListener('click', () => {
+        if (activeStage < 1189) { playClickSound(); loadStage(activeStage + 1); }
+      });
+      document.getElementById('jumpUnansweredBtn').addEventListener('click', () => {
+        playClickSound();
+        for (let i = 0; i < activeQuestions.length; i++) {
+          if (userSelections[i] === undefined) {
+            const card = document.getElementById(`q-card-${i}`);
+            if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+        }
+        document.getElementById('submitQuizBtn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+
+      document.getElementById('openStagesBtn').addEventListener('click', () => {
+        playClickSound();
+        document.getElementById('stagesModal').classList.remove('hidden');
+        renderStagesModal(document.getElementById('stageSearchInput').value);
+      });
+      document.getElementById('closeStagesModalBtn').addEventListener('click', () => {
+        document.getElementById('stagesModal').classList.add('hidden');
+      });
+      document.getElementById('stageSearchInput').addEventListener('input', (e) => {
+        renderStagesModal(e.target.value);
+      });
+      document.getElementById('goToStageNumBtn').addEventListener('click', () => {
+        const val = parseInt(document.getElementById('stageSearchInput').value.trim(), 10);
+        if (val >= 1 && val <= 1189) {
+          document.getElementById('stagesModal').classList.add('hidden');
+          loadStage(val);
+        }
+      });
+
+      document.getElementById('adminAnswersTopBtn').addEventListener('click', openAdminAnswersModal);
+      document.getElementById('closeAdminAnswersBtn').addEventListener('click', () => {
+        document.getElementById('adminAnswersModal').classList.add('hidden');
+      });
+      document.getElementById('adminAutoFillBtn').addEventListener('click', () => {
+        if (!isAdminUser()) return;
+        activeQuestions.forEach((q, idx) => { userSelections[idx] = q[2]; });
+        document.getElementById('adminAnswersModal').classList.add('hidden');
+        renderQuestions();
+        playWinSound();
+      });
+
+      document.getElementById('openRanksBtn').addEventListener('click', openRanksModal);
+      document.getElementById('closeRanksModalBtn').addEventListener('click', () => {
+        document.getElementById('ranksModal').classList.add('hidden');
+      });
+      document.getElementById('openRoomChatBtn').addEventListener('click', () => {
+        playClickSound();
+        document.getElementById('roomChatModal').classList.remove('hidden');
+        pollRoomChat();
+      });
+      document.getElementById('closeRoomChatBtn').addEventListener('click', () => {
+        document.getElementById('roomChatModal').classList.add('hidden');
+      });
+
+      // Init
+      syncPlayerUI();
+      initRoomMode();
+      loadStage(activeStage);
+    })();
+  </script>
+</body>
+</html>
