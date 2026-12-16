@@ -352,9 +352,9 @@
         }
         renderGames();
 
-        // Register Service Worker & PWA install prompt (when standalone)
-        if ('serviceWorker' in navigator && !isEmbed) {
-          /* sw skipped in fallback */.catch(() => {});
+        // Register Service Worker & PWA install prompt (when standalone on game subdomain)
+        if ('serviceWorker' in navigator && !isEmbed && location.hostname === 'game.sni.org.in') {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
         }
 
         let deferredPrompt = null;
