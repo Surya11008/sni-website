@@ -24,6 +24,31 @@
     <meta name="twitter:title" content="SNI Word Search • 1000 Stages" />
     <meta name="twitter:description" content="Individual • Battle • Group Unity • Instant Name & Emoji Join" />
     <meta name="twitter:image" content="https://sni.org.in/Images/wordsearch-preview.png?v=1" />
+    <script>
+        (function() {
+            try {
+                var p = new URLSearchParams(window.location.search);
+                if (p.get('free') === '1' || p.has('fmode') || p.has('rname')) {
+                    var modeMap = { individual: '🎯 Individual Complete', battle: '⚔️ Battle', group: '🤝 Group Unity' };
+                    var fm = p.get('fmode') || 'individual';
+                    var st = Math.max(1, Math.min(1000, parseInt(p.get('stage'), 10) || 1));
+                    var rn = (p.get('rname') || '').trim();
+                    var mLabel = modeMap[fm] || 'Free Game';
+                    var dynamicTitle = (rn ? (rn + ' • ') : '') + mLabel + ' • Stage ' + st + ' | SNI Word Search';
+                    var dynamicDesc = (rn ? ('Room: ' + rn + ' • ') : '') + mLabel + ' • Stage ' + st + '/1000 • Name & Emoji Join';
+                    document.title = dynamicTitle;
+                    var ogT = document.querySelector('meta[property="og:title"]');
+                    var twT = document.querySelector('meta[name="twitter:title"]');
+                    var ogD = document.querySelector('meta[property="og:description"]');
+                    var twD = document.querySelector('meta[name="twitter:description"]');
+                    if (ogT) ogT.setAttribute('content', dynamicTitle);
+                    if (twT) twT.setAttribute('content', dynamicTitle);
+                    if (ogD) ogD.setAttribute('content', dynamicDesc);
+                    if (twD) twD.setAttribute('content', dynamicDesc);
+                }
+            } catch (e) {}
+        })();
+    </script>
     <!-- Tailwind CSS with Dark Mode support -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -807,7 +832,7 @@
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 text-[11px] font-extrabold uppercase tracking-wide">
                     <span>🎁 Free Game • No ID / Password Needed</span>
                 </div>
-                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Join Word Search</h2>
+                <h2 id="freeJoinTitle" class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Join Word Search</h2>
                 <div class="flex flex-wrap items-center justify-center gap-2 text-xs">
                     <span id="freeJoinRoomBadge" class="hidden px-2.5 py-1 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-extrabold border border-emerald-500/30">🏷️ Room</span>
                     <span id="freeJoinStageBadge" class="px-2.5 py-1 rounded-xl bg-blue-500/15 text-blue-600 dark:text-blue-300 font-bold border border-blue-500/30">Stage 1 / 1000</span>
@@ -4750,6 +4775,7 @@ window.hostStartFunnyBattleNow = function() {
             updateUserUI();
             updateAdminUI();
             syncFreeGameHeaderVisibility();
+            document.title = 'Word Search - 1000 Stages | SNI';
             if (wasFree && !isWordSearchAdmin() && currentStage > maxUnlockedStage) {
                 loadStage(maxUnlockedStage || 1);
             } else {
@@ -5118,10 +5144,23 @@ window.hostStartFunnyBattleNow = function() {
             renderQr('freeGameQrDiv', 'freeGameQrImg', room.url);
         };
 
+        function formatRoomShareHeadline(room) {
+            const labels = {
+                individual: '🎯 Individual Complete',
+                battle: '⚔️ Battle',
+                group: '🤝 Group Unity'
+            };
+            const modeLabel = labels[room.mode] || room.mode || 'Free Game';
+            const stageInfo = stageThemes[(room.stage || 1) - 1] || {};
+            const themePart = stageInfo.theme ? ` (${stageInfo.theme})` : '';
+            return `🏷️ ${room.name} • ${modeLabel} • Stage ${room.stage}/1000${themePart}`;
+        }
+
         window.copyFreeGameRoomLink = function(roomId, btnEl) {
             const room = freeGameRoomsList.find(r => r.id === roomId);
             if (!room || !room.url) return;
-            navigator.clipboard.writeText(room.url);
+            const shareText = `${formatRoomShareHeadline(room)}\n${room.url}`;
+            navigator.clipboard.writeText(shareText);
             if (btnEl) {
                 const orig = btnEl.textContent;
                 btnEl.textContent = 'Copied! ✓';
@@ -5132,13 +5171,27 @@ window.hostStartFunnyBattleNow = function() {
         window.shareFreeGameRoomWhatsApp = function(roomId) {
             const room = freeGameRoomsList.find(r => r.id === roomId);
             if (!room) return;
-            const labels = {
-                individual: '🎯 Individual',
-                battle: '⚔️ Battle',
-                group: '🤝 Group Unity'
-            };
-            const msg = `🧩 *${room.name}* • ${labels[room.mode] || room.mode} • Stage ${room.stage}\n${room.url}`;
+            const msg = `*${formatRoomShareHeadline(room)}*\n${room.url}`;
             window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+        };
+
+        window.shareFreeGameRoomNative = async function(roomId, btnEl) {
+            const room = freeGameRoomsList.find(r => r.id === roomId);
+            if (!room) return;
+            const headline = formatRoomShareHeadline(room);
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: headline,
+                        text: headline,
+                        url: room.url
+                    });
+                    return;
+                } catch (e) {
+                    if (e && e.name === 'AbortError') return;
+                }
+            }
+            copyFreeGameRoomLink(roomId, btnEl);
         };
 
         window.adminEnterFreeGameRoom = function(roomId) {
@@ -5245,7 +5298,8 @@ window.hostStartFunnyBattleNow = function() {
                                 </div>
                                 <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
                                     <input type="text" readonly value="${escapeHtml(room.url)}" class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 select-all focus:outline-none">
-                                    <button type="button" onclick="copyFreeGameRoomLink('${escapeHtml(room.id)}', this)" class="${th.copyBtn} text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition whitespace-nowrap">Copy</button>
+                                    <button type="button" onclick="copyFreeGameRoomLink('${escapeHtml(room.id)}', this)" class="${th.copyBtn} text-white text-[11px] font-bold px-3 py-1.5 rounded-xl transition whitespace-nowrap" title="Copy room title + link">Copy</button>
+                                    <button type="button" onclick="shareFreeGameRoomNative('${escapeHtml(room.id)}', this)" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Share with Room Title">📤</button>
                                     <button type="button" onclick="shareFreeGameRoomWhatsApp('${escapeHtml(room.id)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition whitespace-nowrap" title="Share via WhatsApp"><i class="fa-brands fa-whatsapp"></i></button>
                                     <button type="button" onclick="adminEnterFreeGameRoom('${escapeHtml(room.id)}')" class="bg-slate-900 hover:bg-slate-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl transition whitespace-nowrap" title="Admin: Enter & inspect/play this room">▶ Enter Room</button>
                                 </div>
@@ -5435,6 +5489,10 @@ window.hostStartFunnyBattleNow = function() {
             const authEl = document.getElementById('authModal');
             if (authEl) { authEl.classList.add('hidden'); authEl.style.display = 'none'; }
 
+            const freeJoinTitleEl = document.getElementById('freeJoinTitle');
+            if (freeJoinTitleEl) {
+                freeJoinTitleEl.textContent = targetRoomName ? `🏷️ ${targetRoomName}` : 'Join Word Search';
+            }
             const roomBadgeEl = document.getElementById('freeJoinRoomBadge');
             if (roomBadgeEl) {
                 if (targetRoomName) {
@@ -5444,6 +5502,8 @@ window.hostStartFunnyBattleNow = function() {
                     roomBadgeEl.classList.add('hidden');
                 }
             }
+            const modeShortMap = { individual: '🎯 Individual', battle: '⚔️ Battle', group: '🤝 Group Unity' };
+            document.title = `${targetRoomName ? targetRoomName + ' • ' : ''}${modeShortMap[normalizedMode] || 'Free Game'} • Stage ${targetStage} | SNI`;
 
             const stageInfo = stageThemes[targetStage - 1] || { theme: `Stage ${targetStage}` };
             const stageBadgeEl = document.getElementById('freeJoinStageBadge');
@@ -5500,6 +5560,8 @@ window.hostStartFunnyBattleNow = function() {
             freeGameStage = targetStage;
             freeGameRoomName = (roomName || '').trim();
             freeGameStartTime = Date.now();
+            const modeTitleLabels = { individual: '🎯 Individual', battle: '⚔️ Battle', group: '🤝 Group Unity' };
+            document.title = `${freeGameRoomName ? freeGameRoomName + ' • ' : ''}${modeTitleLabels[fmode] || 'Free Game'} • Stage ${targetStage} | SNI`;
             freeGamePlayer = {
                 id: myPlayerId,
                 name: cleanName,
