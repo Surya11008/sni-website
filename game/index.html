@@ -67,10 +67,10 @@
       }
     </style>
 </head>
-<body class="bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 min-h-[100dvh] flex flex-col justify-between transition-colors duration-300">
+<body class="bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 min-h-[100dvh] flex flex-col justify-between pb-24 lg:pb-0 transition-colors duration-300">
     <!-- Top Header -->
     <header class="sticky top-0 z-30 backdrop-blur-xl bg-white/85 dark:bg-slate-900/85 border-b border-slate-200/80 dark:border-slate-800/90">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex items-center gap-3">
           <img src="./icon.svg" alt="Game icon" class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl shadow-md border border-indigo-400/30 shrink-0" />
           <div>
@@ -92,12 +92,16 @@
             <span>Install</span>
           </button>
 
-          <a id="hubRoomsNavBtn" href="#homeRoomsSection" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 transition">
+          <a id="hubRoomsNavBtn" href="#homeRoomsSection" class="hidden lg:inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 transition">
             <span>🏠 Rooms</span>
           </a>
 
-          <button id="hubAdminBtn" type="button" class="hidden inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/40 transition" title="Open Game Admin Center">
+          <button id="hubAdminBtn" type="button" class="hidden items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/40 transition" title="Open Game Admin Center">
             <span>👑 Admin</span>
+          </button>
+
+          <button id="desktopSettingsBtn" type="button" class="hidden lg:inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition" title="Settings">
+            <span>⚙️ Settings</span>
           </button>
 
           <button id="themeToggleBtn" type="button" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-300 border border-slate-200 dark:border-slate-700 transition" title="Toggle Theme" aria-label="Toggle Theme">
@@ -118,14 +122,16 @@
               </div>
               <div id="userChipRole" class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">Player</div>
             </div>
-            <button id="hubLogoutBtn" type="button" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-slate-700 dark:text-slate-200 transition" title="Log Out">Logout</button>
+            <button id="hubLogoutBtn" type="button" class="hidden sm:inline-block px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200/80 dark:bg-slate-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-slate-700 dark:text-slate-200 transition" title="Log Out">Logout</button>
           </div>
         </div>
       </div>
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+    <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-8">
+      <!-- Home Tab View (Spotlight + All Games) -->
+      <div id="homeTabView" class="space-y-8">
       <!-- Featured Spotlight Card -->
       <section class="relative overflow-hidden rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-slate-900 via-[#0f1f44] to-[#1b1548] text-white shadow-2xl">
         <div class="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl pointer-events-none"></div>
@@ -189,6 +195,7 @@
         <!-- Games Grid -->
         <div id="gamesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
       </section>
+      </div>
 
       <!-- Universal Game Rooms Section (All Games: Word Search + Upcoming Games) -->
       <section id="homeRoomsSection" class="rounded-3xl border border-emerald-500/25 bg-white dark:bg-slate-900/90 shadow-xl p-5 sm:p-7 space-y-5">
@@ -196,15 +203,11 @@
           <div class="flex items-center gap-3">
             <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white text-xl flex items-center justify-center shadow-md shrink-0">🏠</div>
             <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Game Rooms</h3>
-                <span id="hubAdminHintStatusBadge" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">💡 Admin Hints ON</span>
-              </div>
+              <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Game Rooms</h3>
               <p class="text-xs text-slate-500 dark:text-slate-400">Join live rooms for Individual, Battle &amp; Group Unity across Word Search &amp; upcoming games</p>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button id="hubAdminHintToggleBtn" type="button" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow transition">💡 Admin Hints: ON</button>
             <button id="hubRefreshRoomsBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">Refresh ↻</button>
           </div>
         </div>
@@ -256,7 +259,101 @@
         <!-- Dynamic Rooms Cards -->
         <div id="hubRoomsList" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5"></div>
       </section>
+
+      <!-- Settings Tab / Modal View (Profile, Name/Nickname, Install App, Sounds ON/OFF, Theme, Admin) -->
+      <section id="homeSettingsSection" class="hidden rounded-3xl border border-indigo-500/25 bg-white dark:bg-slate-900/95 shadow-xl p-5 sm:p-7 space-y-5">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white text-xl flex items-center justify-center shadow-md shrink-0">⚙️</div>
+            <div>
+              <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Settings</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Name / Nickname, App Install, Sounds &amp; Preferences</p>
+            </div>
+          </div>
+          <button id="closeDesktopSettingsBtn" type="button" class="hidden w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold items-center justify-center">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Profile & Nickname Card -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 p-4 space-y-3">
+            <div class="flex items-center gap-3">
+              <div id="settingsAvatar" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-lg font-extrabold flex items-center justify-center overflow-hidden shadow">P</div>
+              <div class="min-w-0 flex-1">
+                <div id="settingsPlayerName" class="text-sm font-extrabold text-slate-900 dark:text-white truncate">Guest</div>
+                <div id="settingsPlayerMeta" class="text-xs text-slate-500 dark:text-slate-400 truncate">Not signed in</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="settingsEditNameBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">✏️ Change Name / Nickname</button>
+              <button id="settingsAuthBtn" type="button" class="py-2.5 px-3.5 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-slate-700 dark:text-slate-200 text-xs font-bold transition">Sign In</button>
+            </div>
+          </div>
+
+          <!-- Install Game App Card -->
+          <div class="rounded-2xl border border-indigo-500/30 bg-indigo-50/60 dark:bg-indigo-950/30 p-4 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <img src="./Images/pwa-icon-192.png" alt="Game App" class="w-12 h-12 rounded-2xl shadow-md shrink-0" />
+              <div class="min-w-0">
+                <div class="text-sm font-extrabold text-slate-900 dark:text-white">Game App</div>
+                <p id="settingsInstallStatusText" class="text-xs text-slate-600 dark:text-slate-300">Install on your phone or tablet for full-screen play.</p>
+              </div>
+            </div>
+            <button id="settingsInstallBtn" type="button" class="inline-flex items-center gap-1.5 pl-1.5 pr-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-extrabold shadow transition shrink-0">
+              <img src="./Images/pwa-icon-192.png" alt="" class="w-5 h-5 rounded shrink-0" />
+              <span>Install</span>
+            </button>
+            <span id="settingsInstalledBadge" class="hidden px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold border border-emerald-500/30 shrink-0">Installed &check;</span>
+          </div>
+
+          <!-- Cute UI & Game Sounds Toggle -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 p-4 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-extrabold text-slate-900 dark:text-white">🔊 Cute Game Sounds</div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Soft click &amp; win chimes across games</p>
+            </div>
+            <button id="settingsSoundToggleBtn" type="button" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-emerald-600 transition-colors">
+              <span id="settingsSoundThumb" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition translate-x-5"></span>
+            </button>
+          </div>
+
+          <!-- Dark / Light Theme Toggle -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 p-4 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-extrabold text-slate-900 dark:text-white">🌗 Appearance</div>
+              <p id="settingsThemeLabel" class="text-xs text-slate-500 dark:text-slate-400">Dark Mode active</p>
+            </div>
+            <button id="settingsThemeToggleBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-extrabold transition">Switch Theme</button>
+          </div>
+        </div>
+
+        <!-- Admin Center Card inside Settings (Admin Only) -->
+        <div id="settingsAdminCard" class="hidden rounded-2xl border border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/25 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-extrabold text-amber-800 dark:text-amber-300">👑 Game Admin Center</div>
+            <p class="text-xs text-slate-600 dark:text-slate-300">Manage users, approvals, chat folders, rankings &amp; full authority</p>
+          </div>
+          <button id="settingsOpenAdminBtn" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold shadow transition">Open Admin Center</button>
+        </div>
+      </section>
     </main>
+
+    <!-- Mobile & Tablet Bottom App Navigation Bar (Home, Rooms, Settings) -->
+    <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-40 backdrop-blur-xl bg-white/95 dark:bg-slate-900/95 border-t border-slate-200 dark:border-slate-800 shadow-2xl" style="padding-bottom: env(safe-area-inset-bottom, 0px);">
+      <div class="max-w-lg mx-auto grid grid-cols-3 h-16">
+        <button type="button" data-mobile-tab="home" class="mobile-tab-btn flex flex-col items-center justify-center gap-0.5 text-indigo-600 dark:text-indigo-400 font-extrabold text-[11px] transition">
+          <span class="text-lg leading-none">🏠</span>
+          <span>Home</span>
+        </button>
+        <button type="button" data-mobile-tab="rooms" class="mobile-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400 font-bold text-[11px] transition">
+          <span class="text-lg leading-none">🎮</span>
+          <span>Rooms</span>
+        </button>
+        <button type="button" data-mobile-tab="settings" class="mobile-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400 font-bold text-[11px] transition">
+          <span class="text-lg leading-none">⚙️</span>
+          <span>Settings</span>
+        </button>
+      </div>
+    </nav>
 
     <!-- Footer -->
     <footer class="border-t border-slate-200 dark:border-slate-800/80 py-4 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -307,52 +404,79 @@
     </div>
 
     <!-- Whole-Website Game Admin Center Modal -->
-    <div id="hubAdminModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[55] items-start justify-center pt-12 sm:pt-16 pb-8 px-3 sm:px-4 overflow-y-auto">
+    <div id="hubAdminModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[55] items-start justify-center pt-10 sm:pt-14 pb-8 px-3 sm:px-4 overflow-y-auto">
       <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-5 sm:p-6 max-w-2xl w-full border border-amber-500/40 space-y-4 my-auto sm:my-0">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <div class="flex items-center gap-2.5">
             <span class="text-2xl">👑</span>
             <div>
               <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Game Admin Center</h3>
-              <p id="hubAdminEmailLabel" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Verified Admin • Full Website Authority</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Unified Member Approvals, Moderation, Chat Surveillance &amp; System Settings</p>
             </div>
           </div>
           <button id="closeHubAdminModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center">&times;</button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button id="hubAdminJumpRoomsBtn" type="button" class="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-left transition">
-            <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">🏠 Create &amp; Manage Rooms</div>
-            <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">All games, Links, QR &amp; Kick players</div>
-          </button>
-          <button id="hubAdminModalHintToggle" type="button" class="p-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-left transition">
-            <div id="hubAdminModalHintTitle" class="text-xs font-extrabold text-amber-700 dark:text-amber-300">💡 Admin Hints: ON</div>
-            <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Show hint buttons across games</div>
-          </button>
+        <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/60 rounded-2xl flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">🛡️</span>
+            <div>
+              <span class="block text-xs font-bold text-emerald-800 dark:text-emerald-300">Admin Center Active</span>
+              <span id="hubAdminEmailLabel" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">Admin: admin11008@gmail.com</span>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 bg-emerald-600 text-white text-[10px] font-extrabold rounded-lg uppercase tracking-wider">Verified</span>
         </div>
 
+        <!-- 1. Auto New User Approval Toggle -->
+        <div class="p-4 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-2.5">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">⚡ Auto New User Approval</span>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">Newly registered users will be approved automatically</span>
+            </div>
+            <button type="button" id="hubToggleAutoApprovalBtn" class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none bg-emerald-600">
+              <span id="hubAutoApprovalThumb" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-5"></span>
+            </button>
+          </div>
+          <div id="hubAutoApprovalBadge" class="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-3 py-1.5 rounded-xl">
+            <span>🟢 Auto Approval is ON — New accounts can log in immediately</span>
+          </div>
+        </div>
+
+        <!-- 2. Players, Approvals & Moderation -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">🏆 Players &amp; Moderation (Remove Players)</span>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">👥 Players, Approvals &amp; Rankings Moderation</span>
             <button id="hubAdminRefreshPlayersBtn" type="button" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Refresh ↻</button>
           </div>
-          <div id="hubAdminPlayersList" class="max-h-56 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-2 text-xs">
+          <div id="hubAdminPlayersList" class="max-h-52 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-2 text-xs">
             <p class="text-center text-slate-400 py-4">Loading players...</p>
           </div>
         </div>
 
+        <!-- 3. Room Chat Folders (Surveillance) -->
         <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">💬 Saved Room Chat History</span>
-            <button id="hubAdminClearChatsBtn" type="button" class="text-[11px] font-bold text-rose-500 hover:underline">Clear History</button>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">📁 Room Chat Folders (Surveillance)</span>
+              <span id="hubAdminChatTotalCount" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 font-extrabold border border-indigo-500/30">0 messages</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="hubAdminRefreshChatsBtn" type="button" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Refresh ↻</button>
+              <button id="hubAdminClearChatsBtn" type="button" class="text-[10px] font-bold text-rose-500 px-2 py-0.5 bg-rose-500/10 rounded-lg">Clear All</button>
+            </div>
           </div>
-          <div id="hubAdminChatsList" class="max-h-40 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-1.5 text-xs">
+          <div id="hubAdminChatsList" class="max-h-56 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-2 text-xs">
             <p class="text-center text-slate-400 py-3">No saved chat history.</p>
           </div>
         </div>
 
-        <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
-          <a data-game-link="./wordsearch/" href="./wordsearch/" class="flex-1 text-center py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">🧩 Open Word Search (All 1000 Stages + Hints)</a>
+        <!-- 4. Actions -->
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <button id="hubAdminJumpRoomsBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold shadow transition">🏠 Game Rooms on Home Page (All Games)</button>
+          <a data-game-link="./wordsearch/" href="./wordsearch/" class="block w-full text-center py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow transition">🧩 Open Word Search (All 1000 Stages + Hints)</a>
+          <button id="hubAdminSignOutBtn" type="button" class="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-300 dark:border-slate-700 transition">Sign Out from Admin</button>
         </div>
       </div>
     </div>
@@ -441,52 +565,79 @@
     </div>
 
     <!-- Whole-Website Game Admin Center Modal -->
-    <div id="hubAdminModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[55] items-start justify-center pt-12 sm:pt-16 pb-8 px-3 sm:px-4 overflow-y-auto">
+    <div id="hubAdminModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[55] items-start justify-center pt-10 sm:pt-14 pb-8 px-3 sm:px-4 overflow-y-auto">
       <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-5 sm:p-6 max-w-2xl w-full border border-amber-500/40 space-y-4 my-auto sm:my-0">
         <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <div class="flex items-center gap-2.5">
             <span class="text-2xl">👑</span>
             <div>
               <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Game Admin Center</h3>
-              <p id="hubAdminEmailLabel" class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">Verified Admin • Full Website Authority</p>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Unified Member Approvals, Moderation, Chat Surveillance &amp; System Settings</p>
             </div>
           </div>
           <button id="closeHubAdminModalBtn" type="button" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center">&times;</button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button id="hubAdminJumpRoomsBtn" type="button" class="p-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-left transition">
-            <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">🏠 Create &amp; Manage Rooms</div>
-            <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">All games, Links, QR &amp; Kick players</div>
-          </button>
-          <button id="hubAdminModalHintToggle" type="button" class="p-3 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-left transition">
-            <div id="hubAdminModalHintTitle" class="text-xs font-extrabold text-amber-700 dark:text-amber-300">💡 Admin Hints: ON</div>
-            <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Show hint buttons across games</div>
-          </button>
+        <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800/60 rounded-2xl flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">🛡️</span>
+            <div>
+              <span class="block text-xs font-bold text-emerald-800 dark:text-emerald-300">Admin Center Active</span>
+              <span id="hubAdminEmailLabel" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">Admin: admin11008@gmail.com</span>
+            </div>
+          </div>
+          <span class="px-2.5 py-1 bg-emerald-600 text-white text-[10px] font-extrabold rounded-lg uppercase tracking-wider">Verified</span>
         </div>
 
+        <!-- 1. Auto New User Approval Toggle -->
+        <div class="p-4 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl space-y-2.5">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <span class="block text-xs font-bold text-slate-800 dark:text-slate-200">⚡ Auto New User Approval</span>
+              <span class="text-[11px] text-slate-500 dark:text-slate-400">Newly registered users will be approved automatically</span>
+            </div>
+            <button type="button" id="hubToggleAutoApprovalBtn" class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none bg-emerald-600">
+              <span id="hubAutoApprovalThumb" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-5"></span>
+            </button>
+          </div>
+          <div id="hubAutoApprovalBadge" class="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-3 py-1.5 rounded-xl">
+            <span>🟢 Auto Approval is ON — New accounts can log in immediately</span>
+          </div>
+        </div>
+
+        <!-- 2. Players, Approvals & Moderation -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">🏆 Players &amp; Moderation (Remove Players)</span>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">👥 Players, Approvals &amp; Rankings Moderation</span>
             <button id="hubAdminRefreshPlayersBtn" type="button" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Refresh ↻</button>
           </div>
-          <div id="hubAdminPlayersList" class="max-h-56 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-2 text-xs">
+          <div id="hubAdminPlayersList" class="max-h-52 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-2 text-xs">
             <p class="text-center text-slate-400 py-4">Loading players...</p>
           </div>
         </div>
 
+        <!-- 3. Room Chat Folders (Surveillance) -->
         <div class="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">💬 Saved Room Chat History</span>
-            <button id="hubAdminClearChatsBtn" type="button" class="text-[11px] font-bold text-rose-500 hover:underline">Clear History</button>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">📁 Room Chat Folders (Surveillance)</span>
+              <span id="hubAdminChatTotalCount" class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 font-extrabold border border-indigo-500/30">0 messages</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="hubAdminRefreshChatsBtn" type="button" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Refresh ↻</button>
+              <button id="hubAdminClearChatsBtn" type="button" class="text-[10px] font-bold text-rose-500 px-2 py-0.5 bg-rose-500/10 rounded-lg">Clear All</button>
+            </div>
           </div>
-          <div id="hubAdminChatsList" class="max-h-40 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-1.5 text-xs">
+          <div id="hubAdminChatsList" class="max-h-56 overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-2.5 space-y-2 text-xs">
             <p class="text-center text-slate-400 py-3">No saved chat history.</p>
           </div>
         </div>
 
-        <div class="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-2">
-          <a data-game-link="./wordsearch/" href="./wordsearch/" class="flex-1 text-center py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold transition">🧩 Open Word Search (All 1000 Stages + Hints)</a>
+        <!-- 4. Actions -->
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <button id="hubAdminJumpRoomsBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-extrabold shadow transition">🏠 Game Rooms on Home Page (All Games)</button>
+          <a data-game-link="./wordsearch/" href="./wordsearch/" class="block w-full text-center py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow transition">🧩 Open Word Search (All 1000 Stages + Hints)</a>
+          <button id="hubAdminSignOutBtn" type="button" class="w-full py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold border border-slate-300 dark:border-slate-700 transition">Sign Out from Admin</button>
         </div>
       </div>
     </div>
@@ -515,12 +666,74 @@
           el.setAttribute('href', resolveGameHref(el.getAttribute('data-game-link')));
         });
 
+        // Cute & Soft Web Audio UI Sound Engine
+        const GameSound = (function () {
+          let ctx = null;
+          function isEnabled() {
+            try { return localStorage.getItem('game_sounds_enabled') !== 'false'; } catch (e) { return true; }
+          }
+          function getCtx() {
+            if (!ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) ctx = new AC();
+            }
+            if (ctx && ctx.state === 'suspended') {
+              ctx.resume().catch(() => {});
+            }
+            return ctx;
+          }
+          function playTone(freqStart, freqEnd, durSec, gainVal, wave, delaySec) {
+            if (!isEnabled()) return;
+            try {
+              const c = getCtx();
+              if (!c) return;
+              const t0 = c.currentTime + (delaySec || 0);
+              const osc = c.createOscillator();
+              const g = c.createGain();
+              osc.type = wave || 'sine';
+              osc.frequency.setValueAtTime(freqStart, t0);
+              if (freqEnd && freqEnd !== freqStart) {
+                osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + durSec);
+              }
+              g.gain.setValueAtTime(0.0001, t0);
+              g.gain.linearRampToValueAtTime(gainVal || 0.06, t0 + 0.008);
+              g.gain.exponentialRampToValueAtTime(0.0001, t0 + durSec);
+              osc.connect(g);
+              g.connect(c.destination);
+              osc.start(t0);
+              osc.stop(t0 + durSec + 0.01);
+            } catch (e) {}
+          }
+          return {
+            isEnabled,
+            playClick: () => playTone(620, 880, 0.055, 0.055, 'sine', 0),
+            playTab: () => playTone(523.25, 783.99, 0.075, 0.06, 'sine', 0),
+            playToggle: (on) => playTone(on ? 587 : 440, on ? 880 : 330, 0.07, 0.06, 'sine', 0),
+            playSuccess: () => {
+              playTone(523.25, 523.25, 0.09, 0.065, 'triangle', 0);
+              playTone(659.25, 783.99, 0.14, 0.065, 'triangle', 0.08);
+            }
+          };
+        })();
+
+        document.addEventListener('click', (e) => {
+          const t = e.target && e.target.closest ? e.target.closest('button, a, summary') : null;
+          if (!t || t.id === 'settingsSoundToggleBtn') return;
+          GameSound.playClick();
+        }, true);
+
         // Theme toggle
+        function syncThemeUI() {
+          const isDark = document.documentElement.classList.contains('dark');
+          const lbl = document.getElementById('settingsThemeLabel');
+          if (lbl) lbl.textContent = isDark ? 'Dark Mode active' : 'Light Mode active';
+        }
         const themeBtn = document.getElementById('themeToggleBtn');
         if (themeBtn) {
           themeBtn.addEventListener('click', () => {
             const isDark = document.documentElement.classList.toggle('dark');
             try { localStorage.setItem('ws_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+            syncThemeUI();
           });
         }
 
@@ -656,7 +869,7 @@
           } catch (e) {}
         }
         function areAdminHintsEnabled() {
-          try { return localStorage.getItem('game_admin_hints_enabled') !== 'false'; } catch (e) { return true; }
+          return isHubAdminUser();
         }
 
         function loadGameUserChip() {
@@ -668,8 +881,7 @@
           const roleEl = document.getElementById('userChipRole');
           const adminBtn = document.getElementById('hubAdminBtn');
           const adminBuilder = document.getElementById('hubAdminRoomBuilder');
-          const adminHintToggleBtn = document.getElementById('hubAdminHintToggleBtn');
-          const adminHintBadge = document.getElementById('hubAdminHintStatusBadge');
+          const settingsAdminCard = document.getElementById('settingsAdminCard');
 
           const isAdmin = isHubAdminUser(user);
           if (adminBtn) {
@@ -677,15 +889,14 @@
             adminBtn.classList.toggle('inline-flex', isAdmin);
           }
           if (adminBuilder) adminBuilder.classList.toggle('hidden', !isAdmin);
-          const hintsOn = areAdminHintsEnabled();
-          if (adminHintToggleBtn) {
-            adminHintToggleBtn.classList.toggle('hidden', !isAdmin);
-            adminHintToggleBtn.textContent = hintsOn ? '💡 Admin Hints: ON' : '💡 Admin Hints: OFF';
-            adminHintToggleBtn.className = hintsOn
-              ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white shadow transition'
-              : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition';
-          }
-          if (adminHintBadge) adminHintBadge.classList.toggle('hidden', !(isAdmin && hintsOn));
+          if (settingsAdminCard) settingsAdminCard.classList.toggle('hidden', !isAdmin);
+
+          // Sync Settings profile card
+          const sAvatar = document.getElementById('settingsAvatar');
+          const sName = document.getElementById('settingsPlayerName');
+          const sMeta = document.getElementById('settingsPlayerMeta');
+          const sAuthBtn = document.getElementById('settingsAuthBtn');
+          const sEditBtn = document.getElementById('settingsEditNameBtn');
 
           if (user && user.name) {
             const name = user.name || 'Player';
@@ -709,6 +920,18 @@
               chip.classList.add('flex');
             }
             if (loginBtn) loginBtn.classList.add('hidden');
+
+            if (sAvatar) {
+              if (user.photoURL) {
+                sAvatar.innerHTML = `<img src="${user.photoURL}" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer" />`;
+              } else {
+                sAvatar.textContent = name.charAt(0).toUpperCase();
+              }
+            }
+            if (sName) sName.textContent = name;
+            if (sMeta) sMeta.textContent = roleLabel;
+            if (sAuthBtn) sAuthBtn.textContent = 'Logout';
+            if (sEditBtn) sEditBtn.classList.remove('hidden');
             return true;
           } else {
             if (chip) {
@@ -716,6 +939,11 @@
               chip.classList.remove('flex');
             }
             if (loginBtn) loginBtn.classList.remove('hidden');
+            if (sAvatar) sAvatar.textContent = 'P';
+            if (sName) sName.textContent = 'Guest';
+            if (sMeta) sMeta.textContent = 'Not signed in';
+            if (sAuthBtn) sAuthBtn.textContent = 'Sign In';
+            if (sEditBtn) sEditBtn.classList.add('hidden');
             return false;
           }
         }
@@ -1093,15 +1321,6 @@
           });
         }
 
-        // Whole-Website Admin Center Modal
-        const hubAdminModal = document.getElementById('hubAdminModal');
-        const hubAdminBtn = document.getElementById('hubAdminBtn');
-        const closeHubAdminModalBtn = document.getElementById('closeHubAdminModalBtn');
-        const hubAdminJumpRoomsBtn = document.getElementById('hubAdminJumpRoomsBtn');
-        const hubAdminModalHintToggle = document.getElementById('hubAdminModalHintToggle');
-        const hubAdminRefreshPlayersBtn = document.getElementById('hubAdminRefreshPlayersBtn');
-        const hubAdminClearChatsBtn = document.getElementById('hubAdminClearChatsBtn');
-
         function escapeHubHtml(str) {
           return String(str || '')
             .replace(/&/g, '&amp;')
@@ -1216,42 +1435,123 @@
           }
         }
 
+        // Whole-Website Admin Center Modal (Unified Approvals, Players, Surveillance Chats, Rooms)
+        const hubAdminModal = document.getElementById('hubAdminModal');
+        const hubAdminBtn = document.getElementById('hubAdminBtn');
+        const closeHubAdminModalBtn = document.getElementById('closeHubAdminModalBtn');
+        const hubAdminJumpRoomsBtn = document.getElementById('hubAdminJumpRoomsBtn');
+        const hubAdminRefreshPlayersBtn = document.getElementById('hubAdminRefreshPlayersBtn');
+        const hubAdminRefreshChatsBtn = document.getElementById('hubAdminRefreshChatsBtn');
+        const hubAdminClearChatsBtn = document.getElementById('hubAdminClearChatsBtn');
+        const hubToggleAutoApprovalBtn = document.getElementById('hubToggleAutoApprovalBtn');
+        const hubAdminSignOutBtn = document.getElementById('hubAdminSignOutBtn');
+
+        function isAutoApprovalOn() {
+          try { return localStorage.getItem('game_auto_approve_users') !== 'false'; } catch (e) { return true; }
+        }
+        function renderAutoApprovalUI() {
+          const on = isAutoApprovalOn();
+          const btn = document.getElementById('hubToggleAutoApprovalBtn');
+          const thumb = document.getElementById('hubAutoApprovalThumb');
+          const badge = document.getElementById('hubAutoApprovalBadge');
+          if (btn) btn.className = `relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${on ? 'bg-emerald-600' : 'bg-slate-400'}`;
+          if (thumb) thumb.className = `pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${on ? 'translate-x-5' : 'translate-x-0'}`;
+          if (badge) {
+            badge.className = on
+              ? 'flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 px-3 py-1.5 rounded-xl'
+              : 'flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950/60 px-3 py-1.5 rounded-xl';
+            badge.innerHTML = on
+              ? '<span>🟢 Auto Approval is ON — New accounts can log in immediately</span>'
+              : '<span>🟡 Manual Review Mode — Admin can review or remove players below</span>';
+          }
+        }
+        if (hubToggleAutoApprovalBtn) {
+          hubToggleAutoApprovalBtn.addEventListener('click', () => {
+            const next = !isAutoApprovalOn();
+            try { localStorage.setItem('game_auto_approve_users', next ? 'true' : 'false'); } catch (e) {}
+            GameSound.playToggle(next);
+            renderAutoApprovalUI();
+          });
+        }
+
         function loadAdminChatsList() {
           const el = document.getElementById('hubAdminChatsList');
+          const countEl = document.getElementById('hubAdminChatTotalCount');
           if (!el) return;
           try {
-            const raw = JSON.parse(localStorage.getItem('sni_ws_admin_all_chats') || '{}');
-            const rooms = Object.values(raw || {});
-            if (!rooms.length) {
-              el.innerHTML = '<p class="text-center text-slate-400 py-3">No saved chat history on this device.</p>';
+            const raw = JSON.parse(localStorage.getItem('sni_ws_admin_all_chats') || '[]');
+            const chats = Array.isArray(raw) ? raw : Object.values(raw || {});
+            if (countEl) countEl.textContent = `${chats.length} messages`;
+            if (!chats.length) {
+              el.innerHTML = `
+                <div class="p-4 text-center text-slate-400">
+                  <div class="text-xl mb-1">📁</div>
+                  <p class="text-xs font-semibold">No multiplayer chat history recorded yet.</p>
+                </div>`;
               return;
             }
-            el.innerHTML = rooms.map((r) => `
-              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2">
-                <div class="font-bold text-slate-800 dark:text-slate-100">${escapeHubHtml(r.roomName || r.roomId || 'Room')}</div>
-                <div class="text-[10px] text-slate-500">${(r.messages || []).length} messages</div>
-              </div>
-            `).join('');
+            const roomMap = {};
+            chats.forEach((c) => {
+              const rId = c.roomId || 'lobby';
+              if (!roomMap[rId]) roomMap[rId] = { roomId: rId, mode: c.mode || 'game', messages: [], lastTimestamp: c.timestamp || 0, players: new Set() };
+              roomMap[rId].messages.push(c);
+              if (c.timestamp && c.timestamp > roomMap[rId].lastTimestamp) roomMap[rId].lastTimestamp = c.timestamp;
+              if (c.senderName) roomMap[rId].players.add(c.senderName);
+            });
+            const rooms = Object.values(roomMap).sort((a, b) => b.lastTimestamp - a.lastTimestamp);
+            el.innerHTML = rooms.map((room) => {
+              const msgsHtml = room.messages.map((m) => `
+                <div class="py-1 px-1.5 rounded flex items-start justify-between gap-2 text-[11px] border-b border-slate-200/50 dark:border-slate-700/40 last:border-0">
+                  <div class="min-w-0 flex-1">
+                    <span class="font-bold text-slate-800 dark:text-slate-200">${escapeHubHtml(m.senderName || 'Player')}</span>
+                    <div class="text-slate-600 dark:text-slate-300 break-words">${escapeHubHtml(m.text || '')}</div>
+                  </div>
+                  <button type="button" data-del-chat-msg="${escapeHubHtml(m.id)}" class="text-rose-500 text-[11px] px-1">🗑️</button>
+                </div>
+              `).join('');
+              return `
+                <details class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                  <summary class="cursor-pointer p-2.5 flex items-center justify-between gap-2 select-none">
+                    <div class="min-w-0">
+                      <span class="font-bold text-xs text-slate-900 dark:text-slate-100 font-mono">📁 ${escapeHubHtml(room.roomId)}</span>
+                      <span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-500 font-bold">${room.messages.length} msgs</span>
+                    </div>
+                    <button type="button" data-del-chat-folder="${escapeHubHtml(room.roomId)}" class="text-rose-500 text-[10px] font-bold px-2 py-0.5 rounded hover:bg-rose-500/10">🗑️ Folder</button>
+                  </summary>
+                  <div class="p-2 border-t border-slate-200 dark:border-slate-700 max-h-44 overflow-y-auto space-y-1">${msgsHtml}</div>
+                </details>
+              `;
+            }).join('');
+
+            el.querySelectorAll('[data-del-chat-folder]').forEach((b) => {
+              b.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                const rid = b.getAttribute('data-del-chat-folder');
+                const next = chats.filter((c) => (c.roomId || 'lobby') !== rid);
+                localStorage.setItem('sni_ws_admin_all_chats', JSON.stringify(next));
+                loadAdminChatsList();
+              });
+            });
+            el.querySelectorAll('[data-del-chat-msg]').forEach((b) => {
+              b.addEventListener('click', () => {
+                const mid = b.getAttribute('data-del-chat-msg');
+                const next = chats.filter((c) => String(c.id) !== String(mid));
+                localStorage.setItem('sni_ws_admin_all_chats', JSON.stringify(next));
+                loadAdminChatsList();
+              });
+            });
           } catch (e) {
             el.innerHTML = '<p class="text-center text-slate-400 py-3">No saved chat history.</p>';
           }
-        }
-
-        function toggleAdminHintsSetting() {
-          const next = !areAdminHintsEnabled();
-          try { localStorage.setItem('game_admin_hints_enabled', next ? 'true' : 'false'); } catch (e) {}
-          const modalTitle = document.getElementById('hubAdminModalHintTitle');
-          if (modalTitle) modalTitle.textContent = next ? '💡 Admin Hints: ON' : '💡 Admin Hints: OFF';
-          loadGameUserChip();
         }
 
         function openHubAdminModal() {
           if (!isHubAdminUser()) return;
           const user = getStoredGameUser();
           const emailLabel = document.getElementById('hubAdminEmailLabel');
-          if (emailLabel) emailLabel.textContent = `Verified Admin (${user?.email || 'admin11008@gmail.com'}) • Full Website Authority`;
-          const modalTitle = document.getElementById('hubAdminModalHintTitle');
-          if (modalTitle) modalTitle.textContent = areAdminHintsEnabled() ? '💡 Admin Hints: ON' : '💡 Admin Hints: OFF';
+          if (emailLabel) emailLabel.textContent = `Admin: ${user?.email || 'admin11008@gmail.com'}`;
+          renderAutoApprovalUI();
           loadAdminPlayersList();
           loadAdminChatsList();
           if (hubAdminModal) {
@@ -1273,22 +1573,33 @@
           });
         }
         if (hubAdminRefreshPlayersBtn) hubAdminRefreshPlayersBtn.addEventListener('click', loadAdminPlayersList);
-        if (hubAdminModalHintToggle) hubAdminModalHintToggle.addEventListener('click', toggleAdminHintsSetting);
-        const hubAdminHintToggleBtn = document.getElementById('hubAdminHintToggleBtn');
-        if (hubAdminHintToggleBtn) hubAdminHintToggleBtn.addEventListener('click', toggleAdminHintsSetting);
+        if (hubAdminRefreshChatsBtn) hubAdminRefreshChatsBtn.addEventListener('click', loadAdminChatsList);
         if (hubAdminJumpRoomsBtn) {
           hubAdminJumpRoomsBtn.addEventListener('click', () => {
             closeHubAdminModal();
-            const sec = document.getElementById('homeRoomsSection');
-            if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+            if (window.innerWidth < 1024) {
+              setActiveMobileTab('rooms');
+            } else {
+              const sec = document.getElementById('homeRoomsSection');
+              if (sec) sec.scrollIntoView({ behavior: 'smooth' });
+            }
           });
         }
         if (hubAdminClearChatsBtn) {
           hubAdminClearChatsBtn.addEventListener('click', () => {
-            if (!confirm('Clear saved room chat history on this device?')) return;
+            if (!confirm('Clear all saved room chat history?')) return;
             try { localStorage.removeItem('sni_ws_admin_all_chats'); } catch (e) {}
             loadAdminChatsList();
           });
+        }
+        if (hubAdminSignOutBtn) {
+          hubAdminSignOutBtn.addEventListener('click', () => {
+            closeHubAdminModal();
+            if (hubLogoutBtn) hubLogoutBtn.click();
+          });
+        }
+        if (window.location.hash === '#homeAdmin' && isHubAdminUser()) {
+          setTimeout(openHubAdminModal, 120);
         }
 
         // Render games grid
@@ -1890,6 +2201,12 @@
           try { localStorage.setItem('game_app_installed', '1'); } catch (e) {}
           if (installBtn) installBtn.classList.add('hidden');
           if (installBanner) installBanner.classList.add('hidden');
+          const sInstallBtn = document.getElementById('settingsInstallBtn');
+          const sInstalledBadge = document.getElementById('settingsInstalledBadge');
+          const sInstallText = document.getElementById('settingsInstallStatusText');
+          if (sInstallBtn) sInstallBtn.classList.add('hidden');
+          if (sInstalledBadge) sInstalledBadge.classList.remove('hidden');
+          if (sInstallText) sInstallText.textContent = 'App is installed on this device.';
         }
         function isBannerRecentlyDismissed() {
           try {
@@ -1997,6 +2314,116 @@
         if (dismissBtn) dismissBtn.addEventListener('click', dismissBanner);
         if (closeXBtn) closeXBtn.addEventListener('click', dismissBanner);
         if (markInstalledBtn) markInstalledBtn.addEventListener('click', markAppInstalled);
+
+        // Mobile & Tablet App Tabs (Home / Rooms / Settings) + Settings Controls
+        const homeTabView = document.getElementById('homeTabView');
+        const homeRoomsSection = document.getElementById('homeRoomsSection');
+        const homeSettingsSection = document.getElementById('homeSettingsSection');
+        const mobileTabBtns = document.querySelectorAll('.mobile-tab-btn');
+        const desktopSettingsBtn = document.getElementById('desktopSettingsBtn');
+        const closeDesktopSettingsBtn = document.getElementById('closeDesktopSettingsBtn');
+        let activeMobileTab = 'home';
+
+        function setActiveMobileTab(tab) {
+          activeMobileTab = tab || 'home';
+          const isMobileOrTablet = window.innerWidth < 1024;
+          mobileTabBtns.forEach((b) => {
+            const isSel = b.getAttribute('data-mobile-tab') === activeMobileTab;
+            b.className = isSel
+              ? 'mobile-tab-btn flex flex-col items-center justify-center gap-0.5 text-indigo-600 dark:text-indigo-400 font-extrabold text-[11px] transition'
+              : 'mobile-tab-btn flex flex-col items-center justify-center gap-0.5 text-slate-500 dark:text-slate-400 font-bold text-[11px] transition';
+          });
+          if (isMobileOrTablet) {
+            if (homeTabView) homeTabView.classList.toggle('hidden', activeMobileTab !== 'home');
+            if (homeRoomsSection) homeRoomsSection.classList.toggle('hidden', activeMobileTab !== 'rooms');
+            if (homeSettingsSection) {
+              homeSettingsSection.classList.remove('fixed', 'inset-0', 'z-50', 'm-auto', 'max-w-2xl', 'h-fit', 'max-h-[90vh]', 'overflow-y-auto');
+              homeSettingsSection.classList.toggle('hidden', activeMobileTab !== 'settings');
+            }
+            if (closeDesktopSettingsBtn) closeDesktopSettingsBtn.classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else {
+            if (homeTabView) homeTabView.classList.remove('hidden');
+            if (homeRoomsSection) homeRoomsSection.classList.remove('hidden');
+            if (homeSettingsSection && !homeSettingsSection.classList.contains('fixed')) {
+              homeSettingsSection.classList.add('hidden');
+            }
+          }
+        }
+
+        mobileTabBtns.forEach((b) => {
+          b.addEventListener('click', () => {
+            GameSound.playTab();
+            setActiveMobileTab(b.getAttribute('data-mobile-tab'));
+          });
+        });
+
+        if (window.location.hash === '#homeRoomsSection' && window.innerWidth < 1024) {
+          setActiveMobileTab('rooms');
+        } else {
+          setActiveMobileTab('home');
+        }
+        window.addEventListener('resize', () => setActiveMobileTab(activeMobileTab));
+
+        if (desktopSettingsBtn && homeSettingsSection) {
+          desktopSettingsBtn.addEventListener('click', () => {
+            homeSettingsSection.classList.remove('hidden');
+            homeSettingsSection.classList.add('fixed', 'inset-x-4', 'top-20', 'z-50', 'mx-auto', 'max-w-2xl', 'max-h-[82vh]', 'overflow-y-auto', 'shadow-2xl');
+            if (closeDesktopSettingsBtn) {
+              closeDesktopSettingsBtn.classList.remove('hidden');
+              closeDesktopSettingsBtn.classList.add('flex');
+            }
+          });
+        }
+        if (closeDesktopSettingsBtn && homeSettingsSection) {
+          closeDesktopSettingsBtn.addEventListener('click', () => {
+            homeSettingsSection.classList.add('hidden');
+            homeSettingsSection.classList.remove('fixed', 'inset-x-4', 'top-20', 'z-50', 'mx-auto', 'max-w-2xl', 'max-h-[82vh]', 'overflow-y-auto', 'shadow-2xl');
+          });
+        }
+
+        const settingsEditNameBtn = document.getElementById('settingsEditNameBtn');
+        const settingsInstallBtn = document.getElementById('settingsInstallBtn');
+        const settingsSoundToggleBtn = document.getElementById('settingsSoundToggleBtn');
+        const settingsSoundThumb = document.getElementById('settingsSoundThumb');
+        const settingsThemeToggleBtn = document.getElementById('settingsThemeToggleBtn');
+        const settingsAuthBtn = document.getElementById('settingsAuthBtn');
+        const settingsOpenAdminBtn = document.getElementById('settingsOpenAdminBtn');
+
+        function syncSettingsSoundUI() {
+          const on = GameSound.isEnabled();
+          if (settingsSoundToggleBtn) {
+            settingsSoundToggleBtn.className = `relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${on ? 'bg-emerald-600' : 'bg-slate-400'}`;
+          }
+          if (settingsSoundThumb) {
+            settingsSoundThumb.className = `pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow transition ${on ? 'translate-x-5' : 'translate-x-0'}`;
+          }
+        }
+        syncSettingsSoundUI();
+        syncThemeUI();
+        if (isStandalone || isAppMarkedInstalled()) markAppInstalled();
+
+        if (settingsSoundToggleBtn) {
+          settingsSoundToggleBtn.addEventListener('click', () => {
+            const next = !GameSound.isEnabled();
+            try { localStorage.setItem('game_sounds_enabled', next ? 'true' : 'false'); } catch (e) {}
+            syncSettingsSoundUI();
+            if (next) GameSound.playSuccess();
+          });
+        }
+        if (settingsEditNameBtn) settingsEditNameBtn.addEventListener('click', openEditNicknameModal);
+        if (settingsInstallBtn) settingsInstallBtn.addEventListener('click', triggerInstall);
+        if (settingsThemeToggleBtn && themeBtn) settingsThemeToggleBtn.addEventListener('click', () => themeBtn.click());
+        if (settingsOpenAdminBtn) settingsOpenAdminBtn.addEventListener('click', openHubAdminModal);
+        if (settingsAuthBtn) {
+          settingsAuthBtn.addEventListener('click', () => {
+            if (getStoredGameUser()) {
+              if (hubLogoutBtn) hubLogoutBtn.click();
+            } else {
+              openHubAuthModal();
+            }
+          });
+        }
       })();
     </script>
 </body>
