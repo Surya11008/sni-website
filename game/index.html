@@ -1301,12 +1301,14 @@
           if (!listEl) return;
           listEl.innerHTML = '<p class="text-center text-slate-400 py-4">Loading players...</p>';
           try {
-            const [playersRes, lbRes] = await Promise.all([
+            const [playersRes, lbRes, bqLbRes] = await Promise.all([
               fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null),
-              fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null)
+              fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null),
+              fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/biblequiz_leaderboard?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null)
             ]);
             const playersData = playersRes && playersRes.ok ? await playersRes.json() : {};
             const lbData = lbRes && lbRes.ok ? await lbRes.json() : {};
+            const bqLbData = bqLbRes && bqLbRes.ok ? await bqLbRes.json() : {};
             let removed = [];
             try { removed = JSON.parse(localStorage.getItem('word_search_removed_players') || '[]'); } catch (e) {}
 
@@ -1315,11 +1317,13 @@
               const f = d.fields || {};
               const id = f.identifier?.stringValue || d.name.split('/').pop();
               if (!id || removed.includes(id.toLowerCase())) return;
-              map.set(id.toLowerCase(), {
+              map.set('ws_' + id.toLowerCase(), {
+                keyType: 'ws',
                 id,
                 docId: d.name.split('/').pop(),
                 name: f.name?.stringValue || id,
                 email: '',
+                gameLabel: 'Word Search',
                 maxStage: parseInt(f.maxStage?.integerValue || '1', 10) || 1
               });
             });
@@ -1327,13 +1331,30 @@
               const f = d.fields || {};
               const id = f.identifier?.stringValue || d.name.split('/').pop();
               if (!id || removed.includes(id.toLowerCase())) return;
-              const prev = map.get(id.toLowerCase());
-              map.set(id.toLowerCase(), {
+              const prev = map.get('ws_' + id.toLowerCase());
+              map.set('ws_' + id.toLowerCase(), {
+                keyType: 'ws',
                 id,
                 docId: d.name.split('/').pop(),
                 name: f.name?.stringValue || prev?.name || id,
                 email: f.email?.stringValue || '',
+                gameLabel: 'Word Search',
                 maxStage: Math.max(parseInt(f.maxStage?.integerValue || '1', 10) || 1, prev?.maxStage || 1)
+              });
+            });
+            (bqLbData.documents || []).forEach((d) => {
+              const f = d.fields || {};
+              const docId = d.name.split('/').pop();
+              if (!docId) return;
+              map.set('bq_' + docId.toLowerCase(), {
+                keyType: 'bq',
+                id: docId,
+                docId,
+                name: f.name?.stringValue || docId,
+                email: '',
+                gameLabel: 'Bible Quiz',
+                maxStage: parseInt(f.highestStage?.integerValue || '1', 10) || 1,
+                solvedCount: parseInt(f.solvedCount?.integerValue || '0', 10) || 0
               });
             });
 
@@ -1345,14 +1366,34 @@
             listEl.innerHTML = players.map((p, idx) => `
               <div class="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2">
                 <div class="min-w-0">
-                  <div class="font-bold text-slate-800 dark:text-slate-100 truncate">#${idx + 1} ${escapeHubHtml(p.name)}</div>
-                  <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHubHtml(p.email || p.id)} &bull; Stage ${p.maxStage}</div>
+                  <div class="font-bold text-slate-800 dark:text-slate-100 truncate">#${idx + 1} ${escapeHubHtml(p.name)} <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-500 dark:text-indigo-300 font-bold">${escapeHubHtml(p.gameLabel)}</span></div>
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${escapeHubHtml(p.email || p.id)} &bull; Stage ${p.maxStage}${p.keyType === 'bq' ? ` (${p.solvedCount || 0} solved)` : ''}</div>
                 </div>
-                ${isAdminEmail(p.email) ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 text-[10px] font-bold">Admin</span>' : `
+                ${p.keyType === 'bq' ? `
+                  <button type="button" data-admin-remove-bq="${escapeHubHtml(p.docId)}" data-admin-remove-name="${escapeHubHtml(p.name)}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition whitespace-nowrap">✕ Remove</button>
+                ` : (isAdminEmail(p.email) ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 text-[10px] font-bold">Admin</span>' : `
                   <button type="button" data-admin-remove-player="${escapeHubHtml(p.id)}" data-admin-remove-doc="${escapeHubHtml(p.docId)}" data-admin-remove-name="${escapeHubHtml(p.name)}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold transition whitespace-nowrap">✕ Remove</button>
-                `}
+                `)}
               </div>
             `).join('');
+
+            listEl.querySelectorAll('[data-admin-remove-bq]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                if (!isHubAdminUser()) return;
+                const docId = btn.getAttribute('data-admin-remove-bq');
+                const pname = btn.getAttribute('data-admin-remove-name') || docId;
+                if (!confirm(`Remove "${pname}" from Bible Quiz rankings? (They will appear again if they play again.)`)) return;
+                btn.disabled = true;
+                btn.textContent = 'Removing...';
+                try {
+                  await fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/biblequiz_leaderboard/${encodeURIComponent(docId)}?key=${FIREBASE_API_KEY}`, { method: 'DELETE' });
+                  loadAdminPlayersList();
+                } catch (e) {
+                  btn.disabled = false;
+                  btn.textContent = '✕ Remove';
+                }
+              });
+            });
 
             listEl.querySelectorAll('[data-admin-remove-player]').forEach((btn) => {
               btn.addEventListener('click', async () => {

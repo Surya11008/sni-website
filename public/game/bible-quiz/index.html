@@ -364,6 +364,7 @@
               <th class="py-2 px-2">Player</th>
               <th class="py-2 px-2">Highest Stage</th>
               <th class="py-2 px-2 text-right">Solved</th>
+              <th id="ranksAdminActionCol" class="py-2 px-2 text-right hidden">Action</th>
             </tr>
           </thead>
           <tbody id="ranksTableBody" class="divide-y divide-slate-800/80"></tbody>
@@ -827,7 +828,7 @@
           }
         };
         try {
-          await fetch(`${FS_PROJECT_BASE}/biblequiz_leaderboard/${docId}`, {
+          await fetch(`${FS_PROJECT_BASE}/biblequiz_leaderboard/${docId}?key=${FIREBASE_API_KEY}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -1398,18 +1399,24 @@
         document.getElementById('adminAnswersModal').classList.remove('hidden');
       }
 
-      // Rankings Modal
+      // Rankings Modal (with Admin-only Remove button; removed players reappear if they play again)
       async function openRanksModal() {
         playClickSound();
         document.getElementById('ranksModal').classList.remove('hidden');
+        const admin = isAdminUser();
+        const actionCol = document.getElementById('ranksAdminActionCol');
+        if (actionCol) actionCol.classList.toggle('hidden', !admin);
+        const colSpan = admin ? 5 : 4;
+
         const tbody = document.getElementById('ranksTableBody');
-        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Loading rankings...</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-6 text-center text-slate-400">Loading rankings...</td></tr>`;
         try {
-          const res = await fetch(`${FS_PROJECT_BASE}/biblequiz_leaderboard?pageSize=50`);
+          const res = await fetch(`${FS_PROJECT_BASE}/biblequiz_leaderboard?pageSize=100&key=${FIREBASE_API_KEY}`);
           const data = await res.json();
           const rows = (data.documents || []).map((doc) => {
             const f = doc.fields || {};
             return {
+              docId: doc.name.split('/').pop(),
               name: f.name?.stringValue || 'Player',
               highestStage: parseInt(f.highestStage?.integerValue || '1', 10) || 1,
               solvedCount: parseInt(f.solvedCount?.integerValue || '0', 10) || 0,
@@ -1417,7 +1424,7 @@
           }).sort((a, b) => b.highestStage - a.highestStage || b.solvedCount - a.solvedCount);
 
           if (!rows.length) {
-            tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">No cloud rankings yet. Complete Stage 1 to lead!</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-6 text-center text-slate-400">No cloud rankings yet. Complete Stage 1 to lead!</td></tr>`;
             return;
           }
           tbody.innerHTML = rows.map((r, i) => `
@@ -1426,10 +1433,47 @@
               <td class="py-2.5 px-2 font-bold text-white">${escapeHtml(r.name)}</td>
               <td class="py-2.5 px-2 font-extrabold text-violet-300">Stage ${r.highestStage}</td>
               <td class="py-2.5 px-2 text-right font-bold text-emerald-400">${r.solvedCount}</td>
+              ${admin ? `
+                <td class="py-2.5 px-2 text-right">
+                  <button type="button" data-remove-rank-id="${escapeHtml(r.docId)}" data-remove-rank-name="${escapeHtml(r.name)}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-extrabold transition">✕ Remove</button>
+                </td>
+              ` : ''}
             </tr>
           `).join('');
+
+          if (admin) {
+            tbody.querySelectorAll('[data-remove-rank-id]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                if (!isAdminUser()) return;
+                const docId = btn.getAttribute('data-remove-rank-id');
+                const pname = btn.getAttribute('data-remove-rank-name') || 'Player';
+                if (!confirm(`Remove "${pname}" from Bible Quiz Rankings? (If they play again, they will appear again.)`)) return;
+                btn.disabled = true;
+                btn.textContent = '...';
+                playClickSound();
+                try {
+                  const delRes = await fetch(`${FS_PROJECT_BASE}/biblequiz_leaderboard/${encodeURIComponent(docId)}?key=${FIREBASE_API_KEY}`, {
+                    method: 'DELETE'
+                  });
+                  if (delRes.ok) {
+                    const tr = btn.closest('tr');
+                    if (tr) tr.remove();
+                    if (!tbody.querySelector('tr')) {
+                      tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-6 text-center text-slate-400">No cloud rankings yet. Complete Stage 1 to lead!</td></tr>`;
+                    }
+                  } else {
+                    btn.disabled = false;
+                    btn.textContent = '✕ Remove';
+                  }
+                } catch (err) {
+                  btn.disabled = false;
+                  btn.textContent = '✕ Remove';
+                }
+              });
+            });
+          }
         } catch (e) {
-          tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Unable to load cloud rankings right now.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-6 text-center text-slate-400">Unable to load cloud rankings right now.</td></tr>`;
         }
       }
 
