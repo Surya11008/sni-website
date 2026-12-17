@@ -1,4 +1,18 @@
 {
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "SNI",
+        "supportEmail": "gemini.mee01@gmail.com",
+        "authorizedRedirectUris": [
+          "https://sni-org-in.firebaseapp.com/__/auth/handler",
+          "https://sni-org-in.web.app/__/auth/handler",
+          "https://sni.org.in/__/auth/handler"
+        ]
+      }
+    }
+  },
   "firestore": {
     "rules": "firestore.rules"
   },
