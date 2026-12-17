@@ -250,6 +250,24 @@ export default function AdminPanel() {
     );
   }, [filteredPortalCategories]);
 
+  // Filtered Services & Portals for the All Portal Navigation Pages section
+  const filteredPagesServices = useMemo(() => {
+    if (pageCategoryFilter !== 'all' && pageCategoryFilter !== 'services_portals') {
+      return [];
+    }
+    const search = pageSearchTerm.trim().toLowerCase();
+    if (!search) return ECOSYSTEM_APPS;
+    if ('services & portals'.includes(search) || 'portals'.includes(search) || 'services'.includes(search)) {
+      return ECOSYSTEM_APPS;
+    }
+    return ECOSYSTEM_APPS.filter(
+      (app) =>
+        (app.name || '').toLowerCase().includes(search) ||
+        (app.slug || '').toLowerCase().includes(search) ||
+        (app.standaloneUrl || '').toLowerCase().includes(search)
+    );
+  }, [pageSearchTerm, pageCategoryFilter]);
+
   // Search & Accordion expansion state for role permissions modal
   const [rolePermSearch, setRolePermSearch] = useState('');
   const [roleExpandedCats, setRoleExpandedCats] = useState({});
@@ -1323,6 +1341,149 @@ export default function AdminPanel() {
     });
   };
 
+  const isRolePermittedForService = (role, serviceSlug) => {
+    const allowed = Array.isArray(role?.allowedCategories) ? role.allowedCategories : ['*'];
+    if (allowed.includes('*') || allowed.includes('service:*')) return true;
+    return allowed.includes(`service:${serviceSlug}`);
+  };
+
+  const getAllowedRoleIdsForService = (serviceSlug) =>
+    rolesList.filter((r) => isRolePermittedForService(r, serviceSlug)).map((r) => r.id);
+
+  const computeUpdatedAllowedCategoriesForService = (
+    currentRaw,
+    serviceSlug,
+    checked,
+    structure = fullPortalStructure
+  ) => {
+    const key = `service:${serviceSlug}`;
+    let current = Array.isArray(currentRaw) ? [...currentRaw] : ['*'];
+    if (current.includes('*')) {
+      if (checked) return ['*'];
+      current = getAllPortalIdentifiers(structure);
+    }
+    if (current.includes('service:*')) {
+      current = Array.from(
+        new Set([
+          ...current.filter((x) => x !== 'service:*'),
+          ...ECOSYSTEM_APPS.map((app) => `service:${app.slug}`),
+        ])
+      );
+    }
+    if (checked) {
+      current = Array.from(new Set([...current, key]));
+    } else {
+      current = current.filter((x) => x !== key && x !== 'service:*' && x !== '*');
+    }
+    if (areAllPermissionsSelected(current, structure)) {
+      return ['*'];
+    }
+    return Array.from(new Set(current));
+  };
+
+  const syncServiceRolesToFirestore = async (
+    serviceSlug,
+    selectedRoleIds,
+    structure = fullPortalStructure
+  ) => {
+    const selectedSet = new Set(getRoleSelectionArray(selectedRoleIds));
+    const updates = [];
+    for (const role of rolesList) {
+      const currentAllowed = Array.isArray(role.allowedCategories) ? role.allowedCategories : ['*'];
+      const shouldAllow = selectedSet.has(role.id);
+      const nextAllowed = computeUpdatedAllowedCategoriesForService(
+        currentAllowed,
+        serviceSlug,
+        shouldAllow,
+        structure
+      );
+      if (!samePermissionSet(currentAllowed, nextAllowed)) {
+        updates.push(persistRoleAllowedCategories(role, nextAllowed));
+      }
+    }
+    if (updates.length > 0) {
+      await Promise.all(updates);
+      await fetchRoles();
+    }
+  };
+
+  const syncAllServicesRolesToFirestore = async (
+    selectedRoleIds,
+    partialRoleIds = [],
+    structure = fullPortalStructure
+  ) => {
+    const allServiceKeys = ECOSYSTEM_APPS.map((app) => `service:${app.slug}`);
+    const serviceKeySet = new Set(['service:*', ...allServiceKeys]);
+    const selectedSet = new Set(selectedRoleIds || []);
+    const partialSet = new Set(partialRoleIds || []);
+    const updates = [];
+
+    for (const role of rolesList) {
+      if (partialSet.has(role.id)) continue;
+      const currentAllowed = Array.isArray(role.allowedCategories) ? role.allowedCategories : ['*'];
+      let nextAllowed = [...currentAllowed];
+      if (selectedSet.has(role.id)) {
+        if (!currentAllowed.includes('*') && !currentAllowed.includes('service:*')) {
+          nextAllowed = Array.from(new Set([...currentAllowed, ...allServiceKeys]));
+          if (areAllPermissionsSelected(nextAllowed, structure)) {
+            nextAllowed = ['*'];
+          }
+        }
+      } else {
+        if (nextAllowed.includes('*')) {
+          nextAllowed = getAllPortalIdentifiers(structure);
+        }
+        nextAllowed = nextAllowed.filter((x) => !serviceKeySet.has(x) && x !== '*');
+      }
+      if (!samePermissionSet(currentAllowed, nextAllowed)) {
+        updates.push(persistRoleAllowedCategories(role, nextAllowed));
+      }
+    }
+    if (updates.length > 0) {
+      await Promise.all(updates);
+      await fetchRoles();
+    }
+  };
+
+  const handleOpenServiceRoleModal = (app) => {
+    setRoleAccessSearch('');
+    setRoleAccessTarget({
+      type: 'service',
+      serviceSlug: app.slug,
+      pageTitle: app.name,
+      subtitle: `/app/${app.slug}${app.isExternalHost && app.standaloneUrl ? ` · ${app.standaloneUrl.replace(/^https?:\/\//, '')}` : ''}`,
+      selectedRoleIds: getAllowedRoleIdsForService(app.slug),
+      partialRoleIds: [],
+      saving: false,
+    });
+  };
+
+  const handleOpenServicesGroupRoleModal = () => {
+    const fullIds = [];
+    const partialIds = [];
+    rolesList.forEach((role) => {
+      const allowedCount = ECOSYSTEM_APPS.filter((app) =>
+        isRolePermittedForService(role, app.slug)
+      ).length;
+      if (ECOSYSTEM_APPS.length === 0) {
+        fullIds.push(role.id);
+      } else if (allowedCount === ECOSYSTEM_APPS.length) {
+        fullIds.push(role.id);
+      } else if (allowedCount > 0) {
+        partialIds.push(role.id);
+      }
+    });
+    setRoleAccessSearch('');
+    setRoleAccessTarget({
+      type: 'services_group',
+      categoryTitle: 'Services & Portals',
+      pageCount: ECOSYSTEM_APPS.length,
+      selectedRoleIds: fullIds,
+      partialRoleIds: partialIds,
+      saving: false,
+    });
+  };
+
   const handleSaveRoleAccessModal = async () => {
     if (!roleAccessTarget) return;
     setRoleAccessTarget((prev) => (prev ? { ...prev, saving: true } : prev));
@@ -1336,6 +1497,24 @@ export default function AdminPanel() {
         showFeedback(
           'success',
           `Role access for "${roleAccessTarget.pageTitle}" saved & synced with Roles!`
+        );
+      } else if (roleAccessTarget.type === 'service') {
+        await syncServiceRolesToFirestore(
+          roleAccessTarget.serviceSlug,
+          roleAccessTarget.selectedRoleIds
+        );
+        showFeedback(
+          'success',
+          `Role access for portal "${roleAccessTarget.pageTitle}" saved & synced with Roles!`
+        );
+      } else if (roleAccessTarget.type === 'services_group') {
+        await syncAllServicesRolesToFirestore(
+          roleAccessTarget.selectedRoleIds,
+          roleAccessTarget.partialRoleIds
+        );
+        showFeedback(
+          'success',
+          `Role access for all Services & Portals saved & synced with Roles!`
         );
       } else {
         await syncCategoryRolesToFirestore(
@@ -2186,10 +2365,8 @@ export default function AdminPanel() {
     );
   };
 
-  // Clickable Role Access status pill for each page row/card/table cell
-  const renderPageRoleBadge = (page, cat, compact = false) => {
-    const catSlug = cat?.categorySlug || page?.categorySlug || 'home';
-    const allowedIds = getAllowedRoleIdsForPage(catSlug, page.pageSlug);
+  // Shared Role Access badge button for pages and Services & Portals
+  const renderRoleBadgeButton = (allowedIds, onClick, compact = false, itemLabel = 'page') => {
     const total = rolesList.length;
     const isAll = total > 0 && allowedIds.length === total;
     const labelText = isAll
@@ -2205,11 +2382,11 @@ export default function AdminPanel() {
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          handleOpenPageRoleModal(page, cat);
+          onClick();
         }}
         title={
           isAll
-            ? 'All roles can access this page. Click to customize.'
+            ? `All roles can access this ${itemLabel}. Click to customize.`
             : `Permitted roles: ${allowedIds.join(', ') || 'None'}. Click to edit.`
         }
         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer shrink-0 ${
@@ -2223,6 +2400,28 @@ export default function AdminPanel() {
         <ShieldCheck className="w-3 h-3 shrink-0" />
         <span>{labelText}</span>
       </button>
+    );
+  };
+
+  // Clickable Role Access status pill for each page row/card/table cell
+  const renderPageRoleBadge = (page, cat, compact = false) => {
+    const catSlug = cat?.categorySlug || page?.categorySlug || 'home';
+    const allowedIds = getAllowedRoleIdsForPage(catSlug, page.pageSlug);
+    return renderRoleBadgeButton(
+      allowedIds,
+      () => handleOpenPageRoleModal(page, cat),
+      compact,
+      'page'
+    );
+  };
+
+  const renderServiceRoleBadge = (app, compact = false) => {
+    const allowedIds = getAllowedRoleIdsForService(app.slug);
+    return renderRoleBadgeButton(
+      allowedIds,
+      () => handleOpenServiceRoleModal(app),
+      compact,
+      'portal'
     );
   };
 
@@ -3106,12 +3305,15 @@ export default function AdminPanel() {
                   {/* Top Bar with Title, Total Count, and Refresh */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <h3 className="text-base font-bold text-[#0F294A]">
                           All Portal Navigation Pages
                         </h3>
                         <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-[#0F294A] text-xs font-extrabold">
                           {totalPagesCount} Pages
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-xs font-extrabold">
+                          {ECOSYSTEM_APPS.length} Portals
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
@@ -3195,7 +3397,27 @@ export default function AdminPanel() {
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
                     >
-                      All ({totalPagesCount})
+                      <span>All ({totalPagesCount + ECOSYSTEM_APPS.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPageCategoryFilter('services_portals')}
+                      className={`px-3 py-1.5 rounded-xl font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
+                        pageCategoryFilter === 'services_portals'
+                          ? 'bg-[#071B3B] text-[#F4B942] shadow-xs'
+                          : 'bg-indigo-50 text-indigo-900 border border-indigo-200 hover:bg-indigo-100'
+                      }`}
+                    >
+                      <span>Services & Portals</span>
+                      <span
+                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                          pageCategoryFilter === 'services_portals'
+                            ? 'bg-amber-400 text-slate-900'
+                            : 'bg-indigo-200 text-indigo-900'
+                        }`}
+                      >
+                        {ECOSYSTEM_APPS.length}
+                      </span>
                     </button>
                     {fullPortalStructure.map((cat) => {
                       const count = cat.pages?.length || 0;
@@ -3237,12 +3459,121 @@ export default function AdminPanel() {
                   {/* 1. VIEW MODE: TREE (Grouped by Category with proper hierarchy) */}
                   {pageViewMode === 'grouped' && (
                     <div className="space-y-3">
-                      {filteredPortalCategories.length === 0 ? (
+                      {filteredPortalCategories.length === 0 && filteredPagesServices.length === 0 ? (
                         <div className="text-center py-12 text-slate-400 text-xs">
                           No pages matched your search query.
                         </div>
                       ) : (
-                        filteredPortalCategories.map((cat) => {
+                        <>
+                          {/* Services & Portals Accordion Card */}
+                          {filteredPagesServices.length > 0 && (
+                            <div className="rounded-2xl border border-indigo-200/90 overflow-hidden bg-white shadow-2xs">
+                              <div
+                                onClick={() =>
+                                  setCollapsedCategories((prev) => ({
+                                    ...prev,
+                                    services_portals: !prev.services_portals,
+                                  }))
+                                }
+                                className="px-4 py-3 bg-indigo-50/70 hover:bg-indigo-100/60 border-b border-indigo-100 text-[#0F294A] transition flex items-center justify-between cursor-pointer"
+                              >
+                                <div className="flex items-center gap-2.5">
+                                  <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
+                                    <LayoutGrid className="w-3.5 h-3.5" />
+                                  </div>
+                                  <div>
+                                    <div className="flex items-center gap-2">
+                                      <h4 className="text-xs font-bold text-[#0F294A]">
+                                        Services & Portals
+                                      </h4>
+                                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white border border-indigo-200 text-indigo-700 font-semibold font-mono">
+                                        /app/*
+                                      </span>
+                                    </div>
+                                    <p className="text-[10px] text-slate-500 mt-0.5">
+                                      {filteredPagesServices.length} integrated portals · role-synced
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleOpenServicesGroupRoleModal();
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#0F294A] border border-amber-200 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                                    title="Manage role access for all Services & Portals"
+                                  >
+                                    <ShieldCheck className="w-3.5 h-3.5 text-[#C59B27]" />
+                                    <span>Roles</span>
+                                  </button>
+                                  {collapsedCategories.services_portals ? (
+                                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                                  ) : (
+                                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                                  )}
+                                </div>
+                              </div>
+
+                              {!collapsedCategories.services_portals && (
+                                <div className="divide-y divide-slate-50">
+                                  {filteredPagesServices.map((app) => {
+                                    const IconComp = app.icon;
+                                    const hostLabel =
+                                      app.isExternalHost && app.standaloneUrl
+                                        ? app.standaloneUrl.replace(/^https?:\/\//, '')
+                                        : app.standaloneUrl || `/app/${app.slug}`;
+                                    return (
+                                      <div
+                                        key={app.slug}
+                                        className="flex items-center gap-3 px-4 py-2.5 group hover:bg-indigo-50/30 transition"
+                                      >
+                                        <span
+                                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 shadow-2xs ${app.color}`}
+                                        >
+                                          <IconComp className={app.fullBleed ? 'w-6 h-6' : 'w-3.5 h-3.5'} />
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-2 flex-wrap">
+                                            <span className="text-xs font-bold text-slate-900 truncate">
+                                              {app.name}
+                                            </span>
+                                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                              Portal
+                                            </span>
+                                            <span className="text-[9px] text-slate-400 font-mono truncate">
+                                              /app/{app.slug}
+                                            </span>
+                                          </div>
+                                          <span className="text-[9px] text-slate-400 font-mono truncate block">
+                                            {hostLabel}
+                                          </span>
+                                        </div>
+
+                                        <div className="shrink-0">
+                                          {renderServiceRoleBadge(app)}
+                                        </div>
+
+                                        <div className="flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
+                                          <Link
+                                            to={`/app/${app.slug}`}
+                                            title={`Open ${app.name}`}
+                                            className="p-1 rounded-lg text-slate-400 hover:text-[#0F294A] hover:bg-slate-100 transition"
+                                          >
+                                            <ExternalLink className="w-3.5 h-3.5" />
+                                          </Link>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {filteredPortalCategories.map((cat) => {
                           const isCollapsed = Boolean(collapsedCategories[cat.categorySlug]);
                           const allCatPages = cat.pages || [];
                           const presentSlugs = new Set(
@@ -3382,7 +3713,8 @@ export default function AdminPanel() {
                               )}
                             </div>
                           );
-                        })
+                        })}
+                        </>
                       )}
                     </div>
                   )}
@@ -3390,6 +3722,50 @@ export default function AdminPanel() {
                   {/* 2. VIEW MODE: GRID CARDS */}
                   {pageViewMode === 'cards' && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                      {filteredPagesServices.map((app) => {
+                        const IconComp = app.icon;
+                        return (
+                          <div
+                            key={`service-${app.slug}`}
+                            className="p-3.5 rounded-2xl bg-indigo-50/40 border border-indigo-200 hover:border-indigo-400 hover:bg-white transition flex flex-col justify-between"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-1 mb-1.5">
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-100 text-indigo-900">
+                                  Services & Portals
+                                </span>
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white text-indigo-700 border border-indigo-200">
+                                  Portal
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className={`w-6 h-6 rounded-md flex items-center justify-center shrink-0 ${app.color}`}>
+                                  <IconComp className={app.fullBleed ? 'w-5 h-5' : 'w-3.5 h-3.5'} />
+                                </span>
+                                <h5 className="text-xs font-bold text-slate-900 truncate">
+                                  {app.name}
+                                </h5>
+                              </div>
+                              <p className="text-[10px] font-mono text-slate-400 mt-1 truncate">
+                                /app/{app.slug}
+                              </p>
+                              <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                                {renderServiceRoleBadge(app)}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center justify-between pt-3 mt-3 border-t border-indigo-100">
+                              <Link
+                                to={`/app/${app.slug}`}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F294A] hover:underline"
+                              >
+                                <span>Open</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </Link>
+                            </div>
+                          </div>
+                        );
+                      })}
                       {allFilteredPages.map((p) => {
                         const articleCount = contentsList.filter(
                           (c) =>
@@ -3483,6 +3859,49 @@ export default function AdminPanel() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
+                          {filteredPagesServices.map((app) => {
+                            const IconComp = app.icon;
+                            return (
+                              <tr key={`service-${app.slug}`} className="bg-indigo-50/20 hover:bg-indigo-50/50 transition">
+                                <td className="py-2.5 px-3 font-semibold text-indigo-800">
+                                  Services & Portals
+                                </td>
+                                <td className="py-2.5 px-3 font-bold text-slate-900">
+                                  <span className="inline-flex items-center gap-2">
+                                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${app.color}`}>
+                                      <IconComp className={app.fullBleed ? 'w-4 h-4' : 'w-3 h-3'} />
+                                    </span>
+                                    <span>{app.name}</span>
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 font-mono text-slate-500 text-[11px]">
+                                  /app/{app.slug}
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                    Portal
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-400 font-semibold">
+                                  —
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  {renderServiceRoleBadge(app)}
+                                </td>
+                                <td className="py-2.5 px-3 text-right">
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    <Link
+                                      to={`/app/${app.slug}`}
+                                      className="p-1 text-slate-400 hover:text-[#C59B27]"
+                                      title={`Open ${app.name}`}
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </Link>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
                           {allFilteredPages.map((p) => {
                             const articleCount = contentsList.filter(
                               (c) =>
@@ -3885,13 +4304,19 @@ export default function AdminPanel() {
                       </div>
                       <div className="min-w-0">
                         <h3 className="text-sm font-bold text-[#0F294A] truncate">
-                          {roleAccessTarget.type === 'page'
+                          {roleAccessTarget.type === 'page' || roleAccessTarget.type === 'service'
                             ? `Role Access: ${roleAccessTarget.pageTitle}`
+                            : roleAccessTarget.type === 'services_group'
+                            ? 'Services & Portals Role Access'
                             : `Category Role Access: ${roleAccessTarget.categoryTitle}`}
                         </h3>
                         <p className="text-[11px] text-slate-400 font-mono truncate">
                           {roleAccessTarget.type === 'page'
                             ? `/page/${roleAccessTarget.categorySlug}/${roleAccessTarget.pageSlug}`
+                            : roleAccessTarget.type === 'service'
+                            ? roleAccessTarget.subtitle || `/app/${roleAccessTarget.serviceSlug}`
+                            : roleAccessTarget.type === 'services_group'
+                            ? `/app/* (${roleAccessTarget.pageCount} portals)`
                             : `/category/${roleAccessTarget.categorySlug} (${roleAccessTarget.pageCount} pages)`}
                         </p>
                       </div>
@@ -3907,7 +4332,15 @@ export default function AdminPanel() {
 
                   <div className="p-5 overflow-y-auto space-y-3.5 text-xs flex-1">
                     <p className="text-[11px] text-slate-500">
-                      Select which roles can view this {roleAccessTarget.type === 'page' ? 'page' : 'entire category'}. Changes automatically sync with the <strong>Role</strong> tab.
+                      Select which roles can view{' '}
+                      {roleAccessTarget.type === 'page'
+                        ? 'this page'
+                        : roleAccessTarget.type === 'service'
+                        ? 'this service / portal'
+                        : roleAccessTarget.type === 'services_group'
+                        ? 'all Services & Portals'
+                        : 'this entire category'}
+                      . Changes automatically sync with the <strong>Role</strong> tab.
                     </p>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
