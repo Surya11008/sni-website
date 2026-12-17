@@ -1,14 +1,31 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
+  GoogleAuthProvider,
+  signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut,
   updateProfile,
   updatePassword,
 } from 'firebase/auth';
 import { doc, setDoc, updateDoc, onSnapshot, getDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
+import { syncSSOSession } from '../utils/sso';
+
+export const ADMIN_EMAILS = ['admin11008@gmail.com'];
+export const ADMIN_UIDS = ['2hJsRQTi2CRcUF9krYGj4dcWocs1'];
+
+export function isAdminAccount(currentUser, userProfile) {
+  const email = String(currentUser?.email || userProfile?.email || '').trim().toLowerCase();
+  const uid = String(currentUser?.uid || userProfile?.uid || userProfile?.id || '').trim();
+  const role = String(userProfile?.role || currentUser?.role || '').trim().toLowerCase();
+  if (role === 'admin') return true;
+  if (ADMIN_EMAILS.includes(email)) return true;
+  if (ADMIN_UIDS.includes(uid)) return true;
+  return false;
+}
 
 const AuthContext = createContext(null);
 
@@ -30,7 +47,8 @@ function readUnifiedSessionFromStorageOrCookie() {
       localStorage.getItem('sni_unified_session');
     if (rawStorage) {
       const parsed = JSON.parse(rawStorage);
-      if (parsed && (parsed.userId || parsed.uid)) return parsed;
+      const lowId = String(parsed?.userId || parsed?.uid || '').trim().toLowerCase();
+      if (parsed && parsed.email && lowId && lowId !== 'surya11008') return parsed;
     }
     const cookieMatch = document.cookie
       .split('; ')
@@ -38,7 +56,8 @@ function readUnifiedSessionFromStorageOrCookie() {
     if (cookieMatch) {
       const val = decodeURIComponent(cookieMatch.split('=').slice(1).join('='));
       const parsed = JSON.parse(val);
-      if (parsed && (parsed.userId || parsed.uid)) {
+      const lowId = String(parsed?.userId || parsed?.uid || '').trim().toLowerCase();
+      if (parsed && parsed.email && lowId && lowId !== 'surya11008') {
         const serialized = JSON.stringify(parsed);
         localStorage.setItem('sni_user_session', serialized);
         localStorage.setItem('sni_current_user', serialized);
@@ -54,24 +73,26 @@ function getInitialSession() {
   if (typeof window === 'undefined') return { user: null, profile: null };
   try {
     const u = readUnifiedSessionFromStorageOrCookie();
-    if (u && (u.userId || u.uid)) {
+    if (u && (u.userId || u.uid) && u.email) {
       const id = u.userId || u.uid;
-      const email = u.email || `${id}@sni.org.in`;
-      const isAdmin = String(id).toLowerCase() === 'surya11008' || u.role === 'admin';
+      const email = u.email;
+      const isAdmin = isAdminAccount({ uid: id, email }, u);
       const rawRole = u.role || 'MEM';
       const role = isAdmin ? 'admin' : (rawRole.toLowerCase() === 'member' ? 'MEM' : rawRole);
       return {
         user: {
           uid: id,
           email: email,
-          displayName: u.fullName || u.displayName || id,
+          displayName: u.fullName || u.displayName || email.split('@')[0],
+          photoURL: u.photoURL || '',
         },
         profile: {
           uid: id,
           email: email,
-          displayName: u.fullName || u.displayName || id,
+          displayName: u.fullName || u.displayName || email.split('@')[0],
+          photoURL: u.photoURL || '',
           role: role,
-          status: u.status || 'approved',
+          status: isAdmin ? 'approved' : (u.status || 'pending'),
         },
       };
     }
@@ -85,104 +106,11 @@ export const AuthProvider = ({ children }) => {
   const [userProfile, setUserProfile] = useState(initial.profile);
   const [loading, setLoading] = useState(!initial.user);
 
-  // Auto-expire timer for 3-hour temporary password sessions & unified session sync
+  // Auto-expire timer for 3-hour temporary password sessions & Firebase Auth listener
   useEffect(() => {
     let logoutTimer = null;
 
-    // 1. Check if there is an active unified session from auth.html (localStorage or cookie)
-    const u = readUnifiedSessionFromStorageOrCookie();
-
-    if (u && (u.userId || u.uid)) {
-      try {
-        const id = u.userId || u.uid;
-        const email = u.email || `${id}@sni.org.in`;
-        const isAdmin =
-          String(id).toLowerCase() === 'surya11008' ||
-          email === 'surya11008@sni.org.in' ||
-          email === 'admin@sni.org.in';
-
-        // Strictly enforce admin clean-up if not an admin
-        if (!isAdmin) {
-          localStorage.removeItem('sni_admin_active');
-          sessionStorage.removeItem('sni_admin_active');
-        }
-
-        const rawRole = u.role || 'MEM';
-        const userRole = isAdmin ? 'admin' : (rawRole.toLowerCase() === 'member' ? 'MEM' : rawRole);
-        const unifiedUser = {
-          uid: id,
-          email: email,
-          displayName: u.fullName || u.displayName || id,
-        };
-        setCurrentUser(unifiedUser);
-        setUserProfile({
-          uid: id,
-          email: email,
-          displayName: u.fullName || u.displayName || id,
-          role: userRole,
-          status: u.status || 'approved',
-        });
-        setLoading(false);
-
-        // Real-time listener on user doc in Firestore to capture live role / status updates
-        const unsubUserDoc = onSnapshot(
-          doc(db, 'users', id),
-          (snap) => {
-            if (snap.exists()) {
-              const data = snap.data();
-              const updatedRawRole = data.role || userRole;
-              const updatedRole = isAdmin
-                ? 'admin'
-                : (updatedRawRole.toLowerCase() === 'member' ? 'MEM' : updatedRawRole);
-              setUserProfile((prev) => {
-                const updatedStatus = data.status || prev?.status || 'approved';
-                try {
-                  ['sni_user_session', 'sni_current_user', 'sni_unified_session'].forEach((k) => {
-                    const raw = localStorage.getItem(k);
-                    if (raw) {
-                      const parsed = JSON.parse(raw);
-                      parsed.status = updatedStatus;
-                      parsed.role = updatedRole;
-                      localStorage.setItem(k, JSON.stringify(parsed));
-                    }
-                  });
-                } catch (e) {}
-                return {
-                  ...prev,
-                  ...data,
-                  role: updatedRole,
-                  status: updatedStatus,
-                };
-              });
-            }
-          },
-          (err) => console.warn('User doc listener error:', err)
-        );
-
-        // Keep word_search_current_user normalized with name & identifier
-        try {
-          const wsDisplay = u.fullName || u.displayName || id;
-          localStorage.setItem('word_search_current_user', JSON.stringify({
-            ...u,
-            userId: id,
-            uid: id,
-            identifier: id,
-            name: wsDisplay,
-            fullName: wsDisplay,
-            role: userRole,
-          }));
-        } catch (e) {}
-
-        // If Firebase Auth currentUser is someone else (e.g. residual admin), sign out Firebase Auth!
-        if (auth.currentUser && !auth.currentUser.email?.toLowerCase().startsWith(String(id).toLowerCase())) {
-          signOut(auth).catch(() => {});
-        }
-      } catch (err) {
-        console.warn('Failed to parse unified session:', err);
-      }
-    }
-
-    // 2. Check if there is an active temporary password session in storage
+    // 1. Check if there is an active temporary password session in storage
     const storedTempSession = localStorage.getItem('sni_temp_session');
     if (storedTempSession) {
       try {
@@ -191,7 +119,6 @@ export const AuthProvider = ({ children }) => {
         const remainingMs = expiresAt - Date.now();
 
         if (remainingMs > 0) {
-          // Valid temp session
           const tempUser = {
             uid: session.uid,
             email: session.email,
@@ -201,7 +128,6 @@ export const AuthProvider = ({ children }) => {
           };
           setCurrentUser((prev) => prev || tempUser);
 
-          // Listen to user profile
           const userDocRef = doc(db, 'users', session.uid);
           const unsubProfile = onSnapshot(userDocRef, (snap) => {
             if (snap.exists()) {
@@ -209,9 +135,8 @@ export const AuthProvider = ({ children }) => {
             }
           });
 
-          // Set timer to automatically log out when 3 hours elapse
           logoutTimer = setTimeout(() => {
-            alert('Your 3-hour temporary password session has expired. Please sign in again or request a new reset from the Administrator.');
+            alert('Your 3-hour temporary password session has expired. Please sign in again.');
             logout();
           }, remainingMs);
 
@@ -221,7 +146,6 @@ export const AuthProvider = ({ children }) => {
             unsubProfile();
           };
         } else {
-          // Expired
           localStorage.removeItem('sni_temp_session');
         }
       } catch (err) {
@@ -233,127 +157,102 @@ export const AuthProvider = ({ children }) => {
     let unsubscribeFirestore = null;
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
-      // Check if there is an active non-admin session stored in localStorage
-      const activeMemberRaw =
-        localStorage.getItem('sni_user_session') ||
-        localStorage.getItem('sni_current_user') ||
-        localStorage.getItem('sni_unified_session');
-
-      if (activeMemberRaw) {
-        try {
-          const activeMember = JSON.parse(activeMemberRaw);
-          const activeId = String(activeMember?.userId || activeMember?.uid || '').trim().toLowerCase();
-          const isMemberAdmin =
-            activeId === 'surya11008' ||
-            activeMember?.email === 'surya11008@sni.org.in' ||
-            activeMember?.email === 'admin@sni.org.in';
-
-          // If the logged-in session is a regular member (NOT admin):
-          if (!isMemberAdmin) {
-            // Sign out stale Firebase Auth admin session if present so it doesn't linger
-            if (user && (user.email === 'surya11008@sni.org.in' || user.email === 'admin@sni.org.in' || user.email?.startsWith('surya'))) {
-              signOut(auth).catch(() => {});
-            }
-            return; // Prevent Firebase Auth from overwriting the regular member session!
-          }
-        } catch (e) {
-          console.warn('Error reading active member session in onAuthStateChanged:', e);
-        }
-      }
-
       if (user) {
         setCurrentUser(user);
         try {
           const userDocRef = doc(db, 'users', user.uid);
-          
-          // Listen to real-time updates for user profile & role
+
           unsubscribeFirestore = onSnapshot(
             userDocRef,
             async (snapshot) => {
               if (snapshot.exists()) {
                 const data = snapshot.data();
-                // Ensure only genuine known admins are marked admin
-                const isAdmin =
-                  user.email === 'surya11008@sni.org.in' ||
-                  user.email === 'admin@sni.org.in' ||
-                  String(user.uid || '').toLowerCase() === 'surya11008';
-
+                const isAdmin = isAdminAccount(user, data);
                 const rawRole = data.role || 'MEM';
                 const userRole = isAdmin
                   ? 'admin'
                   : (rawRole.toLowerCase() === 'member' ? 'MEM' : rawRole);
-
                 const userStatus = isAdmin ? 'approved' : (data.status || 'pending');
 
-                setUserProfile({
+                const mergedProfile = {
                   ...data,
+                  uid: user.uid,
+                  email: user.email || data.email || '',
+                  displayName: data.displayName || data.fullName || user.displayName || user.email?.split('@')[0] || 'User',
+                  photoURL: user.photoURL || data.photoURL || '',
                   role: userRole,
                   status: userStatus,
-                });
-
-                // Sync to localStorage
-                try {
-                  ['sni_user_session', 'sni_current_user', 'sni_unified_session'].forEach(k => {
-                    const raw = localStorage.getItem(k);
-                    if (raw) {
-                      const parsed = JSON.parse(raw);
-                      parsed.status = userStatus;
-                      parsed.role = userRole;
-                      localStorage.setItem(k, JSON.stringify(parsed));
-                    }
-                  });
-                } catch (e) {}
+                };
+                setUserProfile(mergedProfile);
+                if (isAdmin || userStatus === 'approved') {
+                  syncSSOSession(user, mergedProfile);
+                }
               } else {
-                // Initialize default profile in Firestore if not yet created
-                const isAdmin =
-                  user.email === 'surya11008@sni.org.in' ||
-                  user.email === 'admin@sni.org.in' ||
-                  String(user.uid || '').toLowerCase() === 'surya11008';
-
+                const isAdmin = isAdminAccount(user, null);
                 const defaultProfile = {
                   uid: user.uid,
+                  id: user.uid,
+                  userId: user.uid,
                   email: user.email || '',
                   displayName: user.displayName || user.email?.split('@')[0] || 'User',
+                  fullName: user.displayName || user.email?.split('@')[0] || 'User',
+                  photoURL: user.photoURL || '',
+                  provider: user.providerData?.[0]?.providerId === 'google.com' ? 'google' : 'password',
                   role: isAdmin ? 'admin' : 'MEM',
                   status: isAdmin ? 'approved' : 'pending',
+                  isVerified: true,
+                  emailVerified: true,
                   createdAt: new Date().toISOString(),
                 };
                 await setDoc(userDocRef, defaultProfile, { merge: true });
                 setUserProfile(defaultProfile);
+                if (isAdmin) {
+                  syncSSOSession(user, defaultProfile);
+                }
               }
               setLoading(false);
             },
             (error) => {
               console.error('Firestore user profile snapshot error:', error);
+              const isAdmin = isAdminAccount(user, null);
               setUserProfile({
                 uid: user.uid,
                 email: user.email || '',
                 displayName: user.displayName || user.email?.split('@')[0] || 'User',
-                role: 'MEM',
+                photoURL: user.photoURL || '',
+                role: isAdmin ? 'admin' : 'MEM',
+                status: isAdmin ? 'approved' : 'pending',
               });
               setLoading(false);
             }
           );
         } catch (error) {
           console.error('Error fetching user profile:', error);
+          const isAdmin = isAdminAccount(user, null);
           setUserProfile({
             uid: user.uid,
             email: user.email || '',
             displayName: user.displayName || user.email?.split('@')[0] || 'User',
-            role: 'member',
+            role: isAdmin ? 'admin' : 'MEM',
+            status: isAdmin ? 'approved' : 'pending',
           });
           setLoading(false);
         }
       } else {
-        const hasSession =
-          localStorage.getItem('sni_temp_session') ||
-          readUnifiedSessionFromStorageOrCookie();
-
-        if (!hasSession) {
-          if (unsubscribeFirestore) {
-            unsubscribeFirestore();
-            unsubscribeFirestore = null;
-          }
+        if (unsubscribeFirestore) {
+          unsubscribeFirestore();
+          unsubscribeFirestore = null;
+        }
+        // Clear any legacy non-Firebase sessions so users sign in via Firebase Google/Gmail Auth
+        if (!localStorage.getItem('sni_temp_session')) {
+          [
+            'sni_user_session',
+            'sni_current_user',
+            'sni_unified_session',
+            'sni_admin_active',
+            'word_search_admin_auth',
+          ].forEach((k) => localStorage.removeItem(k));
+          sessionStorage.removeItem('sni_admin_active');
           setCurrentUser(null);
           setUserProfile(null);
         }
@@ -375,6 +274,18 @@ export const AuthProvider = ({ children }) => {
   // Login with Email & Password
   const login = async (email, password) => {
     return signInWithEmailAndPassword(auth, email, password);
+  };
+
+  // Login with Google Popup
+  const loginWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    return signInWithPopup(auth, provider);
+  };
+
+  // Password Reset Email
+  const resetPassword = async (email) => {
+    return sendPasswordResetEmail(auth, email);
   };
 
   // Login with Temporary 3-Hour Password
@@ -409,11 +320,7 @@ export const AuthProvider = ({ children }) => {
       await updateProfile(user, { displayName });
     }
 
-    const isAdmin =
-      email === 'surya11008@sni.org.in' ||
-      email === 'admin@sni.org.in' ||
-      email.startsWith('surya') ||
-      role === 'admin';
+    const isAdmin = isAdminAccount({ email }, { role });
 
     const newProfile = {
       uid: user.uid,
@@ -511,12 +418,7 @@ export const AuthProvider = ({ children }) => {
   const [rolePermissions, setRolePermissions] = useState(['*']);
 
   useEffect(() => {
-    const isAdmin =
-      userProfile?.role === 'admin' ||
-      userProfile?.role === 'ADMIN' ||
-      currentUser?.email === 'surya11008@sni.org.in' ||
-      currentUser?.email === 'admin@sni.org.in' ||
-      currentUser?.email?.startsWith('surya');
+    const isAdmin = isAdminAccount(currentUser, userProfile);
 
     if (isAdmin) {
       setRolePermissions(['*']);
@@ -597,11 +499,16 @@ export const AuthProvider = ({ children }) => {
     return rolePermissions.includes(`service:${slug}`);
   };
 
+  const isAdmin = isAdminAccount(currentUser, userProfile);
+
   const value = {
     currentUser,
     userProfile,
+    isAdmin,
     loading,
     login,
+    loginWithGoogle,
+    resetPassword,
     loginWithTempPassword,
     signup,
     updateUserPassword,

@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, GripVertical, ChevronDown, FolderOpen } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal, applyOrdering } from '../context/PortalContext';
 import { useLongPressReorder } from '../hooks/useLongPressReorder';
@@ -61,12 +61,7 @@ export default function WATVSubNav({
     return () => window.removeEventListener('scroll', handleScroll);
   }, [hoveredFlyout]);
 
-  const isAdmin =
-    userProfile?.role === 'admin' ||
-    userProfile?.role === 'ADMIN' ||
-    currentUser?.email === 'surya11008@sni.org.in' ||
-    currentUser?.email === 'admin@sni.org.in' ||
-    currentUser?.email?.startsWith('surya');
+  const isAdmin = isAdminAccount(currentUser, userProfile);
 
   const category = (portalStructure || []).find(
     (c) => (c.categorySlug || '').toLowerCase() === (categorySlug || '').toLowerCase()

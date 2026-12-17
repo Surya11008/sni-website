@@ -9,7 +9,7 @@ import { findEcosystemAppBySlug } from '../config/ecosystemApps';
 export default function EcosystemAppPage() {
   const { appSlug } = useParams();
   const location = useLocation();
-  const { currentUser, userProfile, loading, isServicePermitted } = useAuth();
+  const { currentUser, userProfile, isAdmin: authIsAdmin, loading, isServicePermitted } = useAuth();
   const { isTelugu } = useLanguage();
   const app = findEcosystemAppBySlug(appSlug);
   const [iframeViewportHeight, setIframeViewportHeight] = useState(null);
@@ -101,11 +101,11 @@ export default function EcosystemAppPage() {
   }
 
   const isAdmin =
+    Boolean(authIsAdmin) ||
     userProfile?.role === 'admin' ||
     userProfile?.role === 'ADMIN' ||
-    currentUser?.email === 'surya11008@sni.org.in' ||
-    currentUser?.email === 'admin@sni.org.in' ||
-    currentUser?.email?.startsWith('surya');
+    String(currentUser?.email || '').toLowerCase() === 'admin11008@gmail.com' ||
+    currentUser?.uid === '2hJsRQTi2CRcUF9krYGj4dcWocs1';
 
   const params = new URLSearchParams(location.search);
   const isPublicWordSearch =

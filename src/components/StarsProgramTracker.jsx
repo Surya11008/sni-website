@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { db } from '../firebase/config';
 import {
@@ -50,11 +50,7 @@ export default function StarsProgramTracker() {
   const { currentUser, userProfile } = useAuth();
   const { isTelugu } = useLanguage();
 
-  const isAdmin =
-    userProfile?.role === 'admin' ||
-    currentUser?.email === 'surya11008@sni.org.in' ||
-    currentUser?.email === 'admin@sni.org.in' ||
-    currentUser?.email?.startsWith('surya');
+  const isAdmin = isAdminAccount(currentUser, userProfile);
   const isLeader = isAdmin || userProfile?.role === 'pastor' || userProfile?.role === 'manager';
 
   // Selected Member for Admins/Pastors

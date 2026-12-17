@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import WATVSubNav from '../components/WATVSubNav';
@@ -57,11 +57,7 @@ export default function CategoryPage() {
     }));
   };
 
-  const isAdmin =
-    userProfile?.role === 'admin' ||
-    currentUser?.email === 'surya11008@sni.org.in' ||
-    currentUser?.email === 'admin@sni.org.in' ||
-    currentUser?.email?.startsWith('surya');
+  const isAdmin = isAdminAccount(currentUser, userProfile);
 
   // If home category, redirect to root Welcome
   useEffect(() => {

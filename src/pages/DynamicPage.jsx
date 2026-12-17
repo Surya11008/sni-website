@@ -12,7 +12,7 @@ import {
   orderBy,
 } from 'firebase/firestore';
 import { db, auth } from '../firebase/config';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import { formatSlugToTitle } from '../config/portalStructure';
@@ -392,13 +392,7 @@ export default function DynamicPage() {
     return rec.replace('weekly_', '').replace(/_/g, ' ');
   };
 
-  const isAdmin =
-    (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&
-    (String(currentUser?.uid || userProfile?.uid || '').toLowerCase() === 'surya11008' ||
-      currentUser?.email === 'surya11008@sni.org.in' ||
-      currentUser?.email === 'admin@sni.org.in' ||
-      userProfile?.email === 'surya11008@sni.org.in' ||
-      userProfile?.email === 'admin@sni.org.in');
+  const isAdmin = isAdminAccount(currentUser, userProfile);
 
   // Navigation & initial URL create-mode reset handled after handleOpenAddForm declaration below
 
@@ -687,7 +681,7 @@ export default function DynamicPage() {
       } else {
         // CREATE new document
         payload.createdAt = serverTimestamp();
-        payload.authorEmail = currentUser?.email || 'admin@sni.org.in';
+        payload.authorEmail = currentUser?.email || 'admin11008@gmail.com';
         await addDoc(collection(db, 'page_contents'), payload);
       }
 

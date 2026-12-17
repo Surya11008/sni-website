@@ -15,6 +15,7 @@ dist-ssr
 .env*.local
 .firebase/
 scratch/Game/
+scratch/backups/
 
 # Editor directories and files
 .vscode/*

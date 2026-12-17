@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { DEFAULT_PORTAL_STRUCTURE, mergePortalStructure } from '../config/portalStructure';
 import { ECOSYSTEM_APPS } from '../config/ecosystemApps';
@@ -305,7 +305,7 @@ export default function AdminPanel() {
         pSnap.forEach((d) => {
           const p = d.data() || {};
           const existing = userMap.get(d.id) || {};
-          const isAdm = d.id === 'surya11008';
+          const isAdm = isAdminAccount({ id: d.id, email: p.email }, p);
           userMap.set(d.id, {
             ...existing,
             ...p,
@@ -337,7 +337,7 @@ export default function AdminPanel() {
               if (!docId) return;
               const f = docItem.fields || {};
               const existing = userMap.get(docId) || {};
-              const isAdm = docId === 'surya11008';
+              const isAdm = isAdminAccount({ id: docId, email: f.email?.stringValue }, { role: f.role?.stringValue });
               const pStatus = f.status?.stringValue || 'pending';
               const phoneVal = f.phone?.stringValue || f.contact?.stringValue || existing.phone || '';
               const nameVal = f.fullName?.stringValue || f.name?.stringValue || existing.displayName || docId;
@@ -374,7 +374,7 @@ export default function AdminPanel() {
               const u = rtdbData[key];
               if (!u) return;
               const existing = userMap.get(key) || {};
-              const isAdm = key === 'surya11008' || u.role === 'admin' || u.role === 'ADMIN' || existing.role === 'admin' || existing.role === 'ADMIN';
+              const isAdm = isAdminAccount({ id: key, email: u.email || existing.email }, { role: u.role || existing.role });
               const isVerified = isAdm ? true : (u.isVerified === true || u.phoneVerified === true || u.contactVerified === true || u.emailVerified === true);
               const userStatus = isAdm ? 'approved' : (u.status || existing.status || 'unverified');
               userMap.set(key, {
@@ -1601,7 +1601,7 @@ export default function AdminPanel() {
         showFeedback('success', 'Article updated successfully!');
       } else {
         payload.createdAt = serverTimestamp();
-        payload.authorEmail = currentUser?.email || 'admin@sni.org.in';
+        payload.authorEmail = currentUser?.email || 'admin11008@gmail.com';
         await addDoc(collection(db, 'page_contents'), payload);
         showFeedback('success', 'Article published successfully!');
       }
@@ -1724,12 +1724,7 @@ export default function AdminPanel() {
   // Filtered users
   const isUserApproved = (u) => {
     if (!u) return false;
-    const isUserAdmin =
-      u.role === 'admin' ||
-      u.role === 'ADMIN' ||
-      (u.email && u.email.startsWith('surya')) ||
-      (u.id && String(u.id).startsWith('surya')) ||
-      (u.userId && String(u.userId).startsWith('surya'));
+    const isUserAdmin = isAdminAccount(u, u);
     return isUserAdmin || u.status === 'approved';
   };
 
@@ -2042,7 +2037,7 @@ export default function AdminPanel() {
                       </tr>
                     ) : (
                       filteredUsers.map((u) => {
-                        const isUserAdmin = u.role === 'admin' || (u.email && u.email.startsWith('surya')) || (u.id && String(u.id).startsWith('surya'));
+                        const isUserAdmin = isAdminAccount(u, u);
                         const isApproved = isUserApproved(u);
                         const isRevoked = u.status === 'revoked';
                         const isRejected = u.status === 'rejected';

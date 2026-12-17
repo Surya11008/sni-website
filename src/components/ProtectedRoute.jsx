@@ -4,7 +4,7 @@ import PendingApprovalView from './PendingApprovalView';
 import { ShieldAlert, Loader2, ArrowLeft } from 'lucide-react';
 
 export default function ProtectedRoute({ children, requiredRole }) {
-  const { currentUser, userProfile, loading } = useAuth();
+  const { currentUser, userProfile, isAdmin: authIsAdmin, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -32,10 +32,10 @@ export default function ProtectedRoute({ children, requiredRole }) {
   }
 
   const isAdmin =
+    Boolean(authIsAdmin) ||
     userProfile?.role === 'admin' ||
-    currentUser?.email === 'surya11008@sni.org.in' ||
-    currentUser?.email === 'admin@sni.org.in' ||
-    currentUser?.email?.startsWith('surya');
+    String(currentUser?.email || '').toLowerCase() === 'admin11008@gmail.com' ||
+    currentUser?.uid === '2hJsRQTi2CRcUF9krYGj4dcWocs1';
 
   // 2. Check admin approval status:
   const isApproved = isAdmin || userProfile?.status === 'approved';

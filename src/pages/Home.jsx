@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { doc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
@@ -82,13 +82,7 @@ export default function Home() {
   const { isTelugu } = useLanguage();
   const { pageContents } = usePortal();
 
-  const isAdmin =
-    (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&
-    (String(currentUser?.uid || userProfile?.uid || '').toLowerCase() === 'surya11008' ||
-      currentUser?.email === 'surya11008@sni.org.in' ||
-      currentUser?.email === 'admin@sni.org.in' ||
-      userProfile?.email === 'surya11008@sni.org.in' ||
-      userProfile?.email === 'admin@sni.org.in');
+  const isAdmin = isAdminAccount(currentUser, userProfile);
 
   // Load from local storage cache immediately (0ms delay) so no fallback photo ever flashes
   const [heroSettings, setHeroSettings] = useState(() => {

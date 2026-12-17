@@ -142,6 +142,7 @@ export default function Navbar() {
   const {
     currentUser,
     userProfile,
+    isAdmin: authIsAdmin,
     updateUserPassword,
     logout,
     isCategoryPermitted,
@@ -283,7 +284,7 @@ export default function Navbar() {
     }
   };
 
-  const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'ADMIN';
+  const isAdmin = Boolean(authIsAdmin) || userProfile?.role === 'admin' || userProfile?.role === 'ADMIN';
   const visibleCategories = portalStructure.filter(isCategoryPermitted);
 
   const {

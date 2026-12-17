@@ -11,7 +11,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { normalizeImageUrl, upgradeToFullHdUrl } from './notion/NotionCover';
 import {
@@ -47,11 +47,7 @@ export default function PhotoGalleryManager({
 }) {
   const { userProfile, currentUser } = useAuth();
   const { isTelugu } = useLanguage();
-  const isAdmin =
-    userProfile?.role === 'admin' ||
-    currentUser?.email === 'surya11008@sni.org.in' ||
-    currentUser?.email === 'admin@sni.org.in' ||
-    localStorage.getItem('sni_admin_active') === 'true';
+  const isAdmin = isAdminAccount(currentUser, userProfile);
 
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);

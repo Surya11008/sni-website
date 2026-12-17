@@ -15,7 +15,7 @@ import {
   increment,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import RichTextEditor from '../components/RichTextEditor';
@@ -114,13 +114,7 @@ export default function ContentDetailPage() {
     isEditingRef.current = isEditing;
   }, [isEditing]);
 
-  const isAdmin =
-    (userProfile?.role === 'admin' || userProfile?.role === 'ADMIN') &&
-    (String(currentUser?.uid || userProfile?.uid || '').toLowerCase() === 'surya11008' ||
-      currentUser?.email === 'surya11008@sni.org.in' ||
-      currentUser?.email === 'admin@sni.org.in' ||
-      userProfile?.email === 'surya11008@sni.org.in' ||
-      userProfile?.email === 'admin@sni.org.in');
+  const isAdmin = isAdminAccount(currentUser, userProfile);
 
   // Subscribe to article in real-time by ID (page_contents with live announcements fallback)
   useEffect(() => {
