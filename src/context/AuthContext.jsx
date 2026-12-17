@@ -587,6 +587,16 @@ export const AuthProvider = ({ children }) => {
     );
   };
 
+  const isServicePermitted = (serviceInput) => {
+    if (!rolePermissions || rolePermissions.includes('*')) return true;
+    if (rolePermissions.includes('service:*')) return true;
+    const rawSlug =
+      typeof serviceInput === 'object' ? serviceInput?.slug : serviceInput;
+    const slug = String(rawSlug || '').toLowerCase().trim();
+    if (!slug) return false;
+    return rolePermissions.includes(`service:${slug}`);
+  };
+
   const value = {
     currentUser,
     userProfile,
@@ -599,6 +609,7 @@ export const AuthProvider = ({ children }) => {
     rolePermissions,
     isCategoryPermitted,
     isPagePermitted,
+    isServicePermitted,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Lock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { syncSSOSession } from '../utils/sso';
 import { findEcosystemAppBySlug } from '../config/ecosystemApps';
 
 export default function EcosystemAppPage() {
   const { appSlug } = useParams();
   const location = useLocation();
-  const { currentUser, userProfile } = useAuth();
+  const { currentUser, userProfile, loading, isServicePermitted } = useAuth();
+  const { isTelugu } = useLanguage();
   const app = findEcosystemAppBySlug(appSlug);
   const [iframeViewportHeight, setIframeViewportHeight] = useState(null);
   const [probeState, setProbeState] = useState({
@@ -94,6 +96,53 @@ export default function EcosystemAppPage() {
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Home</span>
         </Link>
+      </div>
+    );
+  }
+
+  const isAdmin =
+    userProfile?.role === 'admin' ||
+    userProfile?.role === 'ADMIN' ||
+    currentUser?.email === 'surya11008@sni.org.in' ||
+    currentUser?.email === 'admin@sni.org.in' ||
+    currentUser?.email?.startsWith('surya');
+
+  const params = new URLSearchParams(location.search);
+  const isPublicWordSearch =
+    app.slug === 'wordsearch' &&
+    (params.get('free') === '1' || params.has('fmode') || params.has('mode'));
+
+  if (
+    !loading &&
+    !isAdmin &&
+    !isPublicWordSearch &&
+    typeof isServicePermitted === 'function' &&
+    !isServicePermitted(app.slug)
+  ) {
+    return (
+      <div className="min-h-[70vh] bg-slate-50 font-sans flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-slate-200 shadow-xl text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-amber-50 flex items-center justify-center text-amber-600">
+            <Lock className="w-8 h-8" />
+          </div>
+          <h2 className="text-2xl font-bold text-slate-800">
+            {isTelugu ? 'యాక్సెస్ పరిమితం చేయబడింది' : 'Access Restricted'}
+          </h2>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            {isTelugu
+              ? `మీ రోల్‌కి "${app.name}" పోర్టల్ చూసే అనుమతి లేదు. దయచేసి నిర్వాహకుడిని సంప్రదించండి.`
+              : `You do not have permission to access "${app.name}" under your assigned role. Please contact the administrator if you require access.`}
+          </p>
+          <div className="pt-2">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#0F294A] text-white font-semibold text-sm hover:bg-[#1a3d68] transition shadow"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{isTelugu ? 'హోమ్‌కి తిరిగి వెళ్ళండి' : 'Return to Home'}</span>
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

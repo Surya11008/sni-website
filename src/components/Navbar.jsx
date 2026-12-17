@@ -146,6 +146,7 @@ export default function Navbar() {
     logout,
     isCategoryPermitted,
     isPagePermitted,
+    isServicePermitted,
   } = useAuth();
   const { t, isTelugu } = useLanguage();
   const { portalStructure, saveCategoryOrder, getSubpages, pageContents } = usePortal();
@@ -358,7 +359,9 @@ export default function Navbar() {
 
   const ecosystemServices = useMemo(
     () =>
-      ECOSYSTEM_APPS.map((app) => ({
+      ECOSYSTEM_APPS.filter((app) =>
+        typeof isServicePermitted === 'function' ? isServicePermitted(app.slug) : true
+      ).map((app) => ({
         name: app.name,
         url: `/app/${app.slug}`,
         icon: app.icon,
@@ -366,7 +369,7 @@ export default function Navbar() {
         fullBleed: Boolean(app.fullBleed),
         external: false,
       })),
-    []
+    [isServicePermitted]
   );
 
   const wholeServiceTree = useMemo(() => {

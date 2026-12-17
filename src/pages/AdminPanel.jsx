@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { DEFAULT_PORTAL_STRUCTURE, mergePortalStructure } from '../config/portalStructure';
+import { ECOSYSTEM_APPS } from '../config/ecosystemApps';
 import { usePortal, applyOrdering } from '../context/PortalContext';
 import PortalIcon from '../components/PortalIcon';
 import RichTextEditor from '../components/RichTextEditor';
@@ -969,7 +970,7 @@ export default function AdminPanel() {
       allowedCategories: ['home', 'worship', 'bible-truth'],
     });
     setRolePermSearch('');
-    const map = {};
+    const map = { services_portals: true };
     fullPortalStructure.forEach((c) => {
       map[c.categorySlug] = true;
     });
@@ -989,7 +990,7 @@ export default function AdminPanel() {
       allowedCategories: existingAllowed,
     });
     setRolePermSearch('');
-    const map = {};
+    const map = { services_portals: true };
     fullPortalStructure.forEach((c) => {
       map[c.categorySlug] = true;
     });
@@ -1065,7 +1066,7 @@ export default function AdminPanel() {
   // ----------------------------------------------------
   const isMasterAllSelected = newRole.allowedCategories?.includes('*');
 
-  // Helper to expand all portal categories and page slugs into an explicit list
+  // Helper to expand all portal categories, page slugs, and services into an explicit list
   const getAllPortalIdentifiers = () => {
     const list = [];
     fullPortalStructure.forEach((c) => {
@@ -1075,7 +1076,77 @@ export default function AdminPanel() {
         list.push(`${c.categorySlug}/${p.pageSlug}`);
       });
     });
+    ECOSYSTEM_APPS.forEach((app) => {
+      list.push(`service:${app.slug}`);
+    });
     return Array.from(new Set(list));
+  };
+
+  const areAllPermissionsSelected = (current) => {
+    const allCatsSelected = fullPortalStructure.every((c) => current.includes(c.categorySlug));
+    const allServicesSelected = ECOSYSTEM_APPS.every(
+      (app) => current.includes('service:*') || current.includes(`service:${app.slug}`)
+    );
+    return allCatsSelected && allServicesSelected;
+  };
+
+  // Helpers for Services & Portals role permissions (dynamically covers current + future portals)
+  const isServiceSelected = (serviceSlug) => {
+    if (isMasterAllSelected) return true;
+    if (newRole.allowedCategories?.includes('service:*')) return true;
+    return Boolean(newRole.allowedCategories?.includes(`service:${serviceSlug}`));
+  };
+
+  const selectedServicesCount = ECOSYSTEM_APPS.filter((app) => isServiceSelected(app.slug)).length;
+  const areAllServicesSelected = ECOSYSTEM_APPS.length > 0 && selectedServicesCount === ECOSYSTEM_APPS.length;
+
+  const handleToggleAllServices = (checked) => {
+    const allServiceKeys = ECOSYSTEM_APPS.map((app) => `service:${app.slug}`);
+    const serviceKeySet = new Set(['service:*', ...allServiceKeys]);
+
+    setNewRole((prev) => {
+      let current = prev.allowedCategories || [];
+      if (current.includes('*')) {
+        current = getAllPortalIdentifiers();
+      }
+      current = current.filter((x) => !serviceKeySet.has(x) && x !== '*');
+      if (checked) {
+        current = Array.from(new Set([...current, ...allServiceKeys]));
+      }
+      if (areAllPermissionsSelected(current)) {
+        return { ...prev, allowedCategories: ['*'] };
+      }
+      return { ...prev, allowedCategories: Array.from(new Set(current)) };
+    });
+  };
+
+  const handleToggleService = (serviceSlug, checked) => {
+    const key = `service:${serviceSlug}`;
+    setNewRole((prev) => {
+      let current = prev.allowedCategories || [];
+      if (current.includes('*')) {
+        current = getAllPortalIdentifiers();
+      }
+      if (current.includes('service:*')) {
+        current = Array.from(
+          new Set([
+            ...current.filter((x) => x !== 'service:*'),
+            ...ECOSYSTEM_APPS.map((app) => `service:${app.slug}`),
+          ])
+        );
+      }
+
+      if (checked) {
+        current = Array.from(new Set([...current, key]));
+      } else {
+        current = current.filter((x) => x !== key && x !== 'service:*' && x !== '*');
+      }
+
+      if (areAllPermissionsSelected(current)) {
+        return { ...prev, allowedCategories: ['*'] };
+      }
+      return { ...prev, allowedCategories: Array.from(new Set(current)) };
+    });
   };
 
   // Check if a category is considered fully selected
@@ -1143,9 +1214,8 @@ export default function AdminPanel() {
         current = current.filter((x) => !allCatIdentifiers.has(x) && x !== '*');
       }
 
-      // Check if all categories are now selected; if so, condense back to ['*']
-      const allSelected = fullPortalStructure.every((c) => current.includes(c.categorySlug));
-      if (allSelected) {
+      // Check if all categories AND all services are now selected; if so, condense back to ['*']
+      if (areAllPermissionsSelected(current)) {
         return { ...prev, allowedCategories: ['*'] };
       }
 
@@ -1192,9 +1262,8 @@ export default function AdminPanel() {
         current = current.filter((x) => x !== pageSlug && x !== comboSlug && x !== catSlug && x !== '*');
       }
 
-      // Check if all categories are now selected; if so, condense to ['*']
-      const allSelected = fullPortalStructure.every((c) => current.includes(c.categorySlug));
-      if (allSelected) {
+      // Check if all categories AND all services are now selected; if so, condense back to ['*']
+      if (areAllPermissionsSelected(current)) {
         return { ...prev, allowedCategories: ['*'] };
       }
 
@@ -1205,9 +1274,9 @@ export default function AdminPanel() {
     });
   };
 
-  // Expand / collapse all categories
+  // Expand / collapse all categories & Services section
   const handleExpandAllCats = (expand) => {
-    const map = {};
+    const map = { services_portals: expand };
     fullPortalStructure.forEach((c) => {
       map[c.categorySlug] = expand;
     });
@@ -1228,6 +1297,20 @@ export default function AdminPanel() {
       [catSlug]: prev[catSlug] === false ? true : false,
     }));
   };
+
+  // Filter Services & Portals by search query
+  const filteredEcosystemApps = useMemo(() => {
+    const q = rolePermSearch.trim().toLowerCase();
+    if (!q) return ECOSYSTEM_APPS;
+    if ('services & portals'.includes(q) || 'portals'.includes(q) || 'services'.includes(q)) {
+      return ECOSYSTEM_APPS;
+    }
+    return ECOSYSTEM_APPS.filter(
+      (app) =>
+        app.name.toLowerCase().includes(q) ||
+        app.slug.toLowerCase().includes(q)
+    );
+  }, [rolePermSearch]);
 
   // Filter categories and sub-pages by search query
   const filteredPortalStructure = useMemo(() => {
@@ -3815,7 +3898,17 @@ export default function AdminPanel() {
                             </span>
                           ) : r.allowedCategories && r.allowedCategories.length > 0 ? (
                             <span className="text-slate-600">
-                              {Array.from(new Set(r.allowedCategories.map((x) => x.split('/').pop()))).slice(0, 5).join(', ')}
+                              {Array.from(
+                                new Set(
+                                  r.allowedCategories.map((x) =>
+                                    x.startsWith('service:')
+                                      ? `Portal:${x.replace('service:', '')}`
+                                      : x.split('/').pop()
+                                  )
+                                )
+                              )
+                                .slice(0, 5)
+                                .join(', ')}
                               {Array.from(new Set(r.allowedCategories.map((x) => x.split('/').pop()))).length > 5 && (
                                 <span className="text-amber-700 font-bold">
                                   {' '}+{Array.from(new Set(r.allowedCategories.map((x) => x.split('/').pop()))).length - 5} more
@@ -3910,7 +4003,7 @@ export default function AdminPanel() {
                         <div>
                           <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
                             <label className="block font-bold text-slate-800 text-xs sm:text-sm">
-                              Permitted Categories, Sub-Pages & Contents:
+                              Permitted Services, Portals, Categories & Sub-Pages:
                             </label>
                             <span className="text-[11px] text-slate-500">
                               {isMasterAllSelected
@@ -3963,7 +4056,7 @@ export default function AdminPanel() {
                               type="text"
                               value={rolePermSearch}
                               onChange={(e) => setRolePermSearch(e.target.value)}
-                              placeholder="Search sub-pages or categories (e.g. sermons, diary)..."
+                              placeholder="Search portals, sub-pages or categories (e.g. worship, game, sermons)..."
                               className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                             />
                           </div>
@@ -4000,8 +4093,98 @@ export default function AdminPanel() {
                           </div>
                         </div>
 
-                        {/* Categories Accordion with All Sub-Pages Checkboxes */}
+                        {/* Services, Portals & Categories Accordion with All Checkboxes */}
                         <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                          {filteredEcosystemApps.length > 0 && (
+                            <div className="border border-indigo-200/80 rounded-2xl overflow-hidden bg-white shadow-2xs transition-all">
+                              <div className="p-3 bg-indigo-50/70 hover:bg-indigo-100/60 flex items-center justify-between gap-3 select-none">
+                                <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={areAllServicesSelected}
+                                    onChange={(e) => handleToggleAllServices(e.target.checked)}
+                                    className="w-4 h-4 rounded text-indigo-700 focus:ring-indigo-500 cursor-pointer"
+                                  />
+                                  <div
+                                    className="flex items-center gap-2 flex-1 cursor-pointer truncate"
+                                    onClick={() => toggleExpandCategory('services_portals')}
+                                  >
+                                    <div className="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                                      <LayoutGrid className="w-3.5 h-3.5" />
+                                    </div>
+                                    <span className="font-extrabold text-xs text-slate-800 truncate">
+                                      Services & Portals
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                      areAllServicesSelected
+                                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                        : selectedServicesCount > 0
+                                        ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                        : 'bg-slate-200 text-slate-600'
+                                    }`}
+                                  >
+                                    {areAllServicesSelected
+                                      ? `All (${ECOSYSTEM_APPS.length})`
+                                      : `${selectedServicesCount} / ${ECOSYSTEM_APPS.length}`}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleExpandCategory('services_portals')}
+                                    className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/50 transition cursor-pointer"
+                                  >
+                                    <ChevronDown
+                                      className={`w-4 h-4 transition-transform ${
+                                        roleExpandedCats['services_portals'] !== false ? 'rotate-180' : ''
+                                      }`}
+                                    />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {roleExpandedCats['services_portals'] !== false && (
+                                <div className="p-3 bg-white border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                                  {filteredEcosystemApps.map((app) => {
+                                    const IconComp = app.icon;
+                                    const isSChecked = isServiceSelected(app.slug);
+                                    return (
+                                      <label
+                                        key={app.slug}
+                                        className={`flex items-start gap-2 p-2 rounded-xl border text-xs cursor-pointer transition ${
+                                          isSChecked
+                                            ? 'bg-indigo-50/80 border-indigo-400/60 text-[#071B3B] font-bold shadow-2xs'
+                                            : 'bg-slate-50/60 border-slate-200/80 text-slate-700 hover:bg-slate-100'
+                                        }`}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={isSChecked}
+                                          onChange={(e) => handleToggleService(app.slug, e.target.checked)}
+                                          className="mt-0.5 rounded text-indigo-700 focus:ring-indigo-500 cursor-pointer"
+                                        />
+                                        <div className="min-w-0 flex-1 flex items-center gap-2">
+                                          <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${app.color}`}>
+                                            <IconComp className={app.fullBleed ? 'w-5 h-5' : 'w-3 h-3'} />
+                                          </span>
+                                          <div className="min-w-0 flex-1">
+                                            <div className="truncate font-semibold">{app.name}</div>
+                                            <div className="text-[9px] text-slate-400 font-mono truncate">
+                                              /app/{app.slug}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
                           {filteredPortalStructure.map((cat) => {
                             const isFullySelected = isCategoryFullySelected(cat);
                             const selectedCount = getCategorySelectedCount(cat);

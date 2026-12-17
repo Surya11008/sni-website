@@ -65,7 +65,7 @@ function formatPostDate(post) {
 
 export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCount = 0 }) {
   const { portalStructure } = usePortal();
-  const { isCategoryPermitted, isPagePermitted } = useAuth();
+  const { isCategoryPermitted, isPagePermitted, isServicePermitted } = useAuth();
   const { isTelugu } = useLanguage();
   const navigate = useNavigate();
   const [mediaTab, setMediaTab] = useState('recent');
@@ -187,9 +187,10 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
     url: cat.targetUrl,
   }));
 
-  // 4 Ecosystem Quick Boxes below Band 3 (WATV "Official Website ↗" row)
+  // Ecosystem Quick Boxes below Band 3 (WATV "Official Website ↗" row)
   const officialApps = [
     {
+      slug: 'star-galaxy',
       title: 'Star Galaxy',
       desc: 'Explore interactive spiritual milestones, fellowship coordination, and Star Galaxy tools.',
       url: '/app/star-galaxy',
@@ -197,6 +198,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       icon: Sparkles,
     },
     {
+      slug: 'exam',
       title: 'Exam',
       desc: 'Access online exams, assessments, results, and study evaluations at exam.sni.org.in.',
       url: '/app/exam',
@@ -204,6 +206,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       icon: ExamIcon,
     },
     {
+      slug: 'diary',
       title: 'Gospel Diary',
       desc: 'Record testimonies, daily spiritual reflections, and ministry goals alongside fellowship events.',
       url: '/app/diary',
@@ -211,6 +214,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       icon: BookOpen,
     },
     {
+      slug: 'videos',
       title: 'SNI Videos Archive',
       desc: 'Watch curated sermons, worship sessions, choir recordings, and featured fellowship videos.',
       url: '/app/videos',
@@ -218,6 +222,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       icon: Tv,
     },
     {
+      slug: 'count',
       title: 'Count',
       desc: 'Track preaching counters, calendar goals, and live multi-session QR sync at count.sni.org.in.',
       url: '/app/count',
@@ -226,6 +231,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       fullBleed: true,
     },
     {
+      slug: 'game',
       title: 'Game',
       desc: 'Play Word Search (1000 Stages) & upcoming interactive SNI games at game.sni.org.in.',
       url: '/app/game',
@@ -234,6 +240,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       fullBleed: true,
     },
     {
+      slug: 'worship',
       title: 'Worship',
       desc: 'Worship Diary, Service Notes, and Ministry Companion at worship.sni.org.in.',
       url: '/app/worship',
@@ -242,6 +249,9 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       fullBleed: true,
     },
   ];
+  const visibleOfficialApps = officialApps.filter((app) =>
+    typeof isServicePermitted === 'function' ? isServicePermitted(app.slug) : true
+  );
 
   // Band 4: 4 Full-Width Edge-to-Edge Vertical Category Pillars (WATV "Global Conferences / Ministries / Partnership / Education")
   const fourPillars = [
@@ -514,9 +524,10 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
             ))}
           </div>
 
-          {/* 5 Ecosystem Boxes ("Official Website ↗" WATV Pattern) */}
+          {/* Ecosystem Boxes ("Official Website ↗" WATV Pattern) */}
+          {visibleOfficialApps.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mt-8 pt-8 border-t border-slate-200/70">
-            {officialApps.map((app) => {
+            {visibleOfficialApps.map((app) => {
               const IconComp = app.icon;
               return (
                 <a
@@ -547,6 +558,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
               );
             })}
           </div>
+          )}
         </div>
       </section>
 
