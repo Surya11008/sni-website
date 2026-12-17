@@ -142,6 +142,7 @@ export default function AdminPanel() {
     desc: '',
     externalUrl: '',
     iconName: 'FileText',
+    allowedRoleIds: null, // null = All Roles permitted by default
   });
 
   // Dynamic portal structure — use PortalContext's ordered structure (respects saved page/subpage order)
@@ -168,7 +169,10 @@ export default function AdminPanel() {
     externalUrl: '',
     iconName: 'FileText',
     parentPageSlug: '',
+    allowedRoleIds: null,
   });
+  const [roleAccessTarget, setRoleAccessTarget] = useState(null);
+  const [roleAccessSearch, setRoleAccessSearch] = useState('');
 
   // Drag and Drop Page Root organization states
   const [draggedPage, setDraggedPage] = useState(null);
@@ -186,6 +190,7 @@ export default function AdminPanel() {
       desc: '',
       externalUrl: '',
       iconName: 'FileText',
+      allowedRoleIds: null,
     });
     setIsAddSubPageModalOpen(true);
   };
@@ -1081,9 +1086,9 @@ export default function AdminPanel() {
   const isMasterAllSelected = newRole.allowedCategories?.includes('*');
 
   // Helper to expand all portal categories, page slugs, and services into an explicit list
-  const getAllPortalIdentifiers = () => {
+  const getAllPortalIdentifiers = (structure = fullPortalStructure) => {
     const list = [];
-    fullPortalStructure.forEach((c) => {
+    (structure || []).forEach((c) => {
       list.push(c.categorySlug);
       (c.pages || []).forEach((p) => {
         list.push(p.pageSlug);
@@ -1096,12 +1101,257 @@ export default function AdminPanel() {
     return Array.from(new Set(list));
   };
 
-  const areAllPermissionsSelected = (current) => {
-    const allCatsSelected = fullPortalStructure.every((c) => current.includes(c.categorySlug));
+  const areAllPermissionsSelected = (current, structure = fullPortalStructure) => {
+    const allCatsSelected = (structure || []).every((c) => current.includes(c.categorySlug));
     const allServicesSelected = ECOSYSTEM_APPS.every(
       (app) => current.includes('service:*') || current.includes(`service:${app.slug}`)
     );
     return allCatsSelected && allServicesSelected;
+  };
+
+  // Bidirectional helpers: check & sync Page / Category permissions with Roles
+  const isRolePermittedForPage = (role, catSlug, pageSlug) => {
+    const allowed = Array.isArray(role?.allowedCategories) ? role.allowedCategories : ['*'];
+    if (allowed.includes('*')) return true;
+    if (catSlug && allowed.includes(catSlug)) return true;
+    return Boolean(
+      pageSlug &&
+        (allowed.includes(pageSlug) || (catSlug && allowed.includes(`${catSlug}/${pageSlug}`)))
+    );
+  };
+
+  const getAllowedRoleIdsForPage = (catSlug, pageSlug) =>
+    rolesList.filter((r) => isRolePermittedForPage(r, catSlug, pageSlug)).map((r) => r.id);
+
+  const getRoleSelectionArray = (rawRoleIds) =>
+    Array.isArray(rawRoleIds) ? rawRoleIds : rolesList.map((r) => r.id);
+
+  const toggleRoleSelectionId = (rawRoleIds, roleId) => {
+    const current = getRoleSelectionArray(rawRoleIds);
+    return current.includes(roleId)
+      ? current.filter((id) => id !== roleId)
+      : [...current, roleId];
+  };
+
+  const computeUpdatedAllowedCategoriesForPage = (
+    currentRaw,
+    catSlug,
+    pageSlug,
+    checked,
+    structure = fullPortalStructure
+  ) => {
+    const cat = (structure || []).find((c) => c.categorySlug === catSlug);
+    const comboSlug = `${catSlug}/${pageSlug}`;
+    let current = Array.isArray(currentRaw) ? [...currentRaw] : ['*'];
+
+    if (current.includes('*')) {
+      if (checked) return ['*'];
+      current = getAllPortalIdentifiers(structure);
+    }
+
+    if (!checked && current.includes(catSlug)) {
+      current = current.filter((x) => x !== catSlug);
+      const otherPages = (cat?.pages || []).filter((p) => p.pageSlug !== pageSlug);
+      otherPages.forEach((p) => {
+        current.push(p.pageSlug);
+        current.push(`${catSlug}/${p.pageSlug}`);
+      });
+    }
+
+    if (checked) {
+      current = Array.from(new Set([...current, pageSlug, comboSlug]));
+      const allCatPagesSelected = (cat?.pages || []).every(
+        (p) => current.includes(p.pageSlug) || current.includes(`${catSlug}/${p.pageSlug}`)
+      );
+      if (allCatPagesSelected && (cat?.pages || []).length > 0) {
+        current.push(catSlug);
+      }
+    } else {
+      current = current.filter((x) => x !== pageSlug && x !== comboSlug && x !== catSlug && x !== '*');
+    }
+
+    if (areAllPermissionsSelected(current, structure)) {
+      return ['*'];
+    }
+    return Array.from(new Set(current));
+  };
+
+  const samePermissionSet = (a, b) => {
+    const setA = new Set(Array.isArray(a) ? a : ['*']);
+    const setB = new Set(Array.isArray(b) ? b : ['*']);
+    if (setA.size !== setB.size) return false;
+    for (const item of setA) {
+      if (!setB.has(item)) return false;
+    }
+    return true;
+  };
+
+  const persistRoleAllowedCategories = async (role, allowedCategories) => {
+    const canonicalRoleId = String(role.id || '').trim();
+    if (!canonicalRoleId) return;
+    const cleanName = role.nameEn || role.name || canonicalRoleId;
+    const payload = {
+      id: canonicalRoleId,
+      name: cleanName,
+      nameEn: cleanName,
+      description: role.description || '',
+      allowedCategories,
+      updatedAt: serverTimestamp(),
+    };
+    const variants = Array.from(
+      new Set([canonicalRoleId, canonicalRoleId.toLowerCase(), canonicalRoleId.toUpperCase()])
+    );
+    await Promise.all(
+      variants.map((docId) => setDoc(doc(db, 'roles', docId), payload, { merge: true }))
+    );
+  };
+
+  const syncPageRolesToFirestore = async (
+    catSlug,
+    pageSlug,
+    selectedRoleIds,
+    structure = fullPortalStructure
+  ) => {
+    const selectedSet = new Set(getRoleSelectionArray(selectedRoleIds));
+    const updates = [];
+    for (const role of rolesList) {
+      const currentAllowed = Array.isArray(role.allowedCategories) ? role.allowedCategories : ['*'];
+      const shouldAllow = selectedSet.has(role.id);
+      const nextAllowed = computeUpdatedAllowedCategoriesForPage(
+        currentAllowed,
+        catSlug,
+        pageSlug,
+        shouldAllow,
+        structure
+      );
+      if (!samePermissionSet(currentAllowed, nextAllowed)) {
+        updates.push(persistRoleAllowedCategories(role, nextAllowed));
+      }
+    }
+    if (updates.length > 0) {
+      await Promise.all(updates);
+      await fetchRoles();
+    }
+  };
+
+  const syncCategoryRolesToFirestore = async (
+    catSlug,
+    selectedRoleIds,
+    partialRoleIds = [],
+    structure = fullPortalStructure
+  ) => {
+    const cat = (structure || []).find((c) => c.categorySlug === catSlug);
+    if (!cat) return;
+    const pageSlugs = (cat.pages || []).map((p) => p.pageSlug);
+    const comboSlugs = (cat.pages || []).map((p) => `${catSlug}/${p.pageSlug}`);
+    const allCatIdentifiers = new Set([catSlug, ...pageSlugs, ...comboSlugs]);
+    const selectedSet = new Set(selectedRoleIds || []);
+    const partialSet = new Set(partialRoleIds || []);
+    const updates = [];
+
+    for (const role of rolesList) {
+      if (partialSet.has(role.id)) continue; // preserve untouched partial role access
+      const currentAllowed = Array.isArray(role.allowedCategories) ? role.allowedCategories : ['*'];
+      let nextAllowed = [...currentAllowed];
+      if (selectedSet.has(role.id)) {
+        if (!currentAllowed.includes('*') && !currentAllowed.includes(catSlug)) {
+          nextAllowed = Array.from(new Set([...currentAllowed, catSlug, ...pageSlugs, ...comboSlugs]));
+          if (areAllPermissionsSelected(nextAllowed, structure)) {
+            nextAllowed = ['*'];
+          }
+        }
+      } else {
+        if (nextAllowed.includes('*')) {
+          nextAllowed = getAllPortalIdentifiers(structure);
+        }
+        nextAllowed = nextAllowed.filter((x) => !allCatIdentifiers.has(x) && x !== '*');
+      }
+      if (!samePermissionSet(currentAllowed, nextAllowed)) {
+        updates.push(persistRoleAllowedCategories(role, nextAllowed));
+      }
+    }
+    if (updates.length > 0) {
+      await Promise.all(updates);
+      await fetchRoles();
+    }
+  };
+
+  const handleOpenPageRoleModal = (page, cat) => {
+    const catSlug = cat?.categorySlug || page?.categorySlug || 'home';
+    const catTitle = cat?.titleEn || page?.categoryTitleEn || catSlug;
+    setRoleAccessSearch('');
+    setRoleAccessTarget({
+      type: 'page',
+      categorySlug: catSlug,
+      categoryTitle: catTitle,
+      pageSlug: page.pageSlug,
+      pageTitle: page.titleEn || page.title || page.pageSlug,
+      selectedRoleIds: getAllowedRoleIdsForPage(catSlug, page.pageSlug),
+      partialRoleIds: [],
+      saving: false,
+    });
+  };
+
+  const handleOpenCategoryRoleModal = (cat) => {
+    const pages = cat?.pages || [];
+    const fullIds = [];
+    const partialIds = [];
+    rolesList.forEach((role) => {
+      const allowedCount = pages.filter((p) =>
+        isRolePermittedForPage(role, cat.categorySlug, p.pageSlug)
+      ).length;
+      if (pages.length === 0) {
+        if ((role.allowedCategories || ['*']).includes('*') || (role.allowedCategories || []).includes(cat.categorySlug)) {
+          fullIds.push(role.id);
+        }
+      } else if (allowedCount === pages.length) {
+        fullIds.push(role.id);
+      } else if (allowedCount > 0) {
+        partialIds.push(role.id);
+      }
+    });
+    setRoleAccessSearch('');
+    setRoleAccessTarget({
+      type: 'category',
+      categorySlug: cat.categorySlug,
+      categoryTitle: cat.titleEn || cat.categorySlug,
+      pageCount: pages.length,
+      selectedRoleIds: fullIds,
+      partialRoleIds: partialIds,
+      saving: false,
+    });
+  };
+
+  const handleSaveRoleAccessModal = async () => {
+    if (!roleAccessTarget) return;
+    setRoleAccessTarget((prev) => (prev ? { ...prev, saving: true } : prev));
+    try {
+      if (roleAccessTarget.type === 'page') {
+        await syncPageRolesToFirestore(
+          roleAccessTarget.categorySlug,
+          roleAccessTarget.pageSlug,
+          roleAccessTarget.selectedRoleIds
+        );
+        showFeedback(
+          'success',
+          `Role access for "${roleAccessTarget.pageTitle}" saved & synced with Roles!`
+        );
+      } else {
+        await syncCategoryRolesToFirestore(
+          roleAccessTarget.categorySlug,
+          roleAccessTarget.selectedRoleIds,
+          roleAccessTarget.partialRoleIds
+        );
+        showFeedback(
+          'success',
+          `Role access for "${roleAccessTarget.categoryTitle}" saved & synced with Roles!`
+        );
+      }
+      setRoleAccessTarget(null);
+    } catch (err) {
+      showFeedback('error', 'Failed to update role access: ' + err.message);
+      setRoleAccessTarget((prev) => (prev ? { ...prev, saving: false } : prev));
+    }
   };
 
   // Helpers for Services & Portals role permissions (dynamically covers current + future portals)
@@ -1397,8 +1647,45 @@ export default function AdminPanel() {
       }
 
       await addDoc(collection(db, 'portal_pages'), payload);
-      showFeedback('success', `Page "${cleanTitle}" added to ${newPage.categorySlug.toUpperCase()} navigation!`);
+
       const targetCat = newPage.categorySlug === 'custom' ? (payload.customCategorySlug || 'more') : newPage.categorySlug;
+      const newPageEntry = {
+        pageSlug: generatedSlug,
+        parentPageSlug: payload.parentPageSlug,
+        title: cleanTitle,
+        titleEn: cleanTitle,
+        titleTe: cleanTitleTe,
+      };
+      const existingCatFound = fullPortalStructure.some((c) => c.categorySlug === targetCat);
+      const structureWithNewPage = existingCatFound
+        ? fullPortalStructure.map((c) =>
+            c.categorySlug === targetCat
+              ? {
+                  ...c,
+                  pages: [
+                    ...(c.pages || []).filter((p) => p.pageSlug !== generatedSlug),
+                    newPageEntry,
+                  ],
+                }
+              : c
+          )
+        : [
+            ...fullPortalStructure,
+            {
+              categorySlug: targetCat,
+              titleEn: payload.customCategoryTitle || targetCat,
+              pages: [newPageEntry],
+            },
+          ];
+
+      await syncPageRolesToFirestore(
+        targetCat,
+        generatedSlug,
+        getRoleSelectionArray(newPage.allowedRoleIds),
+        structureWithNewPage
+      );
+
+      showFeedback('success', `Page "${cleanTitle}" added & synced with Roles!`);
       setNewPage({
         categorySlug: targetCat,
         customCategoryTitle: '',
@@ -1409,6 +1696,7 @@ export default function AdminPanel() {
         desc: '',
         externalUrl: '',
         iconName: 'FileText',
+        allowedRoleIds: null,
       });
       setIsAddSubPageModalOpen(false);
       await fetchPages();
@@ -1422,19 +1710,21 @@ export default function AdminPanel() {
   };
 
   const handleOpenEditPage = (page, cat) => {
+    const catSlug = cat?.categorySlug || page.categorySlug || 'home';
     setEditingPageModal({
       ...page,
-      categorySlug: cat?.categorySlug || page.categorySlug || 'home',
+      categorySlug: catSlug,
       categoryTitle: cat?.titleEn || page.categorySlug,
     });
     setPageEditForm({
-      categorySlug: cat?.categorySlug || page.categorySlug || 'home',
+      categorySlug: catSlug,
       titleEn: page.titleEn || page.title || '',
       titleTe: page.titleTe || '',
       descEn: page.descEn || page.desc || '',
       externalUrl: page.externalUrl || '',
       iconName: page.iconName || 'FileText',
       parentPageSlug: page.parentPageSlug || '',
+      allowedRoleIds: getAllowedRoleIdsForPage(catSlug, page.pageSlug),
     });
   };
 
@@ -1478,7 +1768,27 @@ export default function AdminPanel() {
         await addDoc(collection(db, 'portal_pages'), payload);
       }
 
-      showFeedback('success', `Page "${pageEditForm.titleEn}" updated successfully!`);
+      const oldCatSlug = editingPageModal.categorySlug || targetCategorySlug;
+      const updatedStructureForEdit = fullPortalStructure.map((c) => {
+        if (oldCatSlug !== targetCategorySlug && c.categorySlug === oldCatSlug) {
+          return { ...c, pages: (c.pages || []).filter((p) => p.pageSlug !== cleanSlug) };
+        }
+        if (c.categorySlug === targetCategorySlug) {
+          const existsInCat = (c.pages || []).some((p) => p.pageSlug === cleanSlug);
+          return existsInCat
+            ? c
+            : { ...c, pages: [...(c.pages || []), { pageSlug: cleanSlug, titleEn: payload.titleEn }] };
+        }
+        return c;
+      });
+      await syncPageRolesToFirestore(
+        targetCategorySlug,
+        cleanSlug,
+        getRoleSelectionArray(pageEditForm.allowedRoleIds),
+        updatedStructureForEdit
+      );
+
+      showFeedback('success', `Page "${pageEditForm.titleEn}" updated & synced with Roles!`);
       setEditingPageModal(null);
       setIsAddSubPageModalOpen(false);
       await fetchPages();
@@ -1775,6 +2085,140 @@ export default function AdminPanel() {
     if (contentCategoryFilter === 'all') return true;
     return item.categorySlug === contentCategoryFilter;
   });
+
+  // Reusable Role Access checklist UI for Add / Edit Page forms
+  const renderRoleSelectionField = (
+    rawRoleIds,
+    onChangeRoleIds,
+    titleText = 'Role Access (Visible To Roles)'
+  ) => {
+    const selectedIds = getRoleSelectionArray(rawRoleIds);
+    const selectedCount = selectedIds.length;
+    const totalRoles = rolesList.length;
+    const isAllSelected = totalRoles > 0 && selectedCount === totalRoles;
+
+    return (
+      <div className="p-3 rounded-2xl bg-slate-50/90 border border-slate-200 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="font-bold text-slate-700 flex items-center gap-1.5 text-xs">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#C59B27]" />
+            <span>{titleText}</span>
+          </span>
+          <span
+            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              isAllSelected
+                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                : selectedCount > 0
+                ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                : 'bg-rose-100 text-rose-700 border border-rose-200'
+            }`}
+          >
+            {isAllSelected ? `All Roles (${totalRoles})` : `${selectedCount}/${totalRoles} Roles`}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+          <button
+            type="button"
+            onClick={() => onChangeRoleIds(rolesList.map((r) => r.id))}
+            className="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-[#0F294A] text-slate-700 font-bold cursor-pointer transition"
+          >
+            All Roles
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              onChangeRoleIds(
+                rolesList
+                  .filter((r) => String(r.id).toUpperCase() === 'ADMIN')
+                  .map((r) => r.id)
+              )
+            }
+            className="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-[#0F294A] text-slate-700 font-bold cursor-pointer transition"
+          >
+            Admin Only
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeRoleIds([])}
+            className="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-rose-400 text-rose-600 font-bold cursor-pointer transition"
+          >
+            Clear
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pt-0.5">
+          {rolesList.map((role) => {
+            const isChecked = selectedIds.includes(role.id);
+            return (
+              <label
+                key={role.id}
+                title={role.nameEn || role.name || role.id}
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition select-none ${
+                  isChecked
+                    ? 'bg-[#0F294A] text-[#F4B942] border-[#0F294A] shadow-2xs'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() =>
+                    onChangeRoleIds(toggleRoleSelectionId(rawRoleIds, role.id))
+                  }
+                  className="sr-only"
+                />
+                <span className="font-mono font-bold text-[10px]">{role.id}</span>
+              </label>
+            );
+          })}
+        </div>
+        <p className="text-[10px] text-slate-400 leading-snug">
+          Automatically syncs with the Role Permissions tab.
+        </p>
+      </div>
+    );
+  };
+
+  // Clickable Role Access status pill for each page row/card/table cell
+  const renderPageRoleBadge = (page, cat, compact = false) => {
+    const catSlug = cat?.categorySlug || page?.categorySlug || 'home';
+    const allowedIds = getAllowedRoleIdsForPage(catSlug, page.pageSlug);
+    const total = rolesList.length;
+    const isAll = total > 0 && allowedIds.length === total;
+    const labelText = isAll
+      ? 'All Roles'
+      : allowedIds.length === 0
+      ? 'No Roles'
+      : compact
+      ? `${allowedIds.length}/${total}`
+      : `${allowedIds.length}/${total} Roles`;
+
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleOpenPageRoleModal(page, cat);
+        }}
+        title={
+          isAll
+            ? 'All roles can access this page. Click to customize.'
+            : `Permitted roles: ${allowedIds.join(', ') || 'None'}. Click to edit.`
+        }
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer shrink-0 ${
+          isAll
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+            : allowedIds.length > 0
+            ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+            : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+        }`}
+      >
+        <ShieldCheck className="w-3 h-3 shrink-0" />
+        <span>{labelText}</span>
+      </button>
+    );
+  };
 
   return (
     <div className="bg-[#F8FAFC] font-sans text-slate-800 pb-20 selection:bg-amber-200 selection:text-[#0F294A]">
@@ -2378,6 +2822,12 @@ export default function AdminPanel() {
                     />
                   </div>
 
+                  {renderRoleSelectionField(
+                    newPage.allowedRoleIds,
+                    (nextIds) => setNewPage((prev) => ({ ...prev, allowedRoleIds: nextIds })),
+                    'Role Access (Who can view)'
+                  )}
+
                   <button
                     type="submit"
                     disabled={loading}
@@ -2582,6 +3032,18 @@ export default function AdminPanel() {
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
+                                      handleOpenCategoryRoleModal(cat);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#0F294A] border border-amber-200 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                                    title={`Manage role access for all pages in ${cat.titleEn}`}
+                                  >
+                                    <ShieldCheck className="w-3.5 h-3.5 text-[#C59B27]" />
+                                    <span>Roles</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
                                       handleOpenAddSubPageModal(cat.categorySlug);
                                     }}
                                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
@@ -2721,6 +3183,11 @@ export default function AdminPanel() {
                                               )}
                                             </div>
 
+                                            {/* Role Access Pill (Always visible) */}
+                                            <div className="shrink-0">
+                                              {renderPageRoleBadge(p, cat)}
+                                            </div>
+
                                             {/* Actions */}
                                             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
                                               <Link
@@ -2790,6 +3257,9 @@ export default function AdminPanel() {
                                                       <span className="text-[9px] text-slate-400">{cpArticleCount} articles</span>
                                                     )}
                                                   </div>
+                                                  <div className="shrink-0">
+                                                    {renderPageRoleBadge(cp, cat, true)}
+                                                  </div>
                                                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
                                                     <Link
                                                       to={`/page/${cat.categorySlug}/${cp.pageSlug}`}
@@ -2845,6 +3315,9 @@ export default function AdminPanel() {
                                                           <span className="text-[10px] font-semibold text-slate-600 truncate">{gc.titleEn || gc.title}</span>
                                                           <span className="text-[9px] text-slate-400 font-mono">/{gc.pageSlug}</span>
                                                         </div>
+                                                      </div>
+                                                      <div className="shrink-0">
+                                                        {renderPageRoleBadge(gc, cat, true)}
                                                       </div>
                                                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
                                                         <Link to={`/page/${cat.categorySlug}/${gc.pageSlug}`} className="p-0.5 text-slate-400 hover:text-[#0F294A]">
@@ -2918,10 +3391,11 @@ export default function AdminPanel() {
                               <p className="text-[10px] font-mono text-slate-400 mt-1 truncate">
                                 /page/{p.categorySlug}/{p.pageSlug}
                               </p>
-                              <div className="mt-1.5">
+                              <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200 font-semibold">
                                   {articleCount} {articleCount === 1 ? 'Article' : 'Articles'}
                                 </span>
+                                {renderPageRoleBadge(p, { categorySlug: p.categorySlug, titleEn: p.categoryTitleEn })}
                               </div>
                             </div>
 
@@ -2978,6 +3452,7 @@ export default function AdminPanel() {
                             <th className="py-2.5 px-3">URL Slug</th>
                             <th className="py-2.5 px-3">Type</th>
                             <th className="py-2.5 px-3">Articles</th>
+                            <th className="py-2.5 px-3">Role Access</th>
                             <th className="py-2.5 px-3 text-right">Actions</th>
                           </tr>
                         </thead>
@@ -3007,6 +3482,9 @@ export default function AdminPanel() {
                                 </td>
                                 <td className="py-2.5 px-3 text-slate-600 font-semibold">
                                   {articleCount}
+                                </td>
+                                <td className="py-2.5 px-3">
+                                  {renderPageRoleBadge(p, { categorySlug: p.categorySlug, titleEn: p.categoryTitleEn })}
                                 </td>
                                 <td className="py-2.5 px-3 text-right">
                                   <div className="flex items-center justify-end gap-1.5">
@@ -3057,7 +3535,7 @@ export default function AdminPanel() {
             {/* EDIT PAGE DETAILS MODAL */}
             {editingPageModal && (
               <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-                <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+                <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-[#0F294A] flex items-center justify-center font-bold">
@@ -3162,6 +3640,12 @@ export default function AdminPanel() {
                       />
                     </div>
 
+                    {renderRoleSelectionField(
+                      pageEditForm.allowedRoleIds,
+                      (nextIds) => setPageEditForm((prev) => ({ ...prev, allowedRoleIds: nextIds })),
+                      'Role Access (Who can view this page)'
+                    )}
+
                     <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                       <button
                         type="button"
@@ -3186,7 +3670,7 @@ export default function AdminPanel() {
             {/* ADD NEW NAVIGATION PAGE MODAL */}
             {isAddSubPageModalOpen && (
               <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
-                <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+                <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-[#0F294A] flex items-center justify-center font-bold">
@@ -3334,6 +3818,12 @@ export default function AdminPanel() {
                       />
                     </div>
 
+                    {renderRoleSelectionField(
+                      newPage.allowedRoleIds,
+                      (nextIds) => setNewPage((prev) => ({ ...prev, allowedRoleIds: nextIds })),
+                      'Role Access (Who can view this page)'
+                    )}
+
                     <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                       <button
                         type="button"
@@ -3352,6 +3842,218 @@ export default function AdminPanel() {
                       </button>
                     </div>
                   </form>
+                </div>
+              </div>
+            )}
+
+            {/* QUICK PAGE / CATEGORY ROLE ACCESS MANAGER MODAL */}
+            {roleAccessTarget && (
+              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+                <div className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+                  <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/80">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-[#0F294A] flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-5 h-5 text-[#C59B27]" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-[#0F294A] truncate">
+                          {roleAccessTarget.type === 'page'
+                            ? `Role Access: ${roleAccessTarget.pageTitle}`
+                            : `Category Role Access: ${roleAccessTarget.categoryTitle}`}
+                        </h3>
+                        <p className="text-[11px] text-slate-400 font-mono truncate">
+                          {roleAccessTarget.type === 'page'
+                            ? `/page/${roleAccessTarget.categorySlug}/${roleAccessTarget.pageSlug}`
+                            : `/category/${roleAccessTarget.categorySlug} (${roleAccessTarget.pageCount} pages)`}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setRoleAccessTarget(null)}
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="p-5 overflow-y-auto space-y-3.5 text-xs flex-1">
+                    <p className="text-[11px] text-slate-500">
+                      Select which roles can view this {roleAccessTarget.type === 'page' ? 'page' : 'entire category'}. Changes automatically sync with the <strong>Role</strong> tab.
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="relative flex-1 min-w-[180px]">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={roleAccessSearch}
+                          onChange={(e) => setRoleAccessSearch(e.target.value)}
+                          placeholder="Filter roles (e.g. MEM, EVA, OS)..."
+                          className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                        />
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRoleAccessTarget((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    selectedRoleIds: rolesList.map((r) => r.id),
+                                    partialRoleIds: [],
+                                  }
+                                : prev
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold cursor-pointer transition"
+                        >
+                          All Roles
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRoleAccessTarget((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    selectedRoleIds: rolesList
+                                      .filter((r) => String(r.id).toUpperCase() === 'ADMIN')
+                                      .map((r) => r.id),
+                                    partialRoleIds: [],
+                                  }
+                                : prev
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold cursor-pointer transition"
+                        >
+                          Admin Only
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRoleAccessTarget((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    selectedRoleIds: [],
+                                    partialRoleIds: [],
+                                  }
+                                : prev
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer transition"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {rolesList
+                        .filter((r) => {
+                          const q = roleAccessSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return (
+                            String(r.id || '').toLowerCase().includes(q) ||
+                            String(r.nameEn || r.name || '').toLowerCase().includes(q)
+                          );
+                        })
+                        .map((role) => {
+                          const isChecked = roleAccessTarget.selectedRoleIds.includes(role.id);
+                          const isPartial = roleAccessTarget.partialRoleIds?.includes(role.id);
+                          const isMaster = Array.isArray(role.allowedCategories)
+                            ? role.allowedCategories.includes('*')
+                            : true;
+
+                          return (
+                            <label
+                              key={role.id}
+                              className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                                isChecked
+                                  ? 'bg-[#0F294A]/5 border-[#0F294A] text-[#071B3B]'
+                                  : isPartial
+                                  ? 'bg-amber-50/70 border-amber-300 text-amber-950'
+                                  : 'bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  ref={(el) => {
+                                    if (el) el.indeterminate = !isChecked && Boolean(isPartial);
+                                  }}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    setRoleAccessTarget((prev) => {
+                                      if (!prev) return prev;
+                                      const nextPartial = (prev.partialRoleIds || []).filter(
+                                        (id) => id !== role.id
+                                      );
+                                      const nextSelected = checked
+                                        ? Array.from(new Set([...prev.selectedRoleIds, role.id]))
+                                        : prev.selectedRoleIds.filter((id) => id !== role.id);
+                                      return {
+                                        ...prev,
+                                        selectedRoleIds: nextSelected,
+                                        partialRoleIds: nextPartial,
+                                      };
+                                    });
+                                  }}
+                                  className="w-4 h-4 rounded text-[#0F294A] focus:ring-amber-500 cursor-pointer shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="font-bold text-xs truncate">
+                                    {role.nameEn || role.name}
+                                  </div>
+                                  <div className="text-[10px] font-mono text-slate-400">
+                                    {role.id}
+                                    {isPartial ? ' · Partial access' : isMaster ? ' · Full Access (*)' : ''}
+                                  </div>
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                  isChecked
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : isPartial
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-slate-200 text-slate-500'
+                                }`}
+                              >
+                                {isChecked ? 'Allowed' : isPartial ? 'Partial' : 'Hidden'}
+                              </span>
+                            </label>
+                          );
+                        })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/70 text-xs">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {roleAccessTarget.selectedRoleIds.length} / {rolesList.length} roles allowed
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRoleAccessTarget(null)}
+                        className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 font-bold cursor-pointer transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={roleAccessTarget.saving}
+                        onClick={handleSaveRoleAccessModal}
+                        className="px-5 py-2 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] font-bold uppercase tracking-wider text-xs shadow-sm transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>{roleAccessTarget.saving ? 'Syncing Roles...' : 'Save & Sync Roles'}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
