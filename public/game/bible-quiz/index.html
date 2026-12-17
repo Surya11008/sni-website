@@ -214,31 +214,59 @@
     </div>
   </div>
 
-  <!-- Result Summary Modal (STRICT: Shows ONLY Correct Count & Wrong Count; NEVER reveals answers/per-question result to regular players) -->
-  <div id="resultModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="max-w-md w-full rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl p-6 text-center space-y-5">
+  <!-- Result Summary Modal -->
+  <div id="resultModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+    <div class="max-w-lg w-full max-h-[90vh] overflow-y-auto rounded-3xl bg-slate-900 border border-slate-700/80 shadow-2xl p-5 sm:p-6 text-center space-y-4">
       <div id="resultIconBox" class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-violet-500/20 border border-violet-500/40">
         📊
       </div>
       <div>
         <div id="resultStageBadge" class="text-xs font-extrabold uppercase tracking-wider text-violet-400">Stage 1 • ఆదికాండం-1</div>
-        <h3 id="resultHeading" class="text-xl font-extrabold text-white mt-1 telugu-text">ఫలితం (Result)</h3>
+        <h3 id="resultHeading" class="text-xl sm:text-2xl font-extrabold text-white mt-1 telugu-text">ఫలితం (Result)</h3>
         <p id="resultSubMsg" class="text-xs text-slate-300 mt-1.5 telugu-text leading-relaxed"></p>
       </div>
 
-      <!-- ONLY Correct Number & Wrong Number -->
-      <div class="grid grid-cols-2 gap-3">
-        <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/35 p-4">
+      <!-- Standard / Battle Correct & Wrong Counts -->
+      <div id="resultStandardCounts" class="grid grid-cols-2 gap-3">
+        <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/35 p-3.5">
           <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Correct (సరైనవి)</div>
           <div id="resultCorrectNum" class="text-3xl font-extrabold text-emerald-400 mt-1">0</div>
         </div>
-        <div class="rounded-2xl bg-rose-500/10 border border-rose-500/35 p-4">
+        <div class="rounded-2xl bg-rose-500/10 border border-rose-500/35 p-3.5">
           <div class="text-[11px] font-bold uppercase tracking-wider text-rose-300">Wrong (తప్పులు)</div>
           <div id="resultWrongNum" class="text-3xl font-extrabold text-rose-400 mt-1">0</div>
         </div>
       </div>
 
-      <div class="text-[11px] text-slate-400 bg-slate-800/70 border border-slate-700/70 rounded-xl px-3 py-2 telugu-text">
+      <!-- Individual Win/Lose + Attempt + Wrong summary -->
+      <div id="resultIndivSummary" class="hidden rounded-2xl bg-slate-950/80 border border-slate-700 p-4 space-y-2">
+        <div class="flex items-center justify-center gap-2 flex-wrap">
+          <span id="resultIndivStatusPill" class="px-4 py-1.5 rounded-full text-sm font-extrabold"></span>
+          <span id="resultIndivAttemptPill" class="px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/40 text-violet-200 text-xs font-extrabold"></span>
+        </div>
+        <div id="resultIndivWrongLine" class="hidden text-sm font-extrabold text-rose-400"></div>
+      </div>
+
+      <!-- Group Win/Lose + Team Percentage + Per-Question Percentage Breakdown -->
+      <div id="resultGroupSummary" class="hidden space-y-3 text-left">
+        <div class="rounded-2xl bg-slate-950/80 border border-indigo-500/35 p-4 text-center space-y-1.5">
+          <div id="resultGroupVerdictPill" class="inline-block px-4 py-1 rounded-full text-sm font-extrabold"></div>
+          <div id="resultGroupOverallPct" class="text-3xl font-extrabold text-indigo-300">0%</div>
+          <div class="text-[11px] text-slate-400">Team Score Percentage (Majority Rule)</div>
+        </div>
+        <div class="rounded-2xl bg-slate-950/75 border border-slate-800 p-3 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-300">Question Correct Percentage</div>
+          <div id="resultGroupPerQGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Live Room Name List / Battle Rankings -->
+      <div id="resultRoomListWrap" class="hidden rounded-2xl bg-slate-950/80 border border-slate-800 p-3.5 text-left space-y-2">
+        <div id="resultRoomListTitle" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">Room Players</div>
+        <div id="resultRoomListBody" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+      </div>
+
+      <div id="resultStrictNotice" class="text-[11px] text-slate-400 bg-slate-800/70 border border-slate-700/70 rounded-xl px-3 py-2 telugu-text">
         🔒 ఏ ప్రశ్న తప్పో / సరైనదో చూపబడదు. అన్ని ప్రశ్నలకు సరైన సమాధానం ఇచ్చే వరకు మళ్ళీ ఆడండి.
       </div>
 
@@ -914,20 +942,28 @@
 
           const optsHtml = opts.map((opt, oi) => {
             const selClass = userSelections[idx] === oi ? 'opt-selected' : '';
+            const isBattleLocked = isFreeRoom && roomMode === 'battle' && userSelections[idx] !== undefined;
+            const lockDim = isBattleLocked && userSelections[idx] !== oi ? 'opacity-55 cursor-not-allowed' : '';
             return `
-              <button type="button" class="opt-card ${selClass} w-full text-left flex items-start gap-3 p-3.5 rounded-2xl bg-slate-950/75 hover:bg-slate-800/80 border border-slate-800 text-sm text-slate-100" data-qidx="${idx}" data-oidx="${oi}">
+              <button type="button" class="opt-card ${selClass} ${lockDim} w-full text-left flex items-start gap-3 p-3.5 rounded-2xl bg-slate-950/75 hover:bg-slate-800/80 border border-slate-800 text-sm text-slate-100" data-qidx="${idx}" data-oidx="${oi}">
                 <span class="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-extrabold text-violet-300 shrink-0 mt-0.5">${LETTERS[oi]}</span>
-                <span dir="auto" data-qopt="${idx}-${oi}" class="telugu-text font-semibold leading-relaxed">${escapeHtml(opt)}</span>
+                <div class="flex-1 min-w-0">
+                  <span dir="auto" data-qopt="${idx}-${oi}" class="telugu-text font-semibold leading-relaxed block">${escapeHtml(opt)}</span>
+                  <div id="opt-stamps-${idx}-${oi}" class="flex flex-wrap gap-1 mt-1.5 empty:hidden"></div>
+                </div>
               </button>`;
           }).join('');
 
+          const isBattleLockedQ = isFreeRoom && roomMode === 'battle' && userSelections[idx] !== undefined;
           card.innerHTML = `
-            <div class="flex items-start justify-between gap-3">
-              <div class="flex items-center gap-2">
+            <div class="flex items-start justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="px-2.5 py-0.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-extrabold border border-slate-700">Q${idx + 1} / ${activeQuestions.length}</span>
+                <span id="q-majority-${idx}" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/35"></span>
+                <span id="q-touch-${idx}" class="hidden text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 animate-pulse"></span>
               </div>
-              <span id="q-status-tag-${idx}" class="text-[11px] font-bold ${userSelections[idx] !== undefined ? 'text-violet-300' : 'text-slate-500'}">
-                ${userSelections[idx] !== undefined ? `Selected: ${LETTERS[userSelections[idx]]}` : 'Not answered'}
+              <span id="q-status-tag-${idx}" class="text-[11px] font-bold ${userSelections[idx] !== undefined ? (isBattleLockedQ ? 'text-amber-300' : 'text-violet-300') : 'text-slate-500'}">
+                ${userSelections[idx] !== undefined ? (isBattleLockedQ ? `🔒 Locked: ${LETTERS[userSelections[idx]]}` : `Selected: ${LETTERS[userSelections[idx]]}`) : 'Not answered'}
               </span>
             </div>
             <div dir="auto" data-qtext-idx="${idx}" class="text-sm sm:text-base font-bold text-white telugu-text whitespace-pre-line leading-relaxed">${escapeHtml(qText)}</div>
@@ -942,21 +978,33 @@
           btn.addEventListener('click', () => {
             const qi = parseInt(btn.getAttribute('data-qidx'), 10);
             const oi = parseInt(btn.getAttribute('data-oidx'), 10);
+            // Battle mode: Once selected on a question, cannot change!
+            if (isFreeRoom && roomMode === 'battle' && userSelections[qi] !== undefined) {
+              playRetrySound();
+              return;
+            }
             userSelections[qi] = oi;
+            myLastTouch = { q: qi, opt: oi, at: Date.now() };
             playTapSound();
+            const isBattleNow = isFreeRoom && roomMode === 'battle';
             const card = document.getElementById(`q-card-${qi}`);
             if (card) {
               card.querySelectorAll('.opt-card').forEach((b, k) => {
                 b.classList.toggle('opt-selected', k === oi);
+                if (isBattleNow) {
+                  b.classList.toggle('opacity-55', k !== oi);
+                  b.classList.toggle('cursor-not-allowed', k !== oi);
+                }
               });
               const tag = document.getElementById(`q-status-tag-${qi}`);
               if (tag) {
-                tag.textContent = `Selected: ${LETTERS[oi]}`;
-                tag.className = 'text-[11px] font-bold text-violet-300';
+                tag.textContent = isBattleNow ? `🔒 Locked: ${LETTERS[oi]}` : `Selected: ${LETTERS[oi]}`;
+                tag.className = `text-[11px] font-bold ${isBattleNow ? 'text-amber-300' : 'text-violet-300'}`;
               }
             }
             updateProgressBars();
             if (isFreeRoom && roomId && (roomMode === 'battle' || roomMode === 'group')) {
+              updateQuestionStampsAndTouch();
               scheduleRoomStateSync(false);
             }
           });
@@ -973,6 +1021,9 @@
         });
 
         updateProgressBars();
+        if (isFreeRoom && roomId && (roomMode === 'battle' || roomMode === 'group')) {
+          updateQuestionStampsAndTouch();
+        }
       }
 
       async function loadStage(stageNum) {
@@ -1001,6 +1052,8 @@
           const bookJson = await loadBookFile(bi);
           activeQuestions = bookJson[String(chNum)] || [];
           userSelections = {};
+          myAttemptCount = readAttemptCount();
+          myLastTouch = { q: -1, opt: -1, at: 0 };
 
           const isSolved = progress.solved.includes(activeStage);
           document.getElementById('stageNumBadge').textContent = `Stage ${activeStage} / 1189`;
@@ -1033,16 +1086,20 @@
         playClickSound();
         document.getElementById('resultModal').classList.add('hidden');
         userSelections = {};
+        myLastTouch = { q: -1, opt: -1, at: 0 };
         renderQuestions();
+        if (isFreeRoom && roomId) {
+          scheduleRoomStateSync(true);
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
-      // Submit Stage -> ONLY reveal Correct count and Wrong count!
-      function submitStage() {
+      // Submit Stage
+      async function submitStage() {
         const total = activeQuestions.length;
         if (!total) return;
 
-        // Ensure all questions are answered
+        // Ensure all questions are answered by the player
         for (let i = 0; i < total; i++) {
           if (userSelections[i] === undefined) {
             playRetrySound();
@@ -1071,48 +1128,165 @@
         const allCorrect = wrong === 0;
 
         document.getElementById('resultStageBadge').textContent = `Stage ${activeStage} • ${dispTitle}`;
-        document.getElementById('resultCorrectNum').textContent = String(correct);
-        document.getElementById('resultWrongNum').textContent = String(wrong);
 
         const iconBox = document.getElementById('resultIconBox');
         const heading = document.getElementById('resultHeading');
         const subMsg = document.getElementById('resultSubMsg');
         const nextBtn = document.getElementById('resultNextBtn');
+        const replayBtn = document.getElementById('resultReplayBtn');
+        const closeOnlyBtn = document.getElementById('closeResultOnlyBtn');
+        const stdCounts = document.getElementById('resultStandardCounts');
+        const indivBox = document.getElementById('resultIndivSummary');
+        const groupBox = document.getElementById('resultGroupSummary');
+        const roomListWrap = document.getElementById('resultRoomListWrap');
+        const strictNotice = document.getElementById('resultStrictNotice');
 
-        if (allCorrect) {
-          playWinSound();
-          iconBox.textContent = '🎉';
-          iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-emerald-500/20 border border-emerald-500/40';
-          heading.textContent = 'అభినందనలు! స్టేజ్ పూర్తయింది!';
-          subMsg.textContent = activeStage < 1189
-            ? `${total}/${total} అన్నీ సరైనవే! మీరు ఇప్పుడు తరువాతి స్టేజ్‌కు వెళ్లవచ్చు.`
-            : `అద్భుతం! మొత్తం 1,189 స్టేజ్‌లు పూర్తి చేశారు!`;
+        // Reset modal section visibility
+        stdCounts.classList.remove('hidden');
+        indivBox.classList.add('hidden');
+        groupBox.classList.add('hidden');
+        roomListWrap.classList.add('hidden');
+        closeOnlyBtn.classList.remove('hidden');
+        replayBtn.classList.remove('hidden');
+        strictNotice.classList.remove('hidden');
 
-          if (!progress.solved.includes(activeStage)) {
-            progress.solved.push(activeStage);
-          }
-          if (activeStage >= progress.highestUnlocked && activeStage < 1189) {
-            progress.highestUnlocked = activeStage + 1;
-          }
-          saveProgress();
-          syncLeaderboardCloud();
-          if (isFreeRoom) {
-            publishRoomScore(correct, total, true, wrong);
+        if (isFreeRoom && roomId && roomMode === 'individual') {
+          // 🎯 INDIVIDUAL ROOM SPEC: Win/Lose + Wrong count (if wrong) + Attempt count + Name List + NO Close button
+          const nextAttempt = bumpAttemptCount();
+          stdCounts.classList.add('hidden');
+          indivBox.classList.remove('hidden');
+          closeOnlyBtn.classList.add('hidden'); // Strictly NO close option after submit!
+          roomListWrap.classList.remove('hidden');
+
+          document.getElementById('resultIndivAttemptPill').textContent = `${ordinalLabel(nextAttempt)} Attempt`;
+          const statusPill = document.getElementById('resultIndivStatusPill');
+          const wrongLine = document.getElementById('resultIndivWrongLine');
+
+          if (allCorrect) {
+            playWinSound();
+            iconBox.textContent = '🏆';
+            iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-emerald-500/20 border border-emerald-500/40';
+            heading.textContent = 'WIN! స్టేజ్ పూర్తయింది!';
+            statusPill.textContent = '🏆 WIN';
+            statusPill.className = 'px-4 py-1.5 rounded-full text-sm font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            wrongLine.classList.add('hidden');
+            subMsg.textContent = `మీరు ${ordinalLabel(nextAttempt)} Attempt లో అన్ని ప్రశ్నలను సరైనవిగా పూర్తి చేశారు!`;
+            if (!progress.solved.includes(activeStage)) progress.solved.push(activeStage);
+            if (activeStage >= progress.highestUnlocked && activeStage < 1189) progress.highestUnlocked = activeStage + 1;
+            saveProgress();
+            syncLeaderboardCloud();
+            nextBtn.classList.toggle('hidden', activeStage >= 1189);
+          } else {
+            playRetrySound();
+            iconBox.textContent = '❌';
+            iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-rose-500/20 border border-rose-500/40';
+            heading.textContent = 'LOSE — మళ్ళీ ప్రయత్నించండి';
+            statusPill.textContent = '❌ LOSE';
+            statusPill.className = 'px-4 py-1.5 rounded-full text-sm font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            wrongLine.textContent = `Wrong Answers: ${wrong}`;
+            wrongLine.classList.remove('hidden');
+            subMsg.textContent = `${ordinalLabel(nextAttempt)} Attempt పూర్తి అయింది. ${ordinalLabel(nextAttempt + 1)} Attempt చేయడానికి Replay నొక్కండి.`;
+            nextBtn.classList.toggle('hidden', !isAdminUser() || activeStage >= 1189);
           }
 
-          document.getElementById('stageSolvedBadge').classList.remove('hidden');
-          document.getElementById('nextStageTopBtn').disabled = activeStage >= 1189;
-          nextBtn.classList.toggle('hidden', activeStage >= 1189);
+          await publishRoomScore(correct, total, allCorrect, wrong, nextAttempt);
+          renderResultRoomList();
+        } else if (isFreeRoom && roomId && roomMode === 'battle') {
+          // ⚔️ BATTLE ROOM SPEC: Name list ranked Topper -> Bottom with Correct & Wrong numbers
+          document.getElementById('resultCorrectNum').textContent = String(correct);
+          document.getElementById('resultWrongNum').textContent = String(wrong);
+          roomListWrap.classList.remove('hidden');
+          if (allCorrect) {
+            playWinSound();
+            iconBox.textContent = '🏆';
+            iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-emerald-500/20 border border-emerald-500/40';
+            heading.textContent = '⚔️ Battle Submitted!';
+            subMsg.textContent = `మీ స్కోరు: ${correct} Correct, ${wrong} Wrong. టోపర్ నుండి కింది వరకు ర్యాంకింగ్స్ క్రింద చూడండి.`;
+            if (!progress.solved.includes(activeStage)) progress.solved.push(activeStage);
+            if (activeStage >= progress.highestUnlocked && activeStage < 1189) progress.highestUnlocked = activeStage + 1;
+            saveProgress();
+            syncLeaderboardCloud();
+            nextBtn.classList.toggle('hidden', activeStage >= 1189);
+          } else {
+            playRetrySound();
+            iconBox.textContent = '⚔️';
+            iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-purple-500/20 border border-purple-500/40';
+            heading.textContent = '⚔️ Battle Result';
+            subMsg.textContent = `మీరు ${correct} Correct మరియు ${wrong} Wrong చేశారు. ర్యాంకింగ్స్ క్రింద చూడండి.`;
+            nextBtn.classList.toggle('hidden', !isAdminUser() || activeStage >= 1189);
+          }
+          await publishRoomScore(correct, total, allCorrect, wrong, myAttemptCount || 1);
+          renderResultRoomList();
+        } else if (isFreeRoom && roomId && roomMode === 'group') {
+          // 🤝 GROUP UNITY SPEC: Majority answer is Main Answer; split votes compute per-Q %; show ONLY Win/Lose + Percentage
+          stdCounts.classList.add('hidden');
+          groupBox.classList.remove('hidden');
+          roomListWrap.classList.remove('hidden');
+          const evalRes = evaluateGroupSubmission();
+          const teamWin = evalRes.overallPct === 100;
+
+          const verdictPill = document.getElementById('resultGroupVerdictPill');
+          document.getElementById('resultGroupOverallPct').textContent = `${evalRes.overallPct}%`;
+          if (teamWin) {
+            playWinSound();
+            iconBox.textContent = '🤝';
+            iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-emerald-500/20 border border-emerald-500/40';
+            heading.textContent = '🏆 TEAM WIN!';
+            verdictPill.textContent = '🏆 GROUP WIN';
+            verdictPill.className = 'inline-block px-4 py-1 rounded-full text-sm font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            subMsg.textContent = 'గ్రూప్ మొత్తం 100% సరైన సమాధానాలతో విజయం సాధించింది!';
+            if (!progress.solved.includes(activeStage)) progress.solved.push(activeStage);
+            if (activeStage >= progress.highestUnlocked && activeStage < 1189) progress.highestUnlocked = activeStage + 1;
+            saveProgress();
+            syncLeaderboardCloud();
+            nextBtn.classList.toggle('hidden', activeStage >= 1189);
+          } else {
+            playRetrySound();
+            iconBox.textContent = '🤝';
+            iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-rose-500/20 border border-rose-500/40';
+            heading.textContent = '❌ TEAM LOSE';
+            verdictPill.textContent = '❌ GROUP LOSE';
+            verdictPill.className = 'inline-block px-4 py-1 rounded-full text-sm font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            subMsg.textContent = `టీమ్ మొత్తం స్కోరు ${evalRes.overallPct}%. గెలవడానికి 100% రావాలి!`;
+            nextBtn.classList.toggle('hidden', !isAdminUser() || activeStage >= 1189);
+          }
+
+          document.getElementById('resultGroupPerQGrid').innerHTML = evalRes.perQ.map((pq) => `
+            <div class="rounded-xl bg-slate-900 border border-slate-700 px-2 py-1.5 text-center">
+              <div class="text-[10px] text-slate-400 font-bold">Q${pq.qi + 1}</div>
+              <div class="text-xs font-extrabold ${pq.pct === 100 ? 'text-emerald-400' : pq.pct > 0 ? 'text-amber-300' : 'text-rose-400'}">${pq.pct}%</div>
+            </div>
+          `).join('');
+
+          await publishRoomScore(Math.round((evalRes.overallPct / 100) * total), total, teamWin, total - Math.round((evalRes.overallPct / 100) * total), 1, evalRes.overallPct);
+          renderResultRoomList();
         } else {
-          playRetrySound();
-          if (isFreeRoom && roomId) {
-            publishRoomScore(correct, total, false, wrong);
+          // Regular Solo Mode (non-room)
+          document.getElementById('resultCorrectNum').textContent = String(correct);
+          document.getElementById('resultWrongNum').textContent = String(wrong);
+          if (allCorrect) {
+            playWinSound();
+            iconBox.textContent = '🎉';
+            iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-emerald-500/20 border border-emerald-500/40';
+            heading.textContent = 'అభినందనలు! స్టేజ్ పూర్తయింది!';
+            subMsg.textContent = activeStage < 1189
+              ? `${total}/${total} అన్నీ సరైనవే! మీరు ఇప్పుడు తరువాతి స్టేజ్‌కు వెళ్లవచ్చు.`
+              : `అద్భుతం! మొత్తం 1,189 స్టేజ్‌లు పూర్తి చేశారు!`;
+            if (!progress.solved.includes(activeStage)) progress.solved.push(activeStage);
+            if (activeStage >= progress.highestUnlocked && activeStage < 1189) progress.highestUnlocked = activeStage + 1;
+            saveProgress();
+            syncLeaderboardCloud();
+            document.getElementById('stageSolvedBadge').classList.remove('hidden');
+            document.getElementById('nextStageTopBtn').disabled = activeStage >= 1189;
+            nextBtn.classList.toggle('hidden', activeStage >= 1189);
+          } else {
+            playRetrySound();
+            iconBox.textContent = '🤔';
+            iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-amber-500/20 border border-amber-500/40';
+            heading.textContent = 'మళ్ళీ ఆలోచించి ప్రయత్నించండి!';
+            subMsg.textContent = `మీరు ${total} లో ${correct} సరైనవి మరియు ${wrong} తప్పులు చేశారు. స్టేజ్ పాస్ కావడానికి అన్నీ సరైనవి ఉండాలి.`;
+            nextBtn.classList.toggle('hidden', !isAdminUser() || activeStage >= 1189);
           }
-          iconBox.textContent = '🤔';
-          iconBox.className = 'w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl bg-amber-500/20 border border-amber-500/40';
-          heading.textContent = 'మళ్ళీ ఆలోచించి ప్రయత్నించండి!';
-          subMsg.textContent = `మీరు ${total} లో ${correct} సరైనవి మరియు ${wrong} తప్పులు చేశారు. స్టేజ్ పాస్ కావడానికి అన్నీ సరైనవి ఉండాలి.`;
-          nextBtn.classList.toggle('hidden', !isAdminUser() || activeStage >= 1189);
         }
 
         document.getElementById('resultModal').classList.remove('hidden');
@@ -1268,7 +1442,35 @@
       const seenChatMsgIds = new Set();
       let unreadChatCount = 0;
       let roomEndedHandled = false;
+      let myLastTouch = { q: -1, opt: -1, at: 0 };
+      const seenTouchStampByPid = {};
+      const activeLiveTouchesByPid = {};
       const ROOM_EMOJIS = ['😇', '🦁', '🕊️', '🔥', '⭐', '🙏', '📖', '👑'];
+
+      function getAttemptStorageKey() {
+        return `bq_attempts_${roomId || 'solo'}_${activeStage}`;
+      }
+      function readAttemptCount() {
+        try { return Math.max(0, parseInt(localStorage.getItem(getAttemptStorageKey()) || '0', 10) || 0); } catch (e) { return 0; }
+      }
+      function bumpAttemptCount() {
+        const next = readAttemptCount() + 1;
+        myAttemptCount = next;
+        try { localStorage.setItem(getAttemptStorageKey(), String(next)); } catch (e) {}
+        return next;
+      }
+      let myAttemptCount = readAttemptCount();
+
+      function ordinalLabel(n) {
+        const v = Math.max(1, n || 1);
+        const mod100 = v % 100;
+        if (mod100 >= 11 && mod100 <= 13) return `${v}th`;
+        const mod10 = v % 10;
+        if (mod10 === 1) return `${v}st`;
+        if (mod10 === 2) return `${v}nd`;
+        if (mod10 === 3) return `${v}rd`;
+        return `${v}th`;
+      }
 
       function ensureRoomPlayerIdentity() {
         if (roomPlayer && roomPlayer.name) return roomPlayer;
@@ -1298,35 +1500,232 @@
         }
       }
 
+      function buildAllParticipantMaps() {
+        const pMap = new Map();
+        roomParticipantsList.forEach((p) => { if (p && p.id) pMap.set(p.id, p); });
+        if (roomPlayer) {
+          const prev = pMap.get(roomPlayerId) || {};
+          pMap.set(roomPlayerId, Object.assign({}, prev, {
+            id: roomPlayerId,
+            name: roomPlayer.name,
+            emoji: roomPlayer.emoji || '😇',
+            answersJson: JSON.stringify(userSelections),
+            answered: Object.keys(userSelections).length,
+            total: activeQuestions.length || prev.total || 0,
+            attempts: myAttemptCount || prev.attempts || 0
+          }));
+        }
+        return Array.from(pMap.values());
+      }
+
+      function updateQuestionStampsAndTouch() {
+        if (!isFreeRoom || !roomId || (roomMode !== 'battle' && roomMode !== 'group')) return;
+        const participants = buildAllParticipantMaps();
+        const now = Date.now();
+
+        // Parse everyone's answers per question & option
+        const stampsPerQOpt = Array.from({ length: activeQuestions.length }, () => [[], [], [], []]);
+        participants.forEach((p) => {
+          let ansMap = {};
+          if (p.id === roomPlayerId) {
+            ansMap = userSelections;
+          } else if (p.answersJson) {
+            try { ansMap = JSON.parse(p.answersJson) || {}; } catch (e) {}
+          }
+          Object.entries(ansMap).forEach(([qKey, optVal]) => {
+            const qi = parseInt(qKey, 10);
+            const oi = parseInt(optVal, 10);
+            if (qi >= 0 && qi < activeQuestions.length && oi >= 0 && oi <= 3) {
+              stampsPerQOpt[qi][oi].push({ id: p.id, name: p.name, emoji: p.emoji || '😇', isMe: p.id === roomPlayerId });
+            }
+          });
+        });
+
+        // Clear stale live touch highlights first
+        document.querySelectorAll('.live-touch-ring').forEach((el) => el.classList.remove('live-touch-ring', 'ring-2', 'ring-amber-400/80'));
+
+        for (let qi = 0; qi < activeQuestions.length; qi++) {
+          const optBuckets = stampsPerQOpt[qi];
+          let totVotes = 0;
+          let maxVotes = 0;
+          let winners = [];
+          for (let oi = 0; oi < 4; oi++) {
+            const voters = optBuckets[oi];
+            totVotes += voters.length;
+            if (voters.length > maxVotes) {
+              maxVotes = voters.length;
+              winners = [oi];
+            } else if (voters.length === maxVotes && voters.length > 0) {
+              winners.push(oi);
+            }
+            const stampBox = document.getElementById(`opt-stamps-${qi}-${oi}`);
+            if (stampBox) {
+              stampBox.innerHTML = voters.map((v) => `
+                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border ${
+                  v.isMe
+                    ? 'bg-violet-500/25 border-violet-400/50 text-violet-100'
+                    : 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                }">${escapeHtml(v.emoji)} ${escapeHtml(v.name)}</span>
+              `).join('');
+            }
+          }
+
+          // Majority indicator in Group mode
+          const majEl = document.getElementById(`q-majority-${qi}`);
+          if (majEl) {
+            if (roomMode === 'group' && totVotes > 0) {
+              majEl.classList.remove('hidden');
+              majEl.textContent = winners.length === 1
+                ? `⭐ Main: ${LETTERS[winners[0]]} (${maxVotes}/${totVotes})`
+                : `⚖️ Split Votes (${totVotes})`;
+            } else {
+              majEl.classList.add('hidden');
+            }
+          }
+
+          // Live touch ticker for this question
+          const touchEl = document.getElementById(`q-touch-${qi}`);
+          if (touchEl) {
+            const activeNames = [];
+            Object.entries(activeLiveTouchesByPid).forEach(([pid, lt]) => {
+              if (lt && lt.q === qi && lt.expiresAt > now) {
+                activeNames.push(`👆 ${lt.emoji} ${lt.name}`);
+                if (lt.opt >= 0 && lt.opt <= 3) {
+                  const optBtn = document.querySelector(`.opt-card[data-qidx="${qi}"][data-oidx="${lt.opt}"]`);
+                  if (optBtn) optBtn.classList.add('live-touch-ring', 'ring-2', 'ring-amber-400/80');
+                }
+              }
+            });
+            if (activeNames.length) {
+              touchEl.textContent = activeNames.join(', ');
+              touchEl.classList.remove('hidden');
+            } else {
+              touchEl.classList.add('hidden');
+            }
+          }
+        }
+      }
+
+      function evaluateGroupSubmission() {
+        const participants = buildAllParticipantMaps();
+        const perQ = [];
+        let sumScore = 0;
+
+        for (let qi = 0; qi < activeQuestions.length; qi++) {
+          const rightAns = activeQuestions[qi][2];
+          const counts = [0, 0, 0, 0];
+          participants.forEach((p) => {
+            let map = {};
+            if (p.id === roomPlayerId) map = userSelections;
+            else if (p.answersJson) { try { map = JSON.parse(p.answersJson) || {}; } catch (e) {} }
+            const choice = map[qi];
+            if (choice !== undefined && choice >= 0 && choice <= 3) counts[choice]++;
+          });
+          const totalVotes = counts[0] + counts[1] + counts[2] + counts[3];
+          let maxV = 0;
+          let winners = [];
+          for (let oi = 0; oi < 4; oi++) {
+            if (counts[oi] > maxV) { maxV = counts[oi]; winners = [oi]; }
+            else if (counts[oi] === maxV && counts[oi] > 0) winners.push(oi);
+          }
+
+          let qScore = 0;
+          let qPct = 0;
+          if (totalVotes > 0) {
+            const rightVotes = counts[rightAns];
+            if (winners.length === 1) {
+              // Majority option counts as Main Answer!
+              qScore = winners[0] === rightAns ? 1 : 0;
+              qPct = Math.round((rightVotes / totalVotes) * 100);
+            } else {
+              // Split / all different selections -> calculate exact correct % for this question
+              qPct = Math.round((rightVotes / totalVotes) * 100);
+              qScore = rightVotes / totalVotes;
+            }
+          }
+          sumScore += qScore;
+          perQ.push({ qi, pct: qPct, split: winners.length !== 1 });
+        }
+
+        const overallPct = activeQuestions.length ? Math.round((sumScore / activeQuestions.length) * 100) : 0;
+        return { overallPct, perQ };
+      }
+
+      function renderResultRoomList() {
+        const body = document.getElementById('resultRoomListBody');
+        const title = document.getElementById('resultRoomListTitle');
+        if (!body || !isFreeRoom || !roomId) return;
+
+        const all = buildAllParticipantMaps();
+        if (roomMode === 'battle') {
+          title.textContent = '⚔️ Live Battle Rankings (Topper → Bottom)';
+          const ranked = all.slice().sort((a, b) => {
+            if ((b.correct || 0) !== (a.correct || 0)) return (b.correct || 0) - (a.correct || 0);
+            if ((a.wrong || 0) !== (b.wrong || 0)) return (a.wrong || 0) - (b.wrong || 0);
+            return (b.answered || 0) - (a.answered || 0);
+          });
+          body.innerHTML = ranked.map((p, idx) => {
+            const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+            const isMe = p.id === roomPlayerId;
+            return `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${isMe ? 'bg-purple-500/15 border-purple-400/50' : 'bg-slate-900 border-slate-800'} text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="font-extrabold w-6 text-center">${medal}</span>
+                  <span class="font-bold text-white truncate">${escapeHtml(p.emoji || '😇')} ${escapeHtml(p.name)}${isMe ? ' (You)' : ''}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 font-extrabold">
+                  <span class="text-emerald-400">✅ ${p.correct || 0}</span>
+                  <span class="text-rose-400">❌ ${p.wrong || 0}</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        } else if (roomMode === 'individual') {
+          title.textContent = '🎯 Players Status (Win / Lose & Attempts)';
+          const sorted = all.slice().sort((a, b) => {
+            if (!!b.finished !== !!a.finished) return b.finished ? 1 : -1;
+            return (a.attempts || 999) - (b.attempts || 999);
+          });
+          body.innerHTML = sorted.map((p) => {
+            const isMe = p.id === roomPlayerId;
+            const attTxt = p.attempts ? `${ordinalLabel(p.attempts)} Attempt` : 'Playing';
+            let statusBadge = `<span class="text-slate-400">Playing</span>`;
+            if (p.finished) {
+              statusBadge = `<span class="text-emerald-400 font-extrabold">🏆 WIN • ${attTxt}</span>`;
+            } else if ((p.attempts || 0) > 0) {
+              statusBadge = `<span class="text-rose-400 font-extrabold">❌ LOSE (Wrong: ${p.wrong || 0}) • ${attTxt}</span>`;
+            }
+            return `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${isMe ? 'bg-violet-500/15 border-violet-400/50' : 'bg-slate-900 border-slate-800'} text-xs">
+                <span class="font-bold text-white truncate">${escapeHtml(p.emoji || '😇')} ${escapeHtml(p.name)}${isMe ? ' (You)' : ''}</span>
+                <span class="shrink-0 text-[11px]">${statusBadge}</span>
+              </div>
+            `;
+          }).join('');
+        } else {
+          title.textContent = '🤝 Group Members';
+          body.innerHTML = all.map((p) => {
+            const isMe = p.id === roomPlayerId;
+            return `
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${isMe ? 'bg-indigo-500/15 border-indigo-400/50' : 'bg-slate-900 border-slate-800'} text-xs">
+                <span class="font-bold text-white truncate">${escapeHtml(p.emoji || '😇')} ${escapeHtml(p.name)}${isMe ? ' (You)' : ''}</span>
+                <span class="text-[11px] font-bold text-indigo-300">${p.answered || 0}/${p.total || activeQuestions.length || 0} answered</span>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
       function renderRoomParticipantsStrip() {
         const strip = document.getElementById('roomParticipantsStrip');
         const pill = document.getElementById('roomParticipantsPill');
         if (!strip) return;
 
-        const map = new Map();
-        roomParticipantsList.forEach((p) => { if (p && p.id) map.set(p.id, p); });
-        if (roomPlayer) {
-          const totalQ = activeQuestions.length || 0;
-          const ansCnt = Object.keys(userSelections).length;
-          const existing = map.get(roomPlayerId) || {};
-          map.set(roomPlayerId, {
-            id: roomPlayerId,
-            name: roomPlayer.name,
-            emoji: roomPlayer.emoji || '😇',
-            answered: roomMode === 'individual' ? (existing.finished ? totalQ : 0) : ansCnt,
-            total: totalQ || existing.total || 0,
-            correct: existing.correct || 0,
-            wrong: existing.wrong || 0,
-            score: existing.score || 0,
-            finished: !!existing.finished,
-            updatedAt: Date.now()
-          });
-        }
-
-        const sorted = Array.from(map.values()).sort((a, b) => {
+        const all = buildAllParticipantMaps();
+        const sorted = all.sort((a, b) => {
           if (roomMode === 'battle') {
+            if ((b.correct || 0) !== (a.correct || 0)) return (b.correct || 0) - (a.correct || 0);
             if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
-            if (!!b.finished !== !!a.finished) return b.finished ? 1 : -1;
             return (b.answered || 0) - (a.answered || 0);
           }
           if (!!b.finished !== !!a.finished) return b.finished ? 1 : -1;
@@ -1341,18 +1740,18 @@
           const isMe = p.id === roomPlayerId;
           const medal = roomMode === 'battle'
             ? (idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : (p.emoji || '👤'))
-            : (p.finished ? '✅' : (p.emoji || '👤'));
+            : (p.finished ? '🏆' : (p.emoji || '👤'));
           let detail = '';
           if (roomMode === 'individual') {
-            detail = p.finished ? '✅ Solved' : '🎯 Playing';
+            if (p.finished) detail = `WIN (${ordinalLabel(p.attempts || 1)} Attempt)`;
+            else if ((p.attempts || 0) > 0) detail = `LOSE (${p.wrong || 0}W • ${ordinalLabel(p.attempts)})`;
+            else detail = 'Playing';
           } else if (roomMode === 'battle') {
             detail = p.finished
-              ? `✅ ${p.score || 0} pts`
-              : `⭐ ${p.score || 0} pts • ${p.answered || 0}/${p.total || activeQuestions.length || 0}`;
+              ? `✅ ${p.correct || 0} | ❌ ${p.wrong || 0}`
+              : `${p.answered || 0}/${p.total || activeQuestions.length || 0} Qs`;
           } else {
-            detail = p.finished
-              ? '🤝 Team Done!'
-              : `🤝 ${p.answered || 0}/${p.total || activeQuestions.length || 0}`;
+            detail = `${p.answered || 0}/${p.total || activeQuestions.length || 0} Qs`;
           }
           return `
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
@@ -1366,6 +1765,10 @@
             </span>
           `;
         }).join('');
+
+        if (!document.getElementById('resultModal').classList.contains('hidden')) {
+          renderResultRoomList();
+        }
       }
 
       async function syncRoomParticipant(overrides = {}) {
@@ -1387,15 +1790,17 @@
           correct: { integerValue: String(overrides.correct ?? 0) },
           wrong: { integerValue: String(overrides.wrong ?? 0) },
           finished: { booleanValue: Boolean(overrides.finished) },
+          attempts: { integerValue: String(overrides.attempts ?? myAttemptCount ?? 0) },
           updatedAt: { integerValue: String(Date.now()) }
         };
         if (roomMode === 'battle' || roomMode === 'group') {
           fields.answered = { integerValue: String(answeredCount) };
+          fields.answersJson = { stringValue: JSON.stringify(userSelections).slice(0, 4000) };
+          fields.touchQ = { integerValue: String(myLastTouch.q >= -1 ? myLastTouch.q : -1) };
+          fields.touchOpt = { integerValue: String(myLastTouch.opt >= -1 ? myLastTouch.opt : -1) };
+          fields.touchAt = { integerValue: String(myLastTouch.at || 0) };
         } else {
           fields.answered = { integerValue: String(overrides.finished ? totalQ : 0) };
-        }
-        if (roomMode === 'group') {
-          fields.answersJson = { stringValue: JSON.stringify(userSelections).slice(0, 4000) };
         }
 
         try {
@@ -1439,10 +1844,15 @@
 
           if (partRes && partRes.ok) {
             const data = await partRes.json();
+            const now = Date.now();
             const list = (data.documents || []).map((d) => {
               const f = d.fields || {};
-              return {
-                id: f.id?.stringValue || d.name.split('/').pop(),
+              const pid = f.id?.stringValue || d.name.split('/').pop();
+              const tQ = parseInt(f.touchQ?.integerValue ?? '-1', 10);
+              const tOpt = parseInt(f.touchOpt?.integerValue ?? '-1', 10);
+              const tAt = parseInt(f.touchAt?.integerValue || '0', 10) || 0;
+              const pObj = {
+                id: pid,
                 name: f.name?.stringValue || 'Player',
                 emoji: f.emoji?.stringValue || '😇',
                 mode: f.mode?.stringValue || roomMode,
@@ -1451,10 +1861,21 @@
                 total: parseInt(f.total?.integerValue || '0', 10) || 0,
                 correct: parseInt(f.correct?.integerValue || '0', 10) || 0,
                 wrong: parseInt(f.wrong?.integerValue || '0', 10) || 0,
+                attempts: parseInt(f.attempts?.integerValue || '0', 10) || 0,
                 finished: !!f.finished?.booleanValue,
                 answersJson: f.answersJson?.stringValue || '',
+                touchQ: tQ,
+                touchOpt: tOpt,
+                touchAt: tAt,
                 updatedAt: parseInt(f.updatedAt?.integerValue || '0', 10) || 0
               };
+              if (pid !== roomPlayerId && tAt > 0 && tAt !== seenTouchStampByPid[pid]) {
+                seenTouchStampByPid[pid] = tAt;
+                if (tQ >= 0) {
+                  activeLiveTouchesByPid[pid] = { q: tQ, opt: tOpt, name: pObj.name, emoji: pObj.emoji, expiresAt: now + 4500 };
+                }
+              }
+              return pObj;
             });
 
             if (roomPlayer && window.__hasSyncedSelfOnce && !list.some((p) => p.id === roomPlayerId) && !isAdminUser()) {
@@ -1465,37 +1886,7 @@
             if (list.some((p) => p.id === roomPlayerId)) window.__hasSyncedSelfOnce = true;
 
             roomParticipantsList = list;
-
-            if (roomMode === 'group' && activeQuestions.length) {
-              let changed = false;
-              const newestFirst = list
-                .filter((p) => p.id !== roomPlayerId && p.answersJson)
-                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-              newestFirst.forEach((mate) => {
-                try {
-                  const map = JSON.parse(mate.answersJson);
-                  Object.entries(map).forEach(([qKey, optVal]) => {
-                    const qi = parseInt(qKey, 10);
-                    const oi = parseInt(optVal, 10);
-                    if (!Number.isNaN(qi) && !Number.isNaN(oi) && userSelections[qi] === undefined && oi >= 0 && oi <= 3) {
-                      userSelections[qi] = oi;
-                      changed = true;
-                      const card = document.getElementById(`q-card-${qi}`);
-                      if (card) {
-                        card.querySelectorAll('.opt-card').forEach((b, k) => b.classList.toggle('opt-selected', k === oi));
-                        const tag = document.getElementById(`q-status-tag-${qi}`);
-                        if (tag) {
-                          tag.textContent = `🤝 ${mate.name}: ${LETTERS[oi]}`;
-                          tag.className = 'text-[11px] font-bold text-emerald-300';
-                        }
-                      }
-                    }
-                  });
-                } catch (err) {}
-              });
-              if (changed) updateProgressBars();
-            }
-
+            updateQuestionStampsAndTouch();
             renderRoomParticipantsStrip();
           }
         } catch (e) {}
@@ -1617,23 +2008,31 @@
         }
       }
 
-      async function publishRoomScore(correct, total, isSolvedAll = false, wrongCount = 0) {
+      async function publishRoomScore(correct, total, isSolvedAll = false, wrongCount = 0, attemptsCount = 1, pctOverride = null) {
         if (!roomId) return;
         const rp = ensureRoomPlayerIdentity() || { name: 'Player', emoji: '😇' };
-        const scorePts = correct * 10;
+        const scorePts = pctOverride !== null ? pctOverride : (correct * 10);
         await syncRoomParticipant({
           score: scorePts,
           correct,
           wrong: wrongCount,
-          finished: !!isSolvedAll
+          finished: !!isSolvedAll,
+          attempts: attemptsCount
         });
         if (!isSolvedAll && roomMode === 'individual') return;
 
         const safeRoom = encodeURIComponent(roomId);
         const msgId = `score_${roomPlayerId}_${Date.now()}`;
-        const statusTxt = isSolvedAll
-          ? `🏆 Completed Stage ${activeStage} (${correct}/${total} — 100%)!`
-          : `📊 Attempted Stage ${activeStage}: ${correct}/${total} (${scorePts} pts)`;
+        let statusTxt = '';
+        if (roomMode === 'individual') {
+          statusTxt = `🏆 WIN on Stage ${activeStage} (${ordinalLabel(attemptsCount)} Attempt)!`;
+        } else if (roomMode === 'group') {
+          statusTxt = isSolvedAll
+            ? `🤝 Group WIN Stage ${activeStage} (100%)!`
+            : `🤝 Group Score Stage ${activeStage}: ${pctOverride}%`;
+        } else {
+          statusTxt = `⚔️ Battle Stage ${activeStage}: ${correct} Correct, ${wrongCount} Wrong`;
+        }
         const msg = {
           id: msgId,
           senderId: roomPlayerId,
