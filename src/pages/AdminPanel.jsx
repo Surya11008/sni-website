@@ -159,6 +159,7 @@ export default function AdminPanel() {
   const [pageCategoryFilter, setPageCategoryFilter] = useState('all');
   const [pageViewMode, setPageViewMode] = useState('grouped'); // 'grouped' | 'cards' | 'table'
   const [collapsedCategories, setCollapsedCategories] = useState({});
+  const [collapsedFolderNodes, setCollapsedFolderNodes] = useState({});
   const [isAddSubPageModalOpen, setIsAddSubPageModalOpen] = useState(false);
   const [editingPageModal, setEditingPageModal] = useState(null); // page object or null
   const [pageEditForm, setPageEditForm] = useState({
@@ -1844,10 +1845,15 @@ export default function AdminPanel() {
   // Drag and drop: Move page root category or parent page
   const handleMovePage = async (dragged, targetCategorySlug, targetParentPageSlug) => {
     if (!dragged || !dragged.pageSlug) return;
-    if (dragged.pageSlug === targetParentPageSlug) return;
+    const cleanSlug = dragged.pageSlug.toLowerCase();
+    const targetParentLow = (targetParentPageSlug || '').toLowerCase();
+    if (cleanSlug === targetParentLow) return;
+    if (targetParentLow && isDescendantPage(targetCategorySlug, targetParentLow, cleanSlug)) {
+      showFeedback('error', 'Cannot move a folder inside one of its own child folders.');
+      return;
+    }
     setLoading(true);
     try {
-      const cleanSlug = dragged.pageSlug.toLowerCase();
       const existingDoc = customPagesList.find(
         (cp) => (cp.pageSlug || '').toLowerCase() === cleanSlug
       );
@@ -2218,6 +2224,261 @@ export default function AdminPanel() {
         <span>{labelText}</span>
       </button>
     );
+  };
+
+  // Cycle guard: check if candidateSlug is ancestorSlug or inside ancestorSlug's subtree
+  const isDescendantPage = (catSlug, candidateSlug, ancestorSlug) => {
+    if (!candidateSlug || !ancestorSlug) return false;
+    const lowCandidate = candidateSlug.toLowerCase();
+    const lowAncestor = ancestorSlug.toLowerCase();
+    if (lowCandidate === lowAncestor) return true;
+    const pages = fullPortalStructure.find((c) => c.categorySlug === catSlug)?.pages || [];
+    const queue = [lowAncestor];
+    const visited = new Set([lowAncestor]);
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      for (const p of pages) {
+        if ((p.parentPageSlug || '').toLowerCase() === curr) {
+          const pLow = (p.pageSlug || '').toLowerCase();
+          if (pLow === lowCandidate) return true;
+          if (pLow && !visited.has(pLow)) {
+            visited.add(pLow);
+            queue.push(pLow);
+          }
+        }
+      }
+    }
+    return false;
+  };
+
+  // Build hierarchical indented Parent Page options for unlimited folder depth
+  const getHierarchicalParentOptions = (catSlug, excludeSlug = null) => {
+    const pages = fullPortalStructure.find((c) => c.categorySlug === catSlug)?.pages || [];
+    const excludeLow = excludeSlug ? excludeSlug.toLowerCase() : null;
+    const pageSet = new Set(pages.map((p) => (p.pageSlug || '').toLowerCase()));
+    const roots = pages.filter(
+      (p) => !p.parentPageSlug || !pageSet.has((p.parentPageSlug || '').toLowerCase())
+    );
+    const result = [];
+    const visited = new Set();
+
+    const walk = (nodes, depth) => {
+      for (const node of nodes) {
+        const low = (node.pageSlug || '').toLowerCase();
+        if (!low || visited.has(low)) continue;
+        if (excludeLow && (low === excludeLow || isDescendantPage(catSlug, low, excludeLow))) {
+          continue;
+        }
+        visited.add(low);
+        result.push({ page: node, depth });
+        const children = pages.filter((p) => (p.parentPageSlug || '').toLowerCase() === low);
+        if (children.length > 0) {
+          walk(children, depth + 1);
+        }
+      }
+    };
+    walk(roots, 0);
+    return result;
+  };
+
+  // Unlimited recursive folder tree renderer for Grouped Portal Pages view
+  const renderFolderTreeRows = (nodes, allCatPages, cat, depth = 0, visited = new Set()) => {
+    return nodes.map((p, idx) => {
+      const lowSlug = (p.pageSlug || '').toLowerCase();
+      if (!lowSlug || visited.has(lowSlug)) return null;
+      const nextVisited = new Set(visited);
+      nextVisited.add(lowSlug);
+
+      const childNodes = allCatPages.filter(
+        (child) => (child.parentPageSlug || '').toLowerCase() === lowSlug
+      );
+      const articleCount = contentsList.filter(
+        (c) =>
+          c.pageSlug === p.pageSlug ||
+          (Array.isArray(c.targetPages) && c.targetPages.includes(p.pageSlug))
+      ).length;
+      const isBeingDraggedOver = dragOverPageSlug === p.pageSlug;
+      const isFolderCollapsed = Boolean(collapsedFolderNodes[p.pageSlug]);
+      const indentPx = 14 + depth * 20;
+
+      const iconBgClass =
+        depth === 0
+          ? 'w-7 h-7 rounded-lg bg-[#071B3B] text-[#F4B942]'
+          : depth === 1
+          ? 'w-6 h-6 rounded-md bg-amber-100 text-amber-800'
+          : depth === 2
+          ? 'w-5 h-5 rounded bg-purple-100 text-purple-700'
+          : 'w-5 h-5 rounded bg-indigo-100 text-indigo-700';
+
+      return (
+        <div key={p.pageSlug}>
+          <div
+            draggable={true}
+            onDragStart={(e) => {
+              e.stopPropagation();
+              e.dataTransfer.setData('text/plain', p.pageSlug);
+              setDraggedPage({ ...p, currentCategorySlug: cat.categorySlug });
+            }}
+            onDragEnd={() => {
+              setDraggedPage(null);
+              setDragOverCategory(null);
+              setDragOverPageSlug(null);
+            }}
+            onDragOver={(e) => {
+              if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
+                e.preventDefault();
+                e.stopPropagation();
+                setDragOverPageSlug(p.pageSlug);
+              }
+            }}
+            onDragLeave={() => {
+              if (dragOverPageSlug === p.pageSlug) setDragOverPageSlug(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
+                handleMovePage(draggedPage, cat.categorySlug, p.pageSlug);
+              }
+              setDragOverPageSlug(null);
+              setDraggedPage(null);
+            }}
+            style={{ paddingLeft: `${indentPx}px` }}
+            className={`flex items-center gap-2.5 pr-4 py-2 group hover:bg-slate-50/90 transition cursor-grab active:cursor-grabbing ${
+              depth > 0 ? 'border-t border-slate-50' : ''
+            } ${isBeingDraggedOver ? 'bg-amber-50 ring-inset ring-1 ring-amber-300' : ''}`}
+          >
+            {/* Tree connector / collapse chevron */}
+            <div className="shrink-0 flex items-center gap-1">
+              <GripVertical className="w-3 h-3 text-slate-300 group-hover:text-amber-500 transition" />
+              {depth > 0 && (
+                <div
+                  className={`w-3.5 border-t-2 border-l-2 h-2.5 mt-0.5 rounded-tl-sm ${
+                    depth === 1
+                      ? 'border-amber-200'
+                      : depth === 2
+                      ? 'border-purple-200'
+                      : 'border-indigo-200'
+                  }`}
+                />
+              )}
+              {childNodes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCollapsedFolderNodes((prev) => ({
+                      ...prev,
+                      [p.pageSlug]: !prev[p.pageSlug],
+                    }));
+                  }}
+                  title={isFolderCollapsed ? 'Expand sub-folders' : 'Collapse sub-folders'}
+                  className="p-0.5 rounded hover:bg-slate-200/70 text-slate-400 hover:text-slate-700 cursor-pointer transition"
+                >
+                  {isFolderCollapsed ? (
+                    <ChevronRight className="w-3 h-3" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" />
+                  )}
+                </button>
+              )}
+            </div>
+
+            {/* Folder / Page Icon */}
+            <div className={`${iconBgClass} flex items-center justify-center shrink-0 shadow-2xs`}>
+              <PortalIcon
+                name={p.iconName || (childNodes.length > 0 ? 'Folder' : 'FileText')}
+                className={depth === 0 ? 'w-3.5 h-3.5' : depth === 1 ? 'w-3 h-3' : 'w-2.5 h-2.5'}
+              />
+            </div>
+
+            {/* Title & meta */}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`truncate ${
+                    depth === 0
+                      ? 'text-xs font-bold text-slate-900'
+                      : depth === 1
+                      ? 'text-[11px] font-semibold text-slate-800'
+                      : 'text-[11px] font-medium text-slate-700'
+                  }`}
+                >
+                  {p.titleEn || p.title}
+                </span>
+                {depth >= 2 && (
+                  <span className="text-[8.5px] font-bold px-1 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200 font-mono">
+                    L{depth + 1}
+                  </span>
+                )}
+                {p.isCustom && depth === 0 && (
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                    Custom
+                  </span>
+                )}
+                {childNodes.length > 0 && (
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-0.5">
+                    <FolderTree className="w-2.5 h-2.5" />
+                    {childNodes.length} sub
+                  </span>
+                )}
+                <span className="text-[9px] text-slate-400 font-mono truncate">
+                  /{p.pageSlug}
+                </span>
+              </div>
+              {articleCount > 0 && (
+                <span className="text-[9px] text-slate-400">{articleCount} articles</span>
+              )}
+            </div>
+
+            {/* Role Access Pill (Always visible) */}
+            <div className="shrink-0">
+              {renderPageRoleBadge(p, cat, depth > 0)}
+            </div>
+
+            {/* Actions on EVERY folder depth (Open, Add child, Edit, Delete) */}
+            <div className="flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
+              <Link
+                to={`/page/${cat.categorySlug}/${p.pageSlug}`}
+                title="Open Page"
+                className="p-1 rounded-lg text-slate-400 hover:text-[#0F294A] hover:bg-slate-100 transition"
+              >
+                <ExternalLink className={depth === 0 ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
+              </Link>
+              <button
+                type="button"
+                onClick={() => handleOpenAddSubPageModal(cat.categorySlug, p.pageSlug)}
+                title="Add child"
+                className="p-1 rounded-lg text-indigo-500 sm:text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 transition cursor-pointer"
+              >
+                <FolderTree className={depth === 0 ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenEditPage(p, cat)}
+                title="Edit"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <Pencil className={depth === 0 ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeletePage(p, cat)}
+                title="Delete"
+                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+              >
+                <Trash2 className={depth === 0 ? 'w-3.5 h-3.5' : 'w-3 h-3'} />
+              </button>
+            </div>
+          </div>
+
+          {/* Unlimited recursive child folders */}
+          {childNodes.length > 0 &&
+            !isFolderCollapsed &&
+            renderFolderTreeRows(childNodes, allCatPages, cat, depth + 1, nextVisited)}
+        </div>
+      );
+    });
   };
 
   return (
@@ -2732,13 +2993,13 @@ export default function AdminPanel() {
                         className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-xs"
                       >
                         <option value="">None (Top-Level Category Page)</option>
-                        {fullPortalStructure
-                          .find((c) => c.categorySlug === newPage.categorySlug)
-                          ?.pages?.map((p) => (
-                            <option key={p.pageSlug} value={p.pageSlug}>
-                              {p.parentPageSlug ? `  ↳ ${p.titleEn || p.title}` : (p.titleEn || p.title)}
-                            </option>
-                          ))}
+                        {getHierarchicalParentOptions(newPage.categorySlug).map(({ page: p, depth }) => (
+                          <option key={p.pageSlug} value={p.pageSlug}>
+                            {depth === 0
+                              ? (p.titleEn || p.title)
+                              : `${'\u00A0\u00A0'.repeat(depth)}↳ ${p.titleEn || p.title}`}
+                          </option>
+                        ))}
                       </select>
                       {newPage.parentPageSlug && (
                         <p className="text-[10px] text-amber-700 font-semibold mt-1">
@@ -2984,14 +3245,14 @@ export default function AdminPanel() {
                         filteredPortalCategories.map((cat) => {
                           const isCollapsed = Boolean(collapsedCategories[cat.categorySlug]);
                           const allCatPages = cat.pages || [];
-                          // Split into root pages and subpages
-                          const rootPages = allCatPages.filter((p) => !p.parentPageSlug);
-                          const getChildren = (parentSlug) =>
-                            allCatPages.filter(
-                              (p) =>
-                                (p.parentPageSlug || '').toLowerCase() ===
-                                (parentSlug || '').toLowerCase()
-                            );
+                          const presentSlugs = new Set(
+                            allCatPages.map((p) => (p.pageSlug || '').toLowerCase())
+                          );
+                          const rootPages = allCatPages.filter(
+                            (p) =>
+                              !p.parentPageSlug ||
+                              !presentSlugs.has((p.parentPageSlug || '').toLowerCase())
+                          );
 
                           return (
                             <div
@@ -3101,244 +3362,9 @@ export default function AdminPanel() {
                                     </div>
                                   )}
 
-                                  {/* Root page rows */}
-                                  <div className="divide-y divide-slate-50">
-                                    {rootPages.map((p, pIdx) => {
-                                      const childPages = getChildren(p.pageSlug);
-                                      const articleCount = contentsList.filter(
-                                        (c) =>
-                                          c.pageSlug === p.pageSlug ||
-                                          (Array.isArray(c.targetPages) && c.targetPages.includes(p.pageSlug))
-                                      ).length;
-                                      const isBeingDraggedOver = dragOverPageSlug === p.pageSlug;
-                                      const isLast = pIdx === rootPages.length - 1;
-
-                                      return (
-                                        <div key={p.pageSlug}>
-                                          {/* Root Page Row */}
-                                          <div
-                                            draggable={true}
-                                            onDragStart={(e) => {
-                                              e.dataTransfer.setData('text/plain', p.pageSlug);
-                                              setDraggedPage({ ...p, currentCategorySlug: cat.categorySlug });
-                                            }}
-                                            onDragEnd={() => {
-                                              setDraggedPage(null);
-                                              setDragOverCategory(null);
-                                              setDragOverPageSlug(null);
-                                            }}
-                                            onDragOver={(e) => {
-                                              if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                                setDragOverPageSlug(p.pageSlug);
-                                              }
-                                            }}
-                                            onDragLeave={() => {
-                                              if (dragOverPageSlug === p.pageSlug) setDragOverPageSlug(null);
-                                            }}
-                                            onDrop={(e) => {
-                                              e.preventDefault();
-                                              e.stopPropagation();
-                                              if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
-                                                handleMovePage(draggedPage, cat.categorySlug, p.pageSlug);
-                                              }
-                                              setDragOverPageSlug(null);
-                                              setDraggedPage(null);
-                                            }}
-                                            className={`flex items-center gap-3 px-4 py-2.5 group hover:bg-slate-50 transition cursor-grab active:cursor-grabbing ${
-                                              isBeingDraggedOver ? 'bg-amber-50 ring-inset ring-1 ring-amber-300' : ''
-                                            }`}
-                                          >
-                                            {/* Tree line */}
-                                            <div className="shrink-0 flex items-center gap-0.5 text-slate-200">
-                                              <GripVertical className="w-3.5 h-3.5 text-slate-300 group-hover:text-amber-500 transition" />
-                                              <div className={`w-4 border-t-2 border-l-2 border-slate-200 h-3 mt-1 rounded-tl-sm ${isLast ? 'border-b-0' : ''}`} />
-                                            </div>
-
-                                            {/* Icon */}
-                                            <div className="w-7 h-7 rounded-lg bg-[#071B3B] text-[#F4B942] flex items-center justify-center shrink-0 shadow-xs">
-                                              <PortalIcon name={p.iconName || 'FileText'} className="w-3.5 h-3.5" />
-                                            </div>
-
-                                            {/* Title & slug */}
-                                            <div className="min-w-0 flex-1">
-                                              <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="text-xs font-bold text-slate-900 truncate">{p.titleEn || p.title}</span>
-                                                {p.isCustom && (
-                                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">Custom</span>
-                                                )}
-                                                {childPages.length > 0 && (
-                                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-0.5">
-                                                    <FolderTree className="w-2.5 h-2.5" />
-                                                    {childPages.length} sub
-                                                  </span>
-                                                )}
-                                                <span className="text-[9px] text-slate-400 font-mono truncate">
-                                                  /{p.pageSlug}
-                                                </span>
-                                              </div>
-                                              {articleCount > 0 && (
-                                                <span className="text-[9px] text-slate-400">{articleCount} articles</span>
-                                              )}
-                                            </div>
-
-                                            {/* Role Access Pill (Always visible) */}
-                                            <div className="shrink-0">
-                                              {renderPageRoleBadge(p, cat)}
-                                            </div>
-
-                                            {/* Actions */}
-                                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
-                                              <Link
-                                                to={`/page/${cat.categorySlug}/${p.pageSlug}`}
-                                                title="Open Page"
-                                                className="p-1 rounded-lg text-slate-400 hover:text-[#0F294A] hover:bg-slate-100 transition"
-                                              >
-                                                <ExternalLink className="w-3.5 h-3.5" />
-                                              </Link>
-                                              <button
-                                                type="button"
-                                                onClick={() => handleOpenAddSubPageModal(cat.categorySlug, p.pageSlug)}
-                                                title="Add Subpage"
-                                                className="p-1 rounded-lg text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 transition cursor-pointer"
-                                              >
-                                                <FolderTree className="w-3.5 h-3.5" />
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={() => handleOpenEditPage(p, cat)}
-                                                title="Edit"
-                                                className="p-1 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
-                                              >
-                                                <Pencil className="w-3.5 h-3.5" />
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={() => handleDeletePage(p, cat)}
-                                                title="Delete"
-                                                className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                                              >
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                              </button>
-                                            </div>
-                                          </div>
-
-                                          {/* Child Page Rows (Tier 2 subpages indented) */}
-                                          {childPages.map((cp, cpIdx) => {
-                                            const grandChildren = getChildren(cp.pageSlug);
-                                            const cpArticleCount = contentsList.filter(
-                                              (c) =>
-                                                c.pageSlug === cp.pageSlug ||
-                                                (Array.isArray(c.targetPages) && c.targetPages.includes(cp.pageSlug))
-                                            ).length;
-                                            const cpIsLast = cpIdx === childPages.length - 1;
-                                            return (
-                                              <div key={cp.pageSlug}>
-                                                <div className="flex items-center gap-3 pl-10 pr-4 py-2 group hover:bg-amber-50/40 transition border-t border-slate-50 cursor-grab">
-                                                  <div className="shrink-0 flex items-center gap-0.5 text-amber-200">
-                                                    <div className={`w-4 border-t-2 border-l-2 border-amber-200 h-3 mt-1 rounded-tl-sm`} />
-                                                  </div>
-                                                  <div className="w-6 h-6 rounded-md bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-                                                    <PortalIcon name={cp.iconName || 'FileText'} className="w-3 h-3" />
-                                                  </div>
-                                                  <div className="min-w-0 flex-1">
-                                                    <div className="flex items-center gap-2 flex-wrap">
-                                                      <span className="text-[11px] font-semibold text-slate-700 truncate">{cp.titleEn || cp.title}</span>
-                                                      {grandChildren.length > 0 && (
-                                                        <span className="text-[9px] font-bold px-1 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-0.5">
-                                                          <FolderTree className="w-2 h-2" />
-                                                          {grandChildren.length}
-                                                        </span>
-                                                      )}
-                                                      <span className="text-[9px] text-slate-400 font-mono truncate">/{cp.pageSlug}</span>
-                                                    </div>
-                                                    {cpArticleCount > 0 && (
-                                                      <span className="text-[9px] text-slate-400">{cpArticleCount} articles</span>
-                                                    )}
-                                                  </div>
-                                                  <div className="shrink-0">
-                                                    {renderPageRoleBadge(cp, cat, true)}
-                                                  </div>
-                                                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
-                                                    <Link
-                                                      to={`/page/${cat.categorySlug}/${cp.pageSlug}`}
-                                                      title="Open"
-                                                      className="p-1 rounded-lg text-slate-400 hover:text-[#0F294A] hover:bg-slate-100 transition"
-                                                    >
-                                                      <ExternalLink className="w-3 h-3" />
-                                                    </Link>
-                                                    <button
-                                                      type="button"
-                                                      onClick={() => handleOpenAddSubPageModal(cat.categorySlug, cp.pageSlug)}
-                                                      title="Add child"
-                                                      className="p-1 rounded-lg text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 transition cursor-pointer"
-                                                    >
-                                                      <FolderTree className="w-3 h-3" />
-                                                    </button>
-                                                    <button
-                                                      type="button"
-                                                      onClick={() => handleOpenEditPage(cp, cat)}
-                                                      title="Edit"
-                                                      className="p-1 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer"
-                                                    >
-                                                      <Pencil className="w-3 h-3" />
-                                                    </button>
-                                                    <button
-                                                      type="button"
-                                                      onClick={() => handleDeletePage(cp, cat)}
-                                                      title="Delete"
-                                                      className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                                                    >
-                                                      <Trash2 className="w-3 h-3" />
-                                                    </button>
-                                                  </div>
-                                                </div>
-
-                                                {/* Grandchildren (Tier 3) */}
-                                                {grandChildren.map((gc) => {
-                                                  const gcArticleCount = contentsList.filter(
-                                                    (c) =>
-                                                      c.pageSlug === gc.pageSlug ||
-                                                      (Array.isArray(c.targetPages) && c.targetPages.includes(gc.pageSlug))
-                                                  ).length;
-                                                  return (
-                                                    <div key={gc.pageSlug} className="flex items-center gap-3 pl-20 pr-4 py-1.5 group hover:bg-purple-50/40 transition border-t border-slate-50 cursor-pointer">
-                                                      <div className="shrink-0">
-                                                        <div className="w-3 border-t-2 border-l-2 border-purple-200 h-2.5 mt-0.5 rounded-tl-sm" />
-                                                      </div>
-                                                      <div className="w-5 h-5 rounded bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
-                                                        <PortalIcon name={gc.iconName || 'FileText'} className="w-2.5 h-2.5" />
-                                                      </div>
-                                                      <div className="min-w-0 flex-1">
-                                                        <div className="flex items-center gap-1.5">
-                                                          <span className="text-[10px] font-semibold text-slate-600 truncate">{gc.titleEn || gc.title}</span>
-                                                          <span className="text-[9px] text-slate-400 font-mono">/{gc.pageSlug}</span>
-                                                        </div>
-                                                      </div>
-                                                      <div className="shrink-0">
-                                                        {renderPageRoleBadge(gc, cat, true)}
-                                                      </div>
-                                                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition shrink-0">
-                                                        <Link to={`/page/${cat.categorySlug}/${gc.pageSlug}`} className="p-0.5 text-slate-400 hover:text-[#0F294A]">
-                                                          <ExternalLink className="w-2.5 h-2.5" />
-                                                        </Link>
-                                                        <button type="button" onClick={() => handleOpenEditPage(gc, cat)} className="p-0.5 text-slate-400 hover:text-slate-800 cursor-pointer">
-                                                          <Pencil className="w-2.5 h-2.5" />
-                                                        </button>
-                                                        <button type="button" onClick={() => handleDeletePage(gc, cat)} className="p-0.5 text-slate-400 hover:text-rose-600 cursor-pointer">
-                                                          <Trash2 className="w-2.5 h-2.5" />
-                                                        </button>
-                                                      </div>
-                                                    </div>
-                                                  );
-                                                })}
-                                              </div>
-                                            );
-                                          })}
-                                        </div>
-                                      );
-                                    })}
+                                  {/* Unlimited depth recursive folder tree */}
+                                  <div className="divide-y divide-slate-50 overflow-x-auto">
+                                    {renderFolderTreeRows(rootPages, allCatPages, cat, 0)}
                                   </div>
 
                                   {/* Quick Add button at bottom */}
@@ -3590,14 +3616,16 @@ export default function AdminPanel() {
                         className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-xs"
                       >
                         <option value="">None (Top-Level Category Page)</option>
-                        {fullPortalStructure
-                          .find((c) => c.categorySlug === (pageEditForm.categorySlug || editingPageModal.categorySlug))
-                          ?.pages?.filter((p) => p.pageSlug !== editingPageModal.pageSlug)
-                          ?.map((p) => (
-                            <option key={p.pageSlug} value={p.pageSlug}>
-                              {p.parentPageSlug ? `  ↳ ${p.titleEn || p.title}` : (p.titleEn || p.title)}
-                            </option>
-                          ))}
+                        {getHierarchicalParentOptions(
+                          pageEditForm.categorySlug || editingPageModal.categorySlug,
+                          editingPageModal.pageSlug
+                        ).map(({ page: p, depth }) => (
+                          <option key={p.pageSlug} value={p.pageSlug}>
+                            {depth === 0
+                              ? (p.titleEn || p.title)
+                              : `${'\u00A0\u00A0'.repeat(depth)}↳ ${p.titleEn || p.title}`}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
@@ -3728,13 +3756,13 @@ export default function AdminPanel() {
                           className="w-full p-2.5 rounded-xl border border-slate-300 bg-white font-semibold text-xs"
                         >
                           <option value="">None (Top-Level Category Page)</option>
-                          {fullPortalStructure
-                            .find((c) => c.categorySlug === newPage.categorySlug)
-                            ?.pages?.map((p) => (
-                              <option key={p.pageSlug} value={p.pageSlug}>
-                                {p.parentPageSlug ? `  ↳ ${p.titleEn || p.title}` : (p.titleEn || p.title)}
-                              </option>
-                            ))}
+                          {getHierarchicalParentOptions(newPage.categorySlug).map(({ page: p, depth }) => (
+                            <option key={p.pageSlug} value={p.pageSlug}>
+                              {depth === 0
+                                ? (p.titleEn || p.title)
+                                : `${'\u00A0\u00A0'.repeat(depth)}↳ ${p.titleEn || p.title}`}
+                            </option>
+                          ))}
                         </select>
                         {newPage.parentPageSlug && (
                           <p className="text-[10px] text-amber-700 font-semibold mt-1">

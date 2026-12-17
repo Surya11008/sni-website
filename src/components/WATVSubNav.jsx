@@ -10,17 +10,180 @@ import AddSubpageModal from './common/AddSubpageModal';
 import PortalIcon from './PortalIcon';
 
 /**
+ * Reusable sub-tier bar component enabling unlimited nested subpage levels (Tier 2, 3, 4, 5...)
+ */
+function DynamicSubTierBar({
+  tierDepth = 0,
+  parentPage,
+  categorySlug,
+  allowedPages,
+  activePageSlug,
+  activeChildSlug,
+  subpageOrders,
+  saveSubpageOrder,
+  getSubpages,
+  isAdmin,
+  isTelugu,
+  handleItemClick,
+  closeTimeoutRef,
+  setHoveredFlyout,
+  hoveredFlyout,
+  onOpenAddChild,
+}) {
+  const parentSlug = parentPage.pageSlug;
+
+  const rawSubpages = useMemo(() => {
+    return allowedPages.filter(
+      (sp) => (sp.parentPageSlug || '').toLowerCase() === (parentSlug || '').toLowerCase()
+    );
+  }, [allowedPages, parentSlug]);
+
+  const orderedSubpages = useMemo(() => {
+    const key = `${categorySlug}__${parentSlug}`;
+    const saved =
+      subpageOrders[key] || (subpageOrders.subpageOrders && subpageOrders.subpageOrders[key]);
+    return applyOrdering(rawSubpages, saved, 'pageSlug');
+  }, [rawSubpages, subpageOrders, categorySlug, parentSlug]);
+
+  const {
+    containerRef,
+    list,
+    draggingIdx,
+    getItemProps,
+    getHandleProps,
+  } = useLongPressReorder({
+    items: orderedSubpages,
+    enabled: isAdmin,
+    onReorder: (newList) => {
+      if (parentSlug) saveSubpageOrder(categorySlug, parentSlug, newList);
+    },
+  });
+
+  if (list.length === 0 && !isAdmin) return null;
+
+  const isDeep = tierDepth >= 1;
+  const labelText = tierDepth === 0 ? 'SUBPAGES:' : `L${tierDepth + 2} SUBPAGES:`;
+
+  return (
+    <div
+      className={`${
+        isDeep ? 'bg-slate-100/70 border-t border-slate-200/70' : 'bg-slate-50/80 border-t border-slate-200/80'
+      } py-1.5 px-3 sm:px-6 md:px-8 select-none`}
+    >
+      <div
+        ref={containerRef}
+        className={`w-full max-w-[1200px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none ${
+          isDeep ? 'text-[11px]' : 'text-[12px]'
+        }`}
+      >
+        <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0 select-none">
+          {labelText}
+        </span>
+
+        <Link
+          to={`/page/${categorySlug}/${parentSlug}`}
+          onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${parentSlug}`)}
+          className={`${isDeep ? 'px-2 py-0.5' : 'px-2.5 py-1'} rounded font-medium whitespace-nowrap transition shrink-0 ${
+            activePageSlug === parentSlug
+              ? 'bg-slate-900 text-white font-semibold'
+              : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/60'
+          }`}
+        >
+          Overview
+        </Link>
+
+        {list.map((sp, idx) => {
+          const isActive = activeChildSlug === sp.pageSlug;
+          const title = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
+          const isDraggingThis = draggingIdx === idx;
+          const childrenOfThis = getSubpages
+            ? getSubpages(categorySlug, sp.pageSlug)
+            : allowedPages.filter(
+                (p) => (p.parentPageSlug || '').toLowerCase() === (sp.pageSlug || '').toLowerCase()
+              );
+          const hasChildren = childrenOfThis.length > 0;
+          const isHovered = hoveredFlyout?.pageSlug === sp.pageSlug;
+
+          return (
+            <div
+              key={sp.pageSlug}
+              {...getItemProps(idx)}
+              onMouseEnter={(e) => {
+                if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+                if (hasChildren) {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setHoveredFlyout({
+                    type: `tier-${tierDepth + 2}`,
+                    pageSlug: sp.pageSlug,
+                    title,
+                    rect,
+                    subpages: childrenOfThis,
+                    categorySlug,
+                  });
+                }
+              }}
+              onMouseLeave={() => {
+                closeTimeoutRef.current = setTimeout(() => {
+                  setHoveredFlyout(null);
+                }, 180);
+              }}
+              className={`relative flex items-center shrink-0 rounded-md transition-all ${
+                isDraggingThis
+                  ? 'opacity-50 scale-95 ring-2 ring-amber-400 bg-amber-50 z-20'
+                  : ''
+              }`}
+            >
+              {isAdmin && (
+                <button
+                  type="button"
+                  {...getHandleProps(idx)}
+                  className="p-0.5 -mr-0.5 text-slate-300 hover:text-amber-600 hover:bg-slate-200/60 rounded cursor-grab active:cursor-grabbing transition shrink-0"
+                  title="Drag to reorder"
+                >
+                  <GripVertical className="w-2.5 h-2.5" />
+                </button>
+              )}
+              <Link
+                to={`/page/${categorySlug}/${sp.pageSlug}`}
+                onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
+                className={`${isDeep ? 'px-2 py-0.5' : 'px-2.5 py-1'} rounded whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
+                  isActive
+                    ? 'bg-slate-900 text-white font-semibold'
+                    : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/60'
+                }`}
+              >
+                <span>{title}</span>
+                {hasChildren && (
+                  <ChevronDown
+                    className={`w-2.5 h-2.5 text-slate-400 transition-transform ${
+                      isHovered ? 'rotate-180 text-slate-900' : ''
+                    }`}
+                  />
+                )}
+              </Link>
+            </div>
+          );
+        })}
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => onOpenAddChild(parentPage)}
+            className="px-2 py-0.5 whitespace-nowrap text-[10.5px] font-semibold text-slate-600 hover:text-slate-950 bg-white hover:bg-slate-100 rounded border border-slate-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer"
+            title={`Add new child page under ${parentPage.title || parentPage.titleEn || parentSlug}`}
+          >
+            <Plus className="w-3 h-3 stroke-[2.2]" />
+            <span>{tierDepth === 0 ? 'Add Subpage' : 'Add Child Page'}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * WATVSubNav
- * Authentic multi-tier horizontal sub-navigation bar as seen on watv.org.
- *
- * Hierarchy:
- * - Tier 1: Main Category Root Pages (All | Orders | Prayers | Sermons | Sabbath School ...) + Add Page
- * - Tier 2: Subpages of active root page (SUBPAGES: Overview | 26-May | 26-Nov | 26-Sep ...) + Add Subpage
- * - Tier 3: Child pages of active subpage (CHILD PAGES: Overview | Lesson 1 | Lesson 2 ...) + Add Child Page
- *
- * Rearranging:
- * - All tiers support long-press (> 400ms) drag-and-drop to reorder for Admin.
- * - Changes are saved directly to Firestore and synchronized in real-time.
+ * Authentic multi-tier horizontal sub-navigation bar with unlimited nested subpage depth.
  */
 export default function WATVSubNav({
   categorySlug = '',
@@ -128,110 +291,18 @@ export default function WATVSubNav({
     },
   });
 
-  // ─── TIER 2: Subpages of the active root page ──────────────────────────────
-  const tier2ParentSlug = useMemo(() => {
-    if (breadcrumbChain.length >= 2) return breadcrumbChain[0].pageSlug;
-    if (activeRootSlug && activeRootSlug !== 'all') return activeRootSlug;
-    return null;
-  }, [breadcrumbChain, activeRootSlug]);
+  const isAllActive = !activePageSlug || activePageSlug === 'all';
 
-  const rawTier2Subpages = useMemo(() => {
-    if (!tier2ParentSlug) return [];
-    return allowedPages.filter(
-      (sp) => (sp.parentPageSlug || '').toLowerCase() === tier2ParentSlug.toLowerCase()
-    );
-  }, [allowedPages, tier2ParentSlug]);
-
-  const orderedTier2Subpages = useMemo(() => {
-    if (!tier2ParentSlug) return [];
-    const key = `${categorySlug}__${tier2ParentSlug}`;
-    const saved = subpageOrders[key] || (subpageOrders.subpageOrders && subpageOrders.subpageOrders[key]);
-    return applyOrdering(rawTier2Subpages, saved, 'pageSlug');
-  }, [rawTier2Subpages, subpageOrders, categorySlug, tier2ParentSlug]);
-
-  const {
-    containerRef: tier2ContainerRef,
-    list: tier2List,
-    draggingIdx: draggingTier2Idx,
-    getItemProps: getTier2ItemProps,
-    getHandleProps: getTier2HandleProps,
-  } = useLongPressReorder({
-    items: orderedTier2Subpages,
-    enabled: isAdmin,
-    onReorder: (newList) => {
-      if (tier2ParentSlug) saveSubpageOrder(categorySlug, tier2ParentSlug, newList);
-    },
-  });
-
-  // Active slug in Tier 2
-  const activeTier2Slug = useMemo(() => {
-    if (breadcrumbChain.length >= 2) return breadcrumbChain[1].pageSlug;
-    if (currentPage && currentPage.parentPageSlug === tier2ParentSlug) {
-      return currentPage.pageSlug;
-    }
-    return activePageSlug;
-  }, [breadcrumbChain, currentPage, tier2ParentSlug, activePageSlug]);
-
-  const showTier2Row =
-    tier2List.length > 0 || (tier2ParentSlug && tier2ParentSlug !== 'all' && isAdmin);
-
-  // ─── TIER 3: Child pages of the active subpage ─────────────────────────────
-  const tier3ParentSlug = useMemo(() => {
-    if (breadcrumbChain.length >= 3) return breadcrumbChain[1].pageSlug;
-    // Or if currently active page is in tier 2 and has children
-    if (activeTier2Slug && activeTier2Slug !== tier2ParentSlug) {
-      const hasChildren = allowedPages.some(
-        (sp) => (sp.parentPageSlug || '').toLowerCase() === activeTier2Slug.toLowerCase()
-      );
-      if (hasChildren) return activeTier2Slug;
-    }
-    return null;
-  }, [breadcrumbChain, activeTier2Slug, tier2ParentSlug, allowedPages]);
-
-  const rawTier3Subpages = useMemo(() => {
-    if (!tier3ParentSlug) return [];
-    return allowedPages.filter(
-      (sp) => (sp.parentPageSlug || '').toLowerCase() === tier3ParentSlug.toLowerCase()
-    );
-  }, [allowedPages, tier3ParentSlug]);
-
-  const orderedTier3Subpages = useMemo(() => {
-    if (!tier3ParentSlug) return [];
-    const key = `${categorySlug}__${tier3ParentSlug}`;
-    const saved = subpageOrders[key] || (subpageOrders.subpageOrders && subpageOrders.subpageOrders[key]);
-    return applyOrdering(rawTier3Subpages, saved, 'pageSlug');
-  }, [rawTier3Subpages, subpageOrders, categorySlug, tier3ParentSlug]);
-
-  const {
-    containerRef: tier3ContainerRef,
-    list: tier3List,
-    draggingIdx: draggingTier3Idx,
-    getItemProps: getTier3ItemProps,
-    getHandleProps: getTier3HandleProps,
-  } = useLongPressReorder({
-    items: orderedTier3Subpages,
-    enabled: isAdmin,
-    onReorder: (newList) => {
-      if (tier3ParentSlug) saveSubpageOrder(categorySlug, tier3ParentSlug, newList);
-    },
-  });
-
-  const activeTier3Slug = useMemo(() => {
-    if (breadcrumbChain.length >= 3) return breadcrumbChain[2].pageSlug;
-    if (currentPage && currentPage.parentPageSlug === tier3ParentSlug) {
-      return currentPage.pageSlug;
-    }
-    return activePageSlug;
-  }, [breadcrumbChain, currentPage, tier3ParentSlug, activePageSlug]);
-
-  const showTier3Row =
-    tier3List.length > 0 || (tier3ParentSlug && isAdmin);
+  // Unlimited sub-tiers along the active ancestry path (Root -> L2 -> L3 -> L4 -> ...)
+  const subTierParents = useMemo(() => {
+    if (isAllActive) return [];
+    if (breadcrumbChain.length > 0) return breadcrumbChain;
+    return currentPage ? [currentPage] : [];
+  }, [isAllActive, breadcrumbChain, currentPage]);
 
   if (!category || allowedPages.length === 0) {
     return null;
   }
-
-  const isAllActive = !activePageSlug || activePageSlug === 'all';
 
   return (
     <div className={`bg-white border-b border-slate-200 sticky top-[44px] xl:top-[88px] z-30 font-sans ${className}`}>
@@ -349,213 +420,33 @@ export default function WATVSubNav({
       </div>
 
       {/* ════════════════════════════════════════════════════════════════════
-          TIER 2: Subpages of Active Root Page (SUBPAGES: Overview | 26-May ...)
+          DYNAMIC SUB-TIERS: Unlimited nested folder bars (Tier 2, 3, 4, ...)
           ════════════════════════════════════════════════════════════════════ */}
-      {showTier2Row && (
-        <div className="bg-slate-50/80 border-t border-slate-200/80 py-1.5 px-3 sm:px-6 md:px-8 select-none">
-          <div
-            ref={tier2ContainerRef}
-            className="w-full max-w-[1200px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[12px]"
-          >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0 select-none">
-              SUBPAGES:
-            </span>
-
-            {/* Overview tab (links directly to the parent root page) */}
-            <Link
-              to={`/page/${categorySlug}/${tier2ParentSlug}`}
-              onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${tier2ParentSlug}`)}
-              className={`px-2.5 py-1 rounded font-medium whitespace-nowrap transition shrink-0 ${
-                activePageSlug === tier2ParentSlug
-                  ? 'bg-slate-900 text-white font-semibold'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/60'
-              }`}
-            >
-              Overview
-            </Link>
-
-            {/* Subpages with Clean Native Click & Admin Drag Handle */}
-            {tier2List.map((sp, idx) => {
-              const isActive = activeTier2Slug === sp.pageSlug;
-              const title = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
-              const isDraggingThis = draggingTier2Idx === idx;
-
-              // Check if this subpage has children (in exact arranged order)
-              const childrenOfThisSubpage = getSubpages
-                ? getSubpages(categorySlug, sp.pageSlug)
-                : allowedPages.filter(
-                    (p) => (p.parentPageSlug || '').toLowerCase() === (sp.pageSlug || '').toLowerCase()
-                  );
-              const hasChildren = childrenOfThisSubpage.length > 0;
-              const isHoveredTier2 = hoveredFlyout?.pageSlug === sp.pageSlug;
-
-              return (
-                <div
-                  key={sp.pageSlug}
-                  {...getTier2ItemProps(idx)}
-                  onMouseEnter={(e) => {
-                    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
-                    if (hasChildren) {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setHoveredFlyout({
-                        type: 'tier2',
-                        pageSlug: sp.pageSlug,
-                        title,
-                        rect,
-                        subpages: childrenOfThisSubpage,
-                        categorySlug,
-                      });
-                    }
-                  }}
-                  onMouseLeave={() => {
-                    closeTimeoutRef.current = setTimeout(() => {
-                      setHoveredFlyout(null);
-                    }, 180);
-                  }}
-                  className={`relative flex items-center shrink-0 rounded-md transition-all ${
-                    isDraggingThis
-                      ? 'opacity-50 scale-95 ring-2 ring-amber-400 bg-amber-50 z-20'
-                      : ''
-                  }`}
-                >
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      {...getTier2HandleProps(idx)}
-                      className="p-0.5 -mr-0.5 text-slate-300 hover:text-amber-600 hover:bg-slate-200/60 rounded cursor-grab active:cursor-grabbing transition shrink-0"
-                      title="Drag to reorder"
-                    >
-                      <GripVertical className="w-2.5 h-2.5" />
-                    </button>
-                  )}
-                  <Link
-                    to={`/page/${categorySlug}/${sp.pageSlug}`}
-                    onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
-                    className={`px-2.5 py-1 rounded whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
-                      isActive
-                        ? 'bg-slate-900 text-white font-semibold'
-                        : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/60'
-                    }`}
-                  >
-                    <span>{title}</span>
-                    {hasChildren && (
-                      <ChevronDown className={`w-2.5 h-2.5 text-slate-400 transition-transform ${isHoveredTier2 ? 'rotate-180 text-slate-900' : ''}`} />
-                    )}
-                  </Link>
-                </div>
-              );
-            })}
-
-            {/* Quick + Add Subpage button directly beside subpages list */}
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  const targetParent = tier2ParentSlug || activePageSlug;
-                  const pObj = allowedPages.find((p) => p.pageSlug === targetParent);
-                  setModalParentSlug(targetParent);
-                  setModalParentTitle(pObj?.title || pObj?.titleEn || targetParent);
-                  setIsAddModalOpen(true);
-                }}
-                className="px-2 py-0.5 whitespace-nowrap text-[11px] font-semibold text-slate-600 hover:text-slate-950 bg-white hover:bg-slate-100 rounded border border-slate-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer"
-                title={`Add new subpage under ${tier2ParentSlug}`}
-              >
-                <Plus className="w-3 h-3 stroke-[2.2]" />
-                <span>Add Subpage</span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ════════════════════════════════════════════════════════════════════
-          TIER 3: Child Pages of Active Subpage (SUBPAGES: Overview | Lesson 1 ...)
-          ════════════════════════════════════════════════════════════════════ */}
-      {showTier3Row && (
-        <div className="bg-slate-100/70 border-t border-slate-200/70 py-1.5 px-3 sm:px-6 md:px-8 select-none">
-          <div
-            ref={tier3ContainerRef}
-            className="w-full max-w-[1200px] mx-auto flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[11px]"
-          >
-            <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0 select-none">
-              SUBPAGES:
-            </span>
-
-            {/* Overview link back to Tier 2 subpage */}
-            <Link
-              to={`/page/${categorySlug}/${tier3ParentSlug}`}
-              onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${tier3ParentSlug}`)}
-              className={`px-2 py-0.5 rounded font-medium whitespace-nowrap transition shrink-0 ${
-                activePageSlug === tier3ParentSlug
-                  ? 'bg-slate-900 text-white font-semibold'
-                  : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/70'
-              }`}
-            >
-              Overview
-            </Link>
-
-            {/* Tier 3 child pages with Clean Native Click & Admin Drag Handle */}
-            {tier3List.map((sp, idx) => {
-              const isActive = activeTier3Slug === sp.pageSlug;
-              const title = sp.title || (isTelugu ? sp.titleTe : sp.titleEn);
-              const isDraggingThis = draggingTier3Idx === idx;
-
-              return (
-                <div
-                  key={sp.pageSlug}
-                  {...getTier3ItemProps(idx)}
-                  className={`relative flex items-center shrink-0 rounded-md transition-all ${
-                    isDraggingThis
-                      ? 'opacity-50 scale-95 ring-2 ring-amber-400 bg-amber-50 z-20'
-                      : ''
-                  }`}
-                >
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      {...getTier3HandleProps(idx)}
-                      className="p-0.5 -mr-0.5 text-amber-300 hover:text-amber-700 hover:bg-amber-100 rounded cursor-grab active:cursor-grabbing transition shrink-0"
-                      title="Drag to reorder"
-                    >
-                      <GripVertical className="w-2.5 h-2.5" />
-                    </button>
-                  )}
-                  <Link
-                    to={`/page/${categorySlug}/${sp.pageSlug}`}
-                    onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${sp.pageSlug}`)}
-                    className={`px-2 py-0.5 rounded whitespace-nowrap font-medium transition flex items-center gap-1 cursor-pointer select-none ${
-                      isActive
-                        ? 'bg-slate-900 text-white font-semibold'
-                        : 'text-slate-600 hover:text-slate-950 hover:bg-slate-200/70'
-                    }`}
-                  >
-                    <span>{title}</span>
-                  </Link>
-                </div>
-              );
-            })}
-
-            {/* Quick + Add Child Page button for Admin */}
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  const targetParent = tier3ParentSlug;
-                  const pObj = allowedPages.find((p) => p.pageSlug === targetParent);
-                  setModalParentSlug(targetParent);
-                  setModalParentTitle(pObj?.title || pObj?.titleEn || targetParent);
-                  setIsAddModalOpen(true);
-                }}
-                className="px-2 py-0.5 whitespace-nowrap text-[10.5px] font-semibold text-slate-600 hover:text-slate-950 bg-white hover:bg-slate-100 rounded border border-slate-200 transition flex items-center gap-1 shrink-0 ml-1.5 cursor-pointer"
-                title={`Add new child page under ${tier3ParentSlug}`}
-              >
-                <Plus className="w-3 h-3 stroke-[2.2]" />
-                <span>Add Child Page</span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      {subTierParents.map((parentPage, tierIdx) => (
+        <DynamicSubTierBar
+          key={`${parentPage.pageSlug}-${tierIdx}`}
+          tierDepth={tierIdx}
+          parentPage={parentPage}
+          categorySlug={categorySlug}
+          allowedPages={allowedPages}
+          activePageSlug={activePageSlug}
+          activeChildSlug={subTierParents[tierIdx + 1]?.pageSlug || activePageSlug}
+          subpageOrders={subpageOrders}
+          saveSubpageOrder={saveSubpageOrder}
+          getSubpages={getSubpages}
+          isAdmin={isAdmin}
+          isTelugu={isTelugu}
+          handleItemClick={handleItemClick}
+          closeTimeoutRef={closeTimeoutRef}
+          setHoveredFlyout={setHoveredFlyout}
+          hoveredFlyout={hoveredFlyout}
+          onOpenAddChild={(targetParent) => {
+            setModalParentSlug(targetParent.pageSlug);
+            setModalParentTitle(targetParent.title || targetParent.titleEn || targetParent.pageSlug);
+            setIsAddModalOpen(true);
+          }}
+        />
+      ))}
 
       {/* In-place Add Page / Add Subpage Modal */}
       <AddSubpageModal
