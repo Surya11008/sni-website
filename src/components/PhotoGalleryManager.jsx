@@ -14,6 +14,7 @@ import { db } from '../firebase/config';
 import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { normalizeImageUrl, upgradeToFullHdUrl } from './notion/NotionCover';
+import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import {
   Image as ImageIcon,
   Plus,
@@ -276,6 +277,7 @@ export default function PhotoGalleryManager({
     if (!url || typeof url !== 'string') return false;
     return (
       url.startsWith('data:video/') ||
+      url.includes('sni_type=video') ||
       /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)(\?.*)?$/i.test(url)
     );
   };
@@ -318,18 +320,31 @@ export default function PhotoGalleryManager({
     });
   };
 
-  // Process any image or video file
-  const processMediaFile = (file) => {
-    return new Promise((resolve, reject) => {
-      if (isVideoFile(file)) {
+  // Process any image or video file and upload to admin11008@gmail.com Drive -> SNI folder
+  const processMediaFile = async (file) => {
+    if (isVideoFile(file)) {
+      const localDataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (e) => resolve(e.target.result);
         reader.onerror = reject;
         reader.readAsDataURL(file);
-      } else {
-        compressImageFile(file).then(resolve).catch(reject);
-      }
+      });
+      const uploaded = await uploadToSniDriveOrFallback(file, {
+        fileName: file.name,
+        mimeType: file.type || 'video/mp4',
+        subFolder: 'Videos',
+        fallbackDataUrl: localDataUrl,
+      });
+      return uploaded.url;
+    }
+    const compressed = await compressImageFile(file);
+    const uploaded = await uploadToSniDriveOrFallback(compressed, {
+      fileName: file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : `photo_${Date.now()}.jpg`,
+      mimeType: 'image/jpeg',
+      subFolder: 'Photos',
+      fallbackDataUrl: compressed,
     });
+    return uploaded.url;
   };
 
   // Upload single photo or video from device

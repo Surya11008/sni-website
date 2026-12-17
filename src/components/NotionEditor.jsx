@@ -41,6 +41,7 @@ import {
 import NotionEmbed from './notion/NotionEmbed';
 import NotionLinkPreview from './notion/NotionLinkPreview';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
+import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 
 function compressImageFile(file) {
   return new Promise((resolve) => {
@@ -1453,7 +1454,13 @@ const NotionEditor = forwardRef(function NotionEditor(
                       if (!file) return;
                       const dataUrl = await compressImageFile(file);
                       if (dataUrl) {
-                        insertImage(dataUrl);
+                        const uploaded = await uploadToSniDriveOrFallback(dataUrl, {
+                          fileName: file.name || `article_img_${Date.now()}.jpg`,
+                          mimeType: file.type || 'image/jpeg',
+                          subFolder: 'Articles',
+                          fallbackDataUrl: dataUrl,
+                        });
+                        insertImage(uploaded.url);
                         setActivePopover(null);
                       }
                     }}

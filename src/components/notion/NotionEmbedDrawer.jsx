@@ -13,6 +13,7 @@ import {
 import { getEmbedInfo } from './NotionEmbed';
 import NotionLinkPreview from './NotionLinkPreview';
 import NotionEmbed from './NotionEmbed';
+import { uploadToSniDriveOrFallback } from '../../utils/googleDriveUpload';
 
 function readAndCompressImage(file) {
   return new Promise((resolve) => {
@@ -70,7 +71,13 @@ export default function NotionEmbedDrawer({
     if (!file) return;
     const compressed = await readAndCompressImage(file);
     if (compressed) {
-      setUrl(compressed);
+      const uploaded = await uploadToSniDriveOrFallback(compressed, {
+        fileName: file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : `embed_${Date.now()}.jpg`,
+        mimeType: 'image/jpeg',
+        subFolder: 'Embeds',
+        fallbackDataUrl: compressed,
+      });
+      setUrl(uploaded.url);
       setEmbedType('image');
       setPreviewMode(true);
     }

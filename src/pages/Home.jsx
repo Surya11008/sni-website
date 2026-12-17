@@ -7,6 +7,7 @@ import { usePortal } from '../context/PortalContext';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import HomeCategoryCards from '../components/HomeCategoryCards';
 import { normalizeImageUrl, upgradeToFullHdUrl } from '../components/notion/NotionCover';
+import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import {
   Image as ImageIcon,
   Pencil,
@@ -182,10 +183,16 @@ export default function Home() {
       
       if (isVideo) {
         const reader = new FileReader();
-        reader.onload = (event) => {
+        reader.onload = async (event) => {
+          const uploaded = await uploadToSniDriveOrFallback(file, {
+            fileName: file.name,
+            mimeType: file.type || 'video/mp4',
+            subFolder: 'Hero',
+            fallbackDataUrl: event.target.result,
+          });
           setHeroForm((prev) => ({
             ...prev,
-            bgImages: [...prev.bgImages.filter((u) => !isOldChurchPhoto(u)), event.target.result],
+            bgImages: [...prev.bgImages.filter((u) => !isOldChurchPhoto(u)), uploaded.url],
           }));
         };
         reader.readAsDataURL(file);
@@ -196,7 +203,7 @@ export default function Home() {
       const reader = new FileReader();
       reader.onload = (event) => {
         const img = new Image();
-        img.onload = () => {
+        img.onload = async () => {
           const canvas = document.createElement('canvas');
           let width = img.width;
           let height = img.height;
@@ -219,10 +226,16 @@ export default function Home() {
 
           // 0.94 high-fidelity quality prevents compression artifacts
           const compressed = canvas.toDataURL('image/jpeg', 0.94);
+          const uploaded = await uploadToSniDriveOrFallback(compressed, {
+            fileName: file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : `hero_${Date.now()}.jpg`,
+            mimeType: 'image/jpeg',
+            subFolder: 'Hero',
+            fallbackDataUrl: compressed,
+          });
 
           setHeroForm((prev) => ({
             ...prev,
-            bgImages: [...prev.bgImages.filter((u) => !isOldChurchPhoto(u)), compressed],
+            bgImages: [...prev.bgImages.filter((u) => !isOldChurchPhoto(u)), uploaded.url],
           }));
         };
         img.src = event.target.result;

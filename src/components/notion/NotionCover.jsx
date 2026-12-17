@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { Image as ImageIcon, X, Upload, Link as LinkIcon, Sparkles, Loader2, Clipboard, Check } from 'lucide-react';
+import { uploadToSniDriveOrFallback } from '../../utils/googleDriveUpload';
 
 const PRESET_COVERS = [
   // Sunrises & Sunsets
@@ -168,11 +169,18 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
 
     setIsUploading(true);
 
-    // If video file, read directly as data URL for dynamic video banner
+    // If video file, read directly as data URL then upload to SNI Drive
     if (file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi)$/i.test(file.name)) {
       const reader = new FileReader();
-      reader.onload = (e) => {
-        onChange(e.target.result);
+      reader.onload = async (e) => {
+        const localUrl = e.target.result;
+        const uploaded = await uploadToSniDriveOrFallback(file, {
+          fileName: file.name,
+          mimeType: file.type || 'video/mp4',
+          subFolder: 'Covers',
+          fallbackDataUrl: localUrl,
+        });
+        onChange(uploaded.url);
         setIsUploading(false);
         setShowPicker(false);
       };
@@ -188,7 +196,7 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
 
     reader.onload = (event) => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         const canvas = document.createElement('canvas');
         let width = img.width;
         let height = img.height;
@@ -214,7 +222,13 @@ export function NotionCover({ url, onChange, onRemove, editable = true }) {
         }
 
         const compressed = canvas.toDataURL('image/jpeg', 0.94);
-        onChange(compressed);
+        const uploaded = await uploadToSniDriveOrFallback(compressed, {
+          fileName: file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : `cover_${Date.now()}.jpg`,
+          mimeType: 'image/jpeg',
+          subFolder: 'Covers',
+          fallbackDataUrl: compressed,
+        });
+        onChange(uploaded.url);
         setIsUploading(false);
         setShowPicker(false);
       };

@@ -23,6 +23,7 @@ import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import { NotionCover, NotionToolbar, NotionEditor, NotionEmpty, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer } from '../components/notion';
 import AllEmojisPicker from '../components/common/AllEmojisPicker';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
+import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import WATVSubNav from '../components/WATVSubNav';
 import OnlineWorshipSection from '../components/OnlineWorshipSection';
 import CalendarScheduleHub, {
@@ -496,7 +497,7 @@ export default function DynamicPage() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [categorySlug, pageSlug, portalStructure, isAdmin]);
 
-  // Direct media uploader supporting all image and video formats
+  // Direct media uploader supporting all image and video formats (saves to SNI Drive)
   const handleDynamicMediaUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -505,16 +506,24 @@ export default function DynamicPage() {
     const isImg = file.type.startsWith('image/') || /\.(jpg|jpeg|png|gif|webp|svg|bmp|heic|heif)$/i.test(file.name);
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       const dataUrl = event.target.result;
+      const subFolder = isVideo ? 'Videos' : isAudio ? 'Audio' : isImg ? 'Images' : 'Files';
+      const uploaded = await uploadToSniDriveOrFallback(file, {
+        fileName: file.name,
+        mimeType: file.type,
+        subFolder,
+        fallbackDataUrl: dataUrl,
+      });
       if (isVideo) {
-        setVideoUrl(dataUrl);
+        setVideoUrl(uploaded.url);
       } else if (isAudio) {
-        setAudioUrl(dataUrl);
+        setAudioUrl(uploaded.url);
       } else if (isImg) {
-        setImageUrl(dataUrl);
+        setImageUrl(uploaded.url);
       } else {
-        setFileUrl(dataUrl);
+        setFileUrl(uploaded.url);
+        if (uploaded.directUrl) setDownloadUrl(uploaded.directUrl);
       }
       if (!title.trim()) {
         const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');

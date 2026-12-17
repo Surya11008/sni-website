@@ -62,6 +62,13 @@ import {
 } from 'lucide-react';
 
 import { cleanObjectReplacementChars } from '../utils/fontManager';
+import {
+  SNI_DRIVE_OWNER_EMAIL,
+  SNI_DRIVE_ROOT_FOLDER,
+  SNI_DRIVE_APPS_SCRIPT_CODE,
+  subscribeSniDriveConfig,
+  saveSniDriveConfig,
+} from '../utils/googleDriveUpload';
 
 const OFFICIAL_ROLES = [
   { id: 'MEM', name: 'Member (MEM) — Default', nameEn: 'Member (MEM)' },
@@ -113,6 +120,75 @@ export default function AdminPanel() {
   const [statusMessage, setStatusMessage] = useState({ type: '', text: '' });
   const [loading, setLoading] = useState(false);
 
+  // Google Drive Storage (admin11008@gmail.com -> SNI folder)
+  const [driveConfig, setDriveConfig] = useState({
+    targetEmail: SNI_DRIVE_OWNER_EMAIL,
+    folderName: SNI_DRIVE_ROOT_FOLDER,
+    folderId: '',
+    appsScriptUrl: '',
+  });
+  const [isDriveModalOpen, setIsDriveModalOpen] = useState(false);
+  const [driveScriptUrlInput, setDriveScriptUrlInput] = useState('');
+  const [driveTesting, setDriveTesting] = useState(false);
+  const [driveCopied, setDriveCopied] = useState(false);
+  const [recentDriveUploads, setRecentDriveUploads] = useState([]);
+
+  useEffect(() => {
+    const unsub = subscribeSniDriveConfig((cfg) => {
+      setDriveConfig(cfg);
+      setDriveScriptUrlInput((prev) => prev || cfg.appsScriptUrl || '');
+    });
+    const unsubUploads = onSnapshot(
+      query(collection(db, 'drive_uploads'), orderBy('createdAt', 'desc')),
+      (snap) => {
+        const items = [];
+        snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+        setRecentDriveUploads(items.slice(0, 20));
+      },
+      () => {}
+    );
+    return () => {
+      unsub();
+      unsubUploads();
+    };
+  }, []);
+
+  const handleSaveAndTestDrive = async (e) => {
+    e?.preventDefault();
+    const cleanUrl = (driveScriptUrlInput || '').trim();
+    if (!cleanUrl) {
+      await saveSniDriveConfig({ appsScriptUrl: '' });
+      showFeedback('success', 'Google Drive Apps Script URL cleared.');
+      return;
+    }
+    setDriveTesting(true);
+    try {
+      const res = await fetch(cleanUrl, { method: 'GET', redirect: 'follow' });
+      const data = await res.json();
+      if (!data?.ok) {
+        throw new Error(data?.error || 'Endpoint did not verify SNI folder.');
+      }
+      await saveSniDriveConfig({
+        appsScriptUrl: cleanUrl,
+        folderId: data.folderId || driveConfig.folderId || '',
+        folderName: data.folderName || SNI_DRIVE_ROOT_FOLDER,
+        targetEmail: data.owner || SNI_DRIVE_OWNER_EMAIL,
+      });
+      showFeedback(
+        'success',
+        `Connected to ${SNI_DRIVE_OWNER_EMAIL} Drive -> "${SNI_DRIVE_ROOT_FOLDER}" folder!`
+      );
+    } catch (err) {
+      await saveSniDriveConfig({ appsScriptUrl: cleanUrl });
+      showFeedback(
+        'error',
+        `URL saved, but test check returned: ${err.message}. Make sure Apps Script is deployed as "Me (${SNI_DRIVE_OWNER_EMAIL})" & "Anyone".`
+      );
+    } finally {
+      setDriveTesting(false);
+    }
+  };
+
   // 1. Users & Approvals State
   const [usersList, setUsersList] = useState([]);
   const [userSearchTerm, setUserSearchTerm] = useState('');
@@ -143,6 +219,7 @@ export default function AdminPanel() {
     externalUrl: '',
     iconName: 'FileText',
     allowedRoleIds: null, // null = All Roles permitted by default
+    allowedUserIds: [],
   });
 
   // Dynamic portal structure — use PortalContext's ordered structure (respects saved page/subpage order)
@@ -171,9 +248,12 @@ export default function AdminPanel() {
     iconName: 'FileText',
     parentPageSlug: '',
     allowedRoleIds: null,
+    allowedUserIds: [],
   });
   const [roleAccessTarget, setRoleAccessTarget] = useState(null);
+  const [roleAccessTab, setRoleAccessTab] = useState('roles'); // 'roles' | 'users'
   const [roleAccessSearch, setRoleAccessSearch] = useState('');
+  const [userAccessModal, setUserAccessModal] = useState(null); // { user, sharedItems: [], search: '', saving: false }
 
   // Drag and Drop Page Root organization states
   const [draggedPage, setDraggedPage] = useState(null);
@@ -192,6 +272,7 @@ export default function AdminPanel() {
       externalUrl: '',
       iconName: 'FileText',
       allowedRoleIds: null,
+      allowedUserIds: [],
     });
     setIsAddSubPageModalOpen(true);
   };
@@ -1295,9 +1376,184 @@ export default function AdminPanel() {
     }
   };
 
+  // Individual User direct sharedAccess helpers
+  const nonAdminUsersList = useMemo(
+    () => usersList.filter((u) => !isAdminAccount(u, u)),
+    [usersList]
+  );
+
+  const isUserDirectlySharedForPage = (user, catSlug, pageSlug) => {
+    const shared = Array.isArray(user?.sharedAccess) ? user.sharedAccess : [];
+    return Boolean(
+      shared.includes('*') ||
+        (catSlug && shared.includes(catSlug)) ||
+        (pageSlug && (shared.includes(pageSlug) || (catSlug && shared.includes(`${catSlug}/${pageSlug}`))))
+    );
+  };
+
+  const isUserDirectlySharedForService = (user, serviceSlug) => {
+    const shared = Array.isArray(user?.sharedAccess) ? user.sharedAccess : [];
+    return Boolean(shared.includes('*') || shared.includes('service:*') || shared.includes(`service:${serviceSlug}`));
+  };
+
+  const getDirectSharedUserIdsForPage = (catSlug, pageSlug) =>
+    nonAdminUsersList.filter((u) => isUserDirectlySharedForPage(u, catSlug, pageSlug)).map((u) => u.id);
+
+  const getDirectSharedUserIdsForService = (serviceSlug) =>
+    nonAdminUsersList.filter((u) => isUserDirectlySharedForService(u, serviceSlug)).map((u) => u.id);
+
+  const persistUserSharedAccess = async (user, nextSharedAccess) => {
+    if (!user?.id) return;
+    const cleanList = Array.from(new Set((nextSharedAccess || []).filter(Boolean)));
+    await setDoc(
+      doc(db, 'users', user.id),
+      { sharedAccess: cleanList, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+    if (user.fromRtdb) {
+      const rtdbKey = toRtdbKey(user.id);
+      if (rtdbKey) {
+        await fetch(`${RTDB_BASE}/users/${rtdbKey}/sharedAccess.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(cleanList),
+        }).catch(() => {});
+      }
+    }
+  };
+
+  const syncUsersSharedForPage = async (
+    catSlug,
+    pageSlug,
+    selectedUserIds,
+    structure = fullPortalStructure
+  ) => {
+    const selectedSet = new Set(Array.isArray(selectedUserIds) ? selectedUserIds : []);
+    const updates = [];
+    for (const user of nonAdminUsersList) {
+      const currentShared = Array.isArray(user.sharedAccess) ? user.sharedAccess : [];
+      const shouldShare = selectedSet.has(user.id);
+      const nextShared = computeUpdatedAllowedCategoriesForPage(
+        currentShared,
+        catSlug,
+        pageSlug,
+        shouldShare,
+        structure
+      );
+      if (!samePermissionSet(currentShared, nextShared)) {
+        updates.push(persistUserSharedAccess(user, nextShared));
+      }
+    }
+    if (updates.length > 0) {
+      await Promise.all(updates);
+      await fetchUsers();
+    }
+  };
+
+  const syncUsersSharedForService = async (
+    serviceSlug,
+    selectedUserIds,
+    structure = fullPortalStructure
+  ) => {
+    const selectedSet = new Set(Array.isArray(selectedUserIds) ? selectedUserIds : []);
+    const updates = [];
+    for (const user of nonAdminUsersList) {
+      const currentShared = Array.isArray(user.sharedAccess) ? user.sharedAccess : [];
+      const shouldShare = selectedSet.has(user.id);
+      const nextShared = computeUpdatedAllowedCategoriesForService(
+        currentShared,
+        serviceSlug,
+        shouldShare,
+        structure
+      );
+      if (!samePermissionSet(currentShared, nextShared)) {
+        updates.push(persistUserSharedAccess(user, nextShared));
+      }
+    }
+    if (updates.length > 0) {
+      await Promise.all(updates);
+      await fetchUsers();
+    }
+  };
+
+  const syncUsersSharedForCategory = async (
+    catSlug,
+    selectedUserIds,
+    partialUserIds = [],
+    structure = fullPortalStructure
+  ) => {
+    const cat = (structure || []).find((c) => c.categorySlug === catSlug);
+    if (!cat) return;
+    const pageSlugs = (cat.pages || []).map((p) => p.pageSlug);
+    const comboSlugs = (cat.pages || []).map((p) => `${catSlug}/${p.pageSlug}`);
+    const allCatIdentifiers = new Set([catSlug, ...pageSlugs, ...comboSlugs]);
+    const selectedSet = new Set(selectedUserIds || []);
+    const partialSet = new Set(partialUserIds || []);
+    const updates = [];
+
+    for (const user of nonAdminUsersList) {
+      if (partialSet.has(user.id)) continue;
+      const currentShared = Array.isArray(user.sharedAccess) ? user.sharedAccess : [];
+      let nextShared = [...currentShared];
+      if (selectedSet.has(user.id)) {
+        if (!currentShared.includes('*') && !currentShared.includes(catSlug)) {
+          nextShared = Array.from(new Set([...currentShared, catSlug, ...pageSlugs, ...comboSlugs]));
+        }
+      } else {
+        if (nextShared.includes('*')) {
+          nextShared = getAllPortalIdentifiers(structure);
+        }
+        nextShared = nextShared.filter((x) => !allCatIdentifiers.has(x) && x !== '*');
+      }
+      if (!samePermissionSet(currentShared, nextShared)) {
+        updates.push(persistUserSharedAccess(user, nextShared));
+      }
+    }
+    if (updates.length > 0) {
+      await Promise.all(updates);
+      await fetchUsers();
+    }
+  };
+
+  const syncUsersSharedForAllServices = async (
+    selectedUserIds,
+    partialUserIds = [],
+    structure = fullPortalStructure
+  ) => {
+    const allServiceKeys = ECOSYSTEM_APPS.map((app) => `service:${app.slug}`);
+    const serviceKeySet = new Set(['service:*', ...allServiceKeys]);
+    const selectedSet = new Set(selectedUserIds || []);
+    const partialSet = new Set(partialUserIds || []);
+    const updates = [];
+
+    for (const user of nonAdminUsersList) {
+      if (partialSet.has(user.id)) continue;
+      const currentShared = Array.isArray(user.sharedAccess) ? user.sharedAccess : [];
+      let nextShared = [...currentShared];
+      if (selectedSet.has(user.id)) {
+        if (!currentShared.includes('*') && !currentShared.includes('service:*')) {
+          nextShared = Array.from(new Set([...currentShared, ...allServiceKeys]));
+        }
+      } else {
+        if (nextShared.includes('*')) {
+          nextShared = getAllPortalIdentifiers(structure);
+        }
+        nextShared = nextShared.filter((x) => !serviceKeySet.has(x) && x !== '*');
+      }
+      if (!samePermissionSet(currentShared, nextShared)) {
+        updates.push(persistUserSharedAccess(user, nextShared));
+      }
+    }
+    if (updates.length > 0) {
+      await Promise.all(updates);
+      await fetchUsers();
+    }
+  };
+
   const handleOpenPageRoleModal = (page, cat) => {
     const catSlug = cat?.categorySlug || page?.categorySlug || 'home';
     const catTitle = cat?.titleEn || page?.categoryTitleEn || catSlug;
+    setRoleAccessTab('roles');
     setRoleAccessSearch('');
     setRoleAccessTarget({
       type: 'page',
@@ -1307,6 +1563,8 @@ export default function AdminPanel() {
       pageTitle: page.titleEn || page.title || page.pageSlug,
       selectedRoleIds: getAllowedRoleIdsForPage(catSlug, page.pageSlug),
       partialRoleIds: [],
+      selectedUserIds: getDirectSharedUserIdsForPage(catSlug, page.pageSlug),
+      partialUserIds: [],
       saving: false,
     });
   };
@@ -1329,6 +1587,21 @@ export default function AdminPanel() {
         partialIds.push(role.id);
       }
     });
+    const fullUserIds = [];
+    const partialUserIds = [];
+    nonAdminUsersList.forEach((u) => {
+      const count = pages.filter((p) => isUserDirectlySharedForPage(u, cat.categorySlug, p.pageSlug)).length;
+      if (pages.length === 0) {
+        if ((u.sharedAccess || []).includes('*') || (u.sharedAccess || []).includes(cat.categorySlug)) {
+          fullUserIds.push(u.id);
+        }
+      } else if (count === pages.length) {
+        fullUserIds.push(u.id);
+      } else if (count > 0) {
+        partialUserIds.push(u.id);
+      }
+    });
+    setRoleAccessTab('roles');
     setRoleAccessSearch('');
     setRoleAccessTarget({
       type: 'category',
@@ -1337,6 +1610,8 @@ export default function AdminPanel() {
       pageCount: pages.length,
       selectedRoleIds: fullIds,
       partialRoleIds: partialIds,
+      selectedUserIds: fullUserIds,
+      partialUserIds,
       saving: false,
     });
   };
@@ -1446,6 +1721,7 @@ export default function AdminPanel() {
   };
 
   const handleOpenServiceRoleModal = (app) => {
+    setRoleAccessTab('roles');
     setRoleAccessSearch('');
     setRoleAccessTarget({
       type: 'service',
@@ -1454,6 +1730,8 @@ export default function AdminPanel() {
       subtitle: `/app/${app.slug}${app.isExternalHost && app.standaloneUrl ? ` · ${app.standaloneUrl.replace(/^https?:\/\//, '')}` : ''}`,
       selectedRoleIds: getAllowedRoleIdsForService(app.slug),
       partialRoleIds: [],
+      selectedUserIds: getDirectSharedUserIdsForService(app.slug),
+      partialUserIds: [],
       saving: false,
     });
   };
@@ -1473,6 +1751,17 @@ export default function AdminPanel() {
         partialIds.push(role.id);
       }
     });
+    const fullUserIds = [];
+    const partialUserIds = [];
+    nonAdminUsersList.forEach((u) => {
+      const count = ECOSYSTEM_APPS.filter((app) => isUserDirectlySharedForService(u, app.slug)).length;
+      if (ECOSYSTEM_APPS.length > 0 && count === ECOSYSTEM_APPS.length) {
+        fullUserIds.push(u.id);
+      } else if (count > 0) {
+        partialUserIds.push(u.id);
+      }
+    });
+    setRoleAccessTab('roles');
     setRoleAccessSearch('');
     setRoleAccessTarget({
       type: 'services_group',
@@ -1480,6 +1769,8 @@ export default function AdminPanel() {
       pageCount: ECOSYSTEM_APPS.length,
       selectedRoleIds: fullIds,
       partialRoleIds: partialIds,
+      selectedUserIds: fullUserIds,
+      partialUserIds,
       saving: false,
     });
   };
@@ -1489,48 +1780,101 @@ export default function AdminPanel() {
     setRoleAccessTarget((prev) => (prev ? { ...prev, saving: true } : prev));
     try {
       if (roleAccessTarget.type === 'page') {
-        await syncPageRolesToFirestore(
-          roleAccessTarget.categorySlug,
-          roleAccessTarget.pageSlug,
-          roleAccessTarget.selectedRoleIds
-        );
+        await Promise.all([
+          syncPageRolesToFirestore(
+            roleAccessTarget.categorySlug,
+            roleAccessTarget.pageSlug,
+            roleAccessTarget.selectedRoleIds
+          ),
+          syncUsersSharedForPage(
+            roleAccessTarget.categorySlug,
+            roleAccessTarget.pageSlug,
+            roleAccessTarget.selectedUserIds
+          ),
+        ]);
         showFeedback(
           'success',
-          `Role access for "${roleAccessTarget.pageTitle}" saved & synced with Roles!`
+          `Role & User sharing for "${roleAccessTarget.pageTitle}" saved & synced!`
         );
       } else if (roleAccessTarget.type === 'service') {
-        await syncServiceRolesToFirestore(
-          roleAccessTarget.serviceSlug,
-          roleAccessTarget.selectedRoleIds
-        );
+        await Promise.all([
+          syncServiceRolesToFirestore(
+            roleAccessTarget.serviceSlug,
+            roleAccessTarget.selectedRoleIds
+          ),
+          syncUsersSharedForService(
+            roleAccessTarget.serviceSlug,
+            roleAccessTarget.selectedUserIds
+          ),
+        ]);
         showFeedback(
           'success',
-          `Role access for portal "${roleAccessTarget.pageTitle}" saved & synced with Roles!`
+          `Role & User sharing for portal "${roleAccessTarget.pageTitle}" saved & synced!`
         );
       } else if (roleAccessTarget.type === 'services_group') {
-        await syncAllServicesRolesToFirestore(
-          roleAccessTarget.selectedRoleIds,
-          roleAccessTarget.partialRoleIds
-        );
+        await Promise.all([
+          syncAllServicesRolesToFirestore(
+            roleAccessTarget.selectedRoleIds,
+            roleAccessTarget.partialRoleIds
+          ),
+          syncUsersSharedForAllServices(
+            roleAccessTarget.selectedUserIds,
+            roleAccessTarget.partialUserIds
+          ),
+        ]);
         showFeedback(
           'success',
-          `Role access for all Services & Portals saved & synced with Roles!`
+          `Role & User sharing for all Services & Portals saved & synced!`
         );
       } else {
-        await syncCategoryRolesToFirestore(
-          roleAccessTarget.categorySlug,
-          roleAccessTarget.selectedRoleIds,
-          roleAccessTarget.partialRoleIds
-        );
+        await Promise.all([
+          syncCategoryRolesToFirestore(
+            roleAccessTarget.categorySlug,
+            roleAccessTarget.selectedRoleIds,
+            roleAccessTarget.partialRoleIds
+          ),
+          syncUsersSharedForCategory(
+            roleAccessTarget.categorySlug,
+            roleAccessTarget.selectedUserIds,
+            roleAccessTarget.partialUserIds
+          ),
+        ]);
         showFeedback(
           'success',
-          `Role access for "${roleAccessTarget.categoryTitle}" saved & synced with Roles!`
+          `Role & User sharing for "${roleAccessTarget.categoryTitle}" saved & synced!`
         );
       }
       setRoleAccessTarget(null);
     } catch (err) {
-      showFeedback('error', 'Failed to update role access: ' + err.message);
+      showFeedback('error', 'Failed to update access & sharing: ' + err.message);
       setRoleAccessTarget((prev) => (prev ? { ...prev, saving: false } : prev));
+    }
+  };
+
+  // Individual User "Share Access" Modal handlers (from Users & Approvals tab)
+  const handleOpenUserShareModal = (user) => {
+    setUserAccessModal({
+      user,
+      sharedItems: Array.isArray(user?.sharedAccess) ? [...user.sharedAccess] : [],
+      search: '',
+      saving: false,
+    });
+  };
+
+  const handleSaveUserShareModal = async () => {
+    if (!userAccessModal?.user) return;
+    setUserAccessModal((prev) => (prev ? { ...prev, saving: true } : prev));
+    try {
+      await persistUserSharedAccess(userAccessModal.user, userAccessModal.sharedItems);
+      await fetchUsers();
+      showFeedback(
+        'success',
+        `Direct shared access updated for "${userAccessModal.user.displayName || userAccessModal.user.email}"!`
+      );
+      setUserAccessModal(null);
+    } catch (err) {
+      showFeedback('error', 'Failed to save user shares: ' + err.message);
+      setUserAccessModal((prev) => (prev ? { ...prev, saving: false } : prev));
     }
   };
 
@@ -1858,14 +2202,22 @@ export default function AdminPanel() {
             },
           ];
 
-      await syncPageRolesToFirestore(
-        targetCat,
-        generatedSlug,
-        getRoleSelectionArray(newPage.allowedRoleIds),
-        structureWithNewPage
-      );
+      await Promise.all([
+        syncPageRolesToFirestore(
+          targetCat,
+          generatedSlug,
+          getRoleSelectionArray(newPage.allowedRoleIds),
+          structureWithNewPage
+        ),
+        syncUsersSharedForPage(
+          targetCat,
+          generatedSlug,
+          Array.isArray(newPage.allowedUserIds) ? newPage.allowedUserIds : [],
+          structureWithNewPage
+        ),
+      ]);
 
-      showFeedback('success', `Page "${cleanTitle}" added & synced with Roles!`);
+      showFeedback('success', `Page "${cleanTitle}" added & synced with Roles & User shares!`);
       setNewPage({
         categorySlug: targetCat,
         customCategoryTitle: '',
@@ -1877,6 +2229,7 @@ export default function AdminPanel() {
         externalUrl: '',
         iconName: 'FileText',
         allowedRoleIds: null,
+        allowedUserIds: [],
       });
       setIsAddSubPageModalOpen(false);
       await fetchPages();
@@ -1905,6 +2258,7 @@ export default function AdminPanel() {
       iconName: page.iconName || 'FileText',
       parentPageSlug: page.parentPageSlug || '',
       allowedRoleIds: getAllowedRoleIdsForPage(catSlug, page.pageSlug),
+      allowedUserIds: getDirectSharedUserIdsForPage(catSlug, page.pageSlug),
     });
   };
 
@@ -1961,14 +2315,22 @@ export default function AdminPanel() {
         }
         return c;
       });
-      await syncPageRolesToFirestore(
-        targetCategorySlug,
-        cleanSlug,
-        getRoleSelectionArray(pageEditForm.allowedRoleIds),
-        updatedStructureForEdit
-      );
+      await Promise.all([
+        syncPageRolesToFirestore(
+          targetCategorySlug,
+          cleanSlug,
+          getRoleSelectionArray(pageEditForm.allowedRoleIds),
+          updatedStructureForEdit
+        ),
+        syncUsersSharedForPage(
+          targetCategorySlug,
+          cleanSlug,
+          Array.isArray(pageEditForm.allowedUserIds) ? pageEditForm.allowedUserIds : [],
+          updatedStructureForEdit
+        ),
+      ]);
 
-      showFeedback('success', `Page "${pageEditForm.titleEn}" updated & synced with Roles!`);
+      showFeedback('success', `Page "${pageEditForm.titleEn}" updated & synced with Roles & Users!`);
       setEditingPageModal(null);
       setIsAddSubPageModalOpen(false);
       await fetchPages();
@@ -2365,8 +2727,73 @@ export default function AdminPanel() {
     );
   };
 
-  // Shared Role Access badge button for pages and Services & Portals
-  const renderRoleBadgeButton = (allowedIds, onClick, compact = false, itemLabel = 'page') => {
+  // Reusable Individual User Share checklist for Add / Edit Page forms
+  const renderUserShareSelectionField = (
+    selectedUserIds,
+    onChangeUserIds,
+    titleText = 'Share With Individual Users (Optional)'
+  ) => {
+    const selected = Array.isArray(selectedUserIds) ? selectedUserIds : [];
+    return (
+      <div className="p-3 rounded-2xl bg-indigo-50/50 border border-indigo-200/80 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="font-bold text-slate-700 flex items-center gap-1.5 text-xs">
+            <Users className="w-3.5 h-3.5 text-indigo-600" />
+            <span>{titleText}</span>
+          </span>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-indigo-800 border border-indigo-200">
+            {selected.length > 0 ? `${selected.length} Shared` : 'None'}
+          </span>
+        </div>
+        {nonAdminUsersList.length === 0 ? (
+          <p className="text-[10px] text-slate-400">No non-admin users available yet.</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pt-0.5">
+            {nonAdminUsersList.map((u) => {
+              const isChecked = selected.includes(u.id);
+              const label = u.displayName || u.email || u.phone || u.id;
+              return (
+                <label
+                  key={u.id}
+                  title={`${label}${u.email ? ` (${u.email})` : ''} · Role: ${u.role || 'MEM'}`}
+                  className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition select-none ${
+                    isChecked
+                      ? 'bg-indigo-700 text-white border-indigo-700 shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => {
+                      const next = isChecked
+                        ? selected.filter((id) => id !== u.id)
+                        : [...selected, u.id];
+                      onChangeUserIds(next);
+                    }}
+                    className="sr-only"
+                  />
+                  <span className="truncate max-w-[140px]">{label}</span>
+                  <span className={`text-[9px] font-mono ${isChecked ? 'text-indigo-100' : 'text-slate-400'}`}>
+                    {u.role || 'MEM'}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Shared Role & Individual User Access badge button for pages and Services & Portals
+  const renderRoleBadgeButton = (
+    allowedIds,
+    onClick,
+    compact = false,
+    itemLabel = 'page',
+    directUserCount = 0
+  ) => {
     const total = rolesList.length;
     const isAll = total > 0 && allowedIds.length === total;
     const labelText = isAll
@@ -2385,9 +2812,11 @@ export default function AdminPanel() {
           onClick();
         }}
         title={
-          isAll
-            ? `All roles can access this ${itemLabel}. Click to customize.`
-            : `Permitted roles: ${allowedIds.join(', ') || 'None'}. Click to edit.`
+          (isAll
+            ? `All roles can access this ${itemLabel}.`
+            : `Permitted roles: ${allowedIds.join(', ') || 'None'}.`) +
+          (directUserCount > 0 ? ` Directly shared with ${directUserCount} user(s).` : '') +
+          ' Click to manage Roles & Users.'
         }
         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition cursor-pointer shrink-0 ${
           isAll
@@ -2399,29 +2828,38 @@ export default function AdminPanel() {
       >
         <ShieldCheck className="w-3 h-3 shrink-0" />
         <span>{labelText}</span>
+        {directUserCount > 0 && (
+          <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[9px] font-extrabold">
+            +{directUserCount}{compact ? 'U' : directUserCount === 1 ? ' User' : ' Users'}
+          </span>
+        )}
       </button>
     );
   };
 
-  // Clickable Role Access status pill for each page row/card/table cell
+  // Clickable Role & User Access status pill for each page row/card/table cell
   const renderPageRoleBadge = (page, cat, compact = false) => {
     const catSlug = cat?.categorySlug || page?.categorySlug || 'home';
     const allowedIds = getAllowedRoleIdsForPage(catSlug, page.pageSlug);
+    const directUserCount = getDirectSharedUserIdsForPage(catSlug, page.pageSlug).length;
     return renderRoleBadgeButton(
       allowedIds,
       () => handleOpenPageRoleModal(page, cat),
       compact,
-      'page'
+      'page',
+      directUserCount
     );
   };
 
   const renderServiceRoleBadge = (app, compact = false) => {
     const allowedIds = getAllowedRoleIdsForService(app.slug);
+    const directUserCount = getDirectSharedUserIdsForService(app.slug).length;
     return renderRoleBadgeButton(
       allowedIds,
       () => handleOpenServiceRoleModal(app),
       compact,
-      'portal'
+      'portal',
+      directUserCount
     );
   };
 
@@ -2698,7 +3136,26 @@ export default function AdminPanel() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setDriveScriptUrlInput(driveConfig.appsScriptUrl || '');
+                setIsDriveModalOpen(true);
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition border shadow-2xs cursor-pointer ${
+                driveConfig.appsScriptUrl
+                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 hover:bg-amber-100 text-[#92400E] border-amber-200'
+              }`}
+              title={`Configure uploads to ${SNI_DRIVE_OWNER_EMAIL} Drive -> ${SNI_DRIVE_ROOT_FOLDER}`}
+            >
+              <Folder className="w-4 h-4" />
+              <span>
+                Drive: {SNI_DRIVE_ROOT_FOLDER}{' '}
+                {driveConfig.appsScriptUrl ? '(Connected)' : '(Setup)'}
+              </span>
+            </button>
             <Link
               to="/"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-[#0F294A] text-xs font-bold transition border border-slate-200 shadow-2xs"
@@ -2981,6 +3438,12 @@ export default function AdminPanel() {
                                   <div className="text-[10px] text-slate-400 font-mono truncate">
                                     ID: {u.id || u.userId}
                                   </div>
+                                  {!isUserAdmin && Array.isArray(u.sharedAccess) && u.sharedAccess.length > 0 && (
+                                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9.5px] font-bold">
+                                      <Users className="w-2.5 h-2.5" />
+                                      {Array.from(new Set(u.sharedAccess.map((x) => x.split('/').pop()))).length} Direct Shares
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </td>
@@ -3121,6 +3584,18 @@ export default function AdminPanel() {
 
                                 {!isUserAdmin && (
                                   <button
+                                    type="button"
+                                    onClick={() => handleOpenUserShareModal(u)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] border border-indigo-200 transition cursor-pointer"
+                                    title="Share individual pages, categories, or portals with this user"
+                                  >
+                                    <Users className="w-3 h-3 text-indigo-600" />
+                                    <span>Share Access</span>
+                                  </button>
+                                )}
+
+                                {!isUserAdmin && (
+                                  <button
                                     onClick={() => handleDeleteUser(u.id)}
                                     className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                                     title="Delete User Record"
@@ -3138,6 +3613,236 @@ export default function AdminPanel() {
                 </table>
               </div>
             </div>
+
+            {/* MODAL: SHARE CONTENT WITH INDIVIDUAL USER */}
+            {userAccessModal && (
+              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+                <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+                  <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/80">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+                        <Users className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-[#0F294A] truncate">
+                          Individual Access & Share: {userAccessModal.user.displayName || userAccessModal.user.email}
+                        </h3>
+                        <p className="text-[11px] text-slate-400 font-mono truncate">
+                          {userAccessModal.user.email || userAccessModal.user.phone || userAccessModal.user.id} · Role: {userAccessModal.user.role || 'MEM'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setUserAccessModal(null)}
+                      className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
+                    <p className="text-[11px] text-slate-500">
+                      Select specific Services & Portals, Categories, or Pages to share directly with this user (in addition to permissions granted by their role).
+                    </p>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="relative flex-1 min-w-[200px]">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={userAccessModal.search}
+                          onChange={(e) =>
+                            setUserAccessModal((prev) =>
+                              prev ? { ...prev, search: e.target.value } : prev
+                            )
+                          }
+                          placeholder="Search portals, categories or pages..."
+                          className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setUserAccessModal((prev) => (prev ? { ...prev, sharedItems: [] } : prev))
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer transition"
+                      >
+                        Clear All Direct Shares
+                      </button>
+                    </div>
+
+                    {/* Services & Portals for User */}
+                    <div className="border border-indigo-200 rounded-2xl overflow-hidden bg-white">
+                      <div className="p-3 bg-indigo-50/70 flex items-center justify-between">
+                        <span className="font-extrabold text-xs text-slate-800 flex items-center gap-2">
+                          <LayoutGrid className="w-4 h-4 text-indigo-600" />
+                          <span>Services & Portals</span>
+                        </span>
+                        <span className="text-[10px] font-bold text-indigo-700">
+                          {ECOSYSTEM_APPS.filter((a) => userAccessModal.sharedItems.includes(`service:${a.slug}`)).length} / {ECOSYSTEM_APPS.length} shared
+                        </span>
+                      </div>
+                      <div className="p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                        {ECOSYSTEM_APPS.filter((app) => {
+                          const q = userAccessModal.search.trim().toLowerCase();
+                          return !q || app.name.toLowerCase().includes(q) || app.slug.toLowerCase().includes(q);
+                        }).map((app) => {
+                          const key = `service:${app.slug}`;
+                          const isChecked =
+                            userAccessModal.sharedItems.includes('*') ||
+                            userAccessModal.sharedItems.includes('service:*') ||
+                            userAccessModal.sharedItems.includes(key);
+                          return (
+                            <label
+                              key={app.slug}
+                              className={`flex items-center gap-2 p-2 rounded-xl border cursor-pointer transition ${
+                                isChecked
+                                  ? 'bg-indigo-50 border-indigo-400 text-[#071B3B] font-bold'
+                                  : 'bg-slate-50/60 border-slate-200 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setUserAccessModal((prev) => {
+                                    if (!prev) return prev;
+                                    let next = computeUpdatedAllowedCategoriesForService(
+                                      prev.sharedItems,
+                                      app.slug,
+                                      checked
+                                    );
+                                    return { ...prev, sharedItems: next };
+                                  });
+                                }}
+                                className="rounded text-indigo-700 cursor-pointer"
+                              />
+                              <span className="truncate text-xs">{app.name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Categories & Pages for User */}
+                    <div className="space-y-2.5">
+                      {fullPortalStructure.map((cat) => {
+                        const q = userAccessModal.search.trim().toLowerCase();
+                        const matchedPages = (cat.pages || []).filter((p) => {
+                          if (!q) return true;
+                          return (
+                            (p.titleEn || p.title || '').toLowerCase().includes(q) ||
+                            (p.pageSlug || '').toLowerCase().includes(q) ||
+                            (cat.titleEn || '').toLowerCase().includes(q)
+                          );
+                        });
+                        if (matchedPages.length === 0 && q) return null;
+                        const catChecked =
+                          userAccessModal.sharedItems.includes('*') ||
+                          userAccessModal.sharedItems.includes(cat.categorySlug);
+
+                        return (
+                          <div key={cat.categorySlug} className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                            <div className="p-2.5 bg-slate-50 flex items-center justify-between gap-2">
+                              <label className="flex items-center gap-2 font-bold text-xs text-slate-800 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={catChecked}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    const pageSlugs = (cat.pages || []).map((p) => p.pageSlug);
+                                    const comboSlugs = (cat.pages || []).map((p) => `${cat.categorySlug}/${p.pageSlug}`);
+                                    const removeSet = new Set([cat.categorySlug, ...pageSlugs, ...comboSlugs]);
+                                    setUserAccessModal((prev) => {
+                                      if (!prev) return prev;
+                                      let curr = [...prev.sharedItems];
+                                      if (checked) {
+                                        curr = Array.from(new Set([...curr, cat.categorySlug, ...pageSlugs, ...comboSlugs]));
+                                      } else {
+                                        curr = curr.filter((x) => !removeSet.has(x) && x !== '*');
+                                      }
+                                      return { ...prev, sharedItems: curr };
+                                    });
+                                  }}
+                                  className="rounded text-[#0F294A] cursor-pointer"
+                                />
+                                <span>{cat.titleEn}</span>
+                              </label>
+                              <span className="text-[10px] text-slate-400 font-mono">/{cat.categorySlug}</span>
+                            </div>
+                            <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-1.5 border-t border-slate-100">
+                              {matchedPages.map((p) => {
+                                const pChecked =
+                                  userAccessModal.sharedItems.includes('*') ||
+                                  userAccessModal.sharedItems.includes(cat.categorySlug) ||
+                                  userAccessModal.sharedItems.includes(p.pageSlug) ||
+                                  userAccessModal.sharedItems.includes(`${cat.categorySlug}/${p.pageSlug}`);
+                                return (
+                                  <label
+                                    key={p.pageSlug}
+                                    className={`flex items-center gap-2 p-2 rounded-xl border text-[11px] cursor-pointer transition ${
+                                      pChecked
+                                        ? 'bg-amber-50/90 border-amber-300 text-[#071B3B] font-bold'
+                                        : 'bg-slate-50/60 border-slate-200 text-slate-700 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={pChecked}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setUserAccessModal((prev) => {
+                                          if (!prev) return prev;
+                                          const next = computeUpdatedAllowedCategoriesForPage(
+                                            prev.sharedItems,
+                                            cat.categorySlug,
+                                            p.pageSlug,
+                                            checked
+                                          );
+                                          return { ...prev, sharedItems: next };
+                                        });
+                                      }}
+                                      className="rounded text-[#0F294A] cursor-pointer"
+                                    />
+                                    <span className="truncate">{p.titleEn || p.title}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/70 text-xs">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {Array.from(new Set(userAccessModal.sharedItems.map((x) => x.split('/').pop()))).length} items shared directly
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setUserAccessModal(null)}
+                        className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-200/70 font-bold cursor-pointer transition"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={userAccessModal.saving}
+                        onClick={handleSaveUserShareModal}
+                        className="px-5 py-2 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] font-bold uppercase tracking-wider text-xs shadow-sm transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                        <span>{userAccessModal.saving ? 'Saving...' : 'Save User Shares'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -3286,6 +3991,12 @@ export default function AdminPanel() {
                     newPage.allowedRoleIds,
                     (nextIds) => setNewPage((prev) => ({ ...prev, allowedRoleIds: nextIds })),
                     'Role Access (Who can view)'
+                  )}
+
+                  {renderUserShareSelectionField(
+                    newPage.allowedUserIds,
+                    (nextUserIds) => setNewPage((prev) => ({ ...prev, allowedUserIds: nextUserIds })),
+                    'Individual Users (Optional Direct Share)'
                   )}
 
                   <button
@@ -4093,6 +4804,12 @@ export default function AdminPanel() {
                       'Role Access (Who can view this page)'
                     )}
 
+                    {renderUserShareSelectionField(
+                      pageEditForm.allowedUserIds,
+                      (nextUserIds) => setPageEditForm((prev) => ({ ...prev, allowedUserIds: nextUserIds })),
+                      'Individual Users (Optional Direct Share)'
+                    )}
+
                     <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                       <button
                         type="button"
@@ -4271,6 +4988,12 @@ export default function AdminPanel() {
                       'Role Access (Who can view this page)'
                     )}
 
+                    {renderUserShareSelectionField(
+                      newPage.allowedUserIds,
+                      (nextUserIds) => setNewPage((prev) => ({ ...prev, allowedUserIds: nextUserIds })),
+                      'Individual Users (Optional Direct Share)'
+                    )}
+
                     <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                       <button
                         type="button"
@@ -4305,10 +5028,10 @@ export default function AdminPanel() {
                       <div className="min-w-0">
                         <h3 className="text-sm font-bold text-[#0F294A] truncate">
                           {roleAccessTarget.type === 'page' || roleAccessTarget.type === 'service'
-                            ? `Role Access: ${roleAccessTarget.pageTitle}`
+                            ? `Access & Share: ${roleAccessTarget.pageTitle}`
                             : roleAccessTarget.type === 'services_group'
-                            ? 'Services & Portals Role Access'
-                            : `Category Role Access: ${roleAccessTarget.categoryTitle}`}
+                            ? 'Services & Portals Access & Share'
+                            : `Category Access & Share: ${roleAccessTarget.categoryTitle}`}
                         </h3>
                         <p className="text-[11px] text-slate-400 font-mono truncate">
                           {roleAccessTarget.type === 'page'
@@ -4330,171 +5053,359 @@ export default function AdminPanel() {
                     </button>
                   </div>
 
+                  {/* Mode Switcher: By Role vs Individual Users */}
+                  <div className="px-5 pt-3 pb-2 border-b border-slate-100 bg-white flex items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRoleAccessTab('roles');
+                        setRoleAccessSearch('');
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
+                        roleAccessTab === 'roles'
+                          ? 'bg-[#0F294A] text-[#F4B942] shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>By Role ({roleAccessTarget.selectedRoleIds.length}/{rolesList.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRoleAccessTab('users');
+                        setRoleAccessSearch('');
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition cursor-pointer ${
+                        roleAccessTab === 'users'
+                          ? 'bg-indigo-700 text-white shadow-xs'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>Individual Users ({(roleAccessTarget.selectedUserIds || []).length})</span>
+                    </button>
+                  </div>
+
                   <div className="p-5 overflow-y-auto space-y-3.5 text-xs flex-1">
-                    <p className="text-[11px] text-slate-500">
-                      Select which roles can view{' '}
-                      {roleAccessTarget.type === 'page'
-                        ? 'this page'
-                        : roleAccessTarget.type === 'service'
-                        ? 'this service / portal'
-                        : roleAccessTarget.type === 'services_group'
-                        ? 'all Services & Portals'
-                        : 'this entire category'}
-                      . Changes automatically sync with the <strong>Role</strong> tab.
-                    </p>
+                    {roleAccessTab === 'roles' ? (
+                      <>
+                        <p className="text-[11px] text-slate-500">
+                          Select which roles can view{' '}
+                          {roleAccessTarget.type === 'page'
+                            ? 'this page'
+                            : roleAccessTarget.type === 'service'
+                            ? 'this service / portal'
+                            : roleAccessTarget.type === 'services_group'
+                            ? 'all Services & Portals'
+                            : 'this entire category'}
+                          . Changes automatically sync with the <strong>Role</strong> tab.
+                        </p>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="relative flex-1 min-w-[180px]">
-                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={roleAccessSearch}
-                          onChange={(e) => setRoleAccessSearch(e.target.value)}
-                          placeholder="Filter roles (e.g. MEM, EVA, OS)..."
-                          className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                        />
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[11px]">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRoleAccessTarget((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    selectedRoleIds: rolesList.map((r) => r.id),
-                                    partialRoleIds: [],
-                                  }
-                                : prev
-                            )
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold cursor-pointer transition"
-                        >
-                          All Roles
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRoleAccessTarget((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    selectedRoleIds: rolesList
-                                      .filter((r) => String(r.id).toUpperCase() === 'ADMIN')
-                                      .map((r) => r.id),
-                                    partialRoleIds: [],
-                                  }
-                                : prev
-                            )
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold cursor-pointer transition"
-                        >
-                          Admin Only
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setRoleAccessTarget((prev) =>
-                              prev
-                                ? {
-                                    ...prev,
-                                    selectedRoleIds: [],
-                                    partialRoleIds: [],
-                                  }
-                                : prev
-                            )
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer transition"
-                        >
-                          Clear
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {rolesList
-                        .filter((r) => {
-                          const q = roleAccessSearch.trim().toLowerCase();
-                          if (!q) return true;
-                          return (
-                            String(r.id || '').toLowerCase().includes(q) ||
-                            String(r.nameEn || r.name || '').toLowerCase().includes(q)
-                          );
-                        })
-                        .map((role) => {
-                          const isChecked = roleAccessTarget.selectedRoleIds.includes(role.id);
-                          const isPartial = roleAccessTarget.partialRoleIds?.includes(role.id);
-                          const isMaster = Array.isArray(role.allowedCategories)
-                            ? role.allowedCategories.includes('*')
-                            : true;
-
-                          return (
-                            <label
-                              key={role.id}
-                              className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
-                                isChecked
-                                  ? 'bg-[#0F294A]/5 border-[#0F294A] text-[#071B3B]'
-                                  : isPartial
-                                  ? 'bg-amber-50/70 border-amber-300 text-amber-950'
-                                  : 'bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  ref={(el) => {
-                                    if (el) el.indeterminate = !isChecked && Boolean(isPartial);
-                                  }}
-                                  onChange={(e) => {
-                                    const checked = e.target.checked;
-                                    setRoleAccessTarget((prev) => {
-                                      if (!prev) return prev;
-                                      const nextPartial = (prev.partialRoleIds || []).filter(
-                                        (id) => id !== role.id
-                                      );
-                                      const nextSelected = checked
-                                        ? Array.from(new Set([...prev.selectedRoleIds, role.id]))
-                                        : prev.selectedRoleIds.filter((id) => id !== role.id);
-                                      return {
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="relative flex-1 min-w-[180px]">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              value={roleAccessSearch}
+                              onChange={(e) => setRoleAccessSearch(e.target.value)}
+                              placeholder="Filter roles (e.g. MEM, EVA, OS)..."
+                              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                            />
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRoleAccessTarget((prev) =>
+                                  prev
+                                    ? {
                                         ...prev,
-                                        selectedRoleIds: nextSelected,
-                                        partialRoleIds: nextPartial,
-                                      };
-                                    });
-                                  }}
-                                  className="w-4 h-4 rounded text-[#0F294A] focus:ring-amber-500 cursor-pointer shrink-0"
-                                />
-                                <div className="min-w-0">
-                                  <div className="font-bold text-xs truncate">
-                                    {role.nameEn || role.name}
+                                        selectedRoleIds: rolesList.map((r) => r.id),
+                                        partialRoleIds: [],
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold cursor-pointer transition"
+                            >
+                              All Roles
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRoleAccessTarget((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        selectedRoleIds: rolesList
+                                          .filter((r) => String(r.id).toUpperCase() === 'ADMIN')
+                                          .map((r) => r.id),
+                                        partialRoleIds: [],
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold cursor-pointer transition"
+                            >
+                              Admin Only
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRoleAccessTarget((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        selectedRoleIds: [],
+                                        partialRoleIds: [],
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer transition"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {rolesList
+                            .filter((r) => {
+                              const q = roleAccessSearch.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                String(r.id || '').toLowerCase().includes(q) ||
+                                String(r.nameEn || r.name || '').toLowerCase().includes(q)
+                              );
+                            })
+                            .map((role) => {
+                              const isChecked = roleAccessTarget.selectedRoleIds.includes(role.id);
+                              const isPartial = roleAccessTarget.partialRoleIds?.includes(role.id);
+                              const isMaster = Array.isArray(role.allowedCategories)
+                                ? role.allowedCategories.includes('*')
+                                : true;
+
+                              return (
+                                <label
+                                  key={role.id}
+                                  className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                                    isChecked
+                                      ? 'bg-[#0F294A]/5 border-[#0F294A] text-[#071B3B]'
+                                      : isPartial
+                                      ? 'bg-amber-50/70 border-amber-300 text-amber-950'
+                                      : 'bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      ref={(el) => {
+                                        if (el) el.indeterminate = !isChecked && Boolean(isPartial);
+                                      }}
+                                      onChange={(e) => {
+                                        const checked = e.target.checked;
+                                        setRoleAccessTarget((prev) => {
+                                          if (!prev) return prev;
+                                          const nextPartial = (prev.partialRoleIds || []).filter(
+                                            (id) => id !== role.id
+                                          );
+                                          const nextSelected = checked
+                                            ? Array.from(new Set([...prev.selectedRoleIds, role.id]))
+                                            : prev.selectedRoleIds.filter((id) => id !== role.id);
+                                          return {
+                                            ...prev,
+                                            selectedRoleIds: nextSelected,
+                                            partialRoleIds: nextPartial,
+                                          };
+                                        });
+                                      }}
+                                      className="w-4 h-4 rounded text-[#0F294A] focus:ring-amber-500 cursor-pointer shrink-0"
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="font-bold text-xs truncate">
+                                        {role.nameEn || role.name}
+                                      </div>
+                                      <div className="text-[10px] font-mono text-slate-400">
+                                        {role.id}
+                                        {isPartial ? ' · Partial access' : isMaster ? ' · Full Access (*)' : ''}
+                                      </div>
+                                    </div>
                                   </div>
-                                  <div className="text-[10px] font-mono text-slate-400">
-                                    {role.id}
-                                    {isPartial ? ' · Partial access' : isMaster ? ' · Full Access (*)' : ''}
-                                  </div>
-                                </div>
-                              </div>
-                              <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                                  isChecked
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : isPartial
-                                    ? 'bg-amber-100 text-amber-800'
-                                    : 'bg-slate-200 text-slate-500'
-                                }`}
-                              >
-                                {isChecked ? 'Allowed' : isPartial ? 'Partial' : 'Hidden'}
-                              </span>
-                            </label>
-                          );
-                        })}
-                    </div>
+                                  <span
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                      isChecked
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : isPartial
+                                        ? 'bg-amber-100 text-amber-800'
+                                        : 'bg-slate-200 text-slate-500'
+                                    }`}
+                                  >
+                                    {isChecked ? 'Allowed' : isPartial ? 'Partial' : 'Hidden'}
+                                  </span>
+                                </label>
+                              );
+                            })}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-[11px] text-slate-500">
+                          Share this directly with individual users — even if their role doesn&apos;t include it.
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="relative flex-1 min-w-[180px]">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                              type="text"
+                              value={roleAccessSearch}
+                              onChange={(e) => setRoleAccessSearch(e.target.value)}
+                              placeholder="Search user by name, email, or role..."
+                              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                            />
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[11px]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRoleAccessTarget((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        selectedUserIds: nonAdminUsersList.map((u) => u.id),
+                                        partialUserIds: [],
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold cursor-pointer transition"
+                            >
+                              Share All
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRoleAccessTarget((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        selectedUserIds: [],
+                                        partialUserIds: [],
+                                      }
+                                    : prev
+                                )
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer transition"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        </div>
+
+                        {nonAdminUsersList.length === 0 ? (
+                          <div className="text-center py-8 text-slate-400 text-xs bg-slate-50 rounded-2xl border border-slate-200">
+                            No non-admin users registered yet. (Admins always have full access.)
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-1 gap-2">
+                            {nonAdminUsersList
+                              .filter((u) => {
+                                const q = roleAccessSearch.trim().toLowerCase();
+                                if (!q) return true;
+                                return (
+                                  String(u.displayName || '').toLowerCase().includes(q) ||
+                                  String(u.email || '').toLowerCase().includes(q) ||
+                                  String(u.role || '').toLowerCase().includes(q)
+                                );
+                              })
+                              .map((u) => {
+                                const isDirectChecked = (roleAccessTarget.selectedUserIds || []).includes(u.id);
+                                const isPartialUser = (roleAccessTarget.partialUserIds || []).includes(u.id);
+                                const userRoleId = String(u.role || 'MEM').trim();
+                                const roleGrantsIt = roleAccessTarget.selectedRoleIds.some(
+                                  (rid) => rid.toLowerCase() === userRoleId.toLowerCase()
+                                );
+
+                                return (
+                                  <label
+                                    key={u.id}
+                                    className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition ${
+                                      isDirectChecked
+                                        ? 'bg-indigo-50/80 border-indigo-400 text-[#071B3B]'
+                                        : isPartialUser
+                                        ? 'bg-amber-50/70 border-amber-300 text-amber-950'
+                                        : 'bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                      <input
+                                        type="checkbox"
+                                        checked={isDirectChecked}
+                                        ref={(el) => {
+                                          if (el) el.indeterminate = !isDirectChecked && Boolean(isPartialUser);
+                                        }}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked;
+                                          setRoleAccessTarget((prev) => {
+                                            if (!prev) return prev;
+                                            const nextPartial = (prev.partialUserIds || []).filter(
+                                              (id) => id !== u.id
+                                            );
+                                            const currUsers = prev.selectedUserIds || [];
+                                            const nextUsers = checked
+                                              ? Array.from(new Set([...currUsers, u.id]))
+                                              : currUsers.filter((id) => id !== u.id);
+                                            return {
+                                              ...prev,
+                                              selectedUserIds: nextUsers,
+                                              partialUserIds: nextPartial,
+                                            };
+                                          });
+                                        }}
+                                        className="w-4 h-4 rounded text-indigo-700 focus:ring-indigo-500 cursor-pointer shrink-0"
+                                      />
+                                      <div className="min-w-0">
+                                        <div className="font-bold text-xs truncate">
+                                          {u.displayName || u.email || u.id}
+                                        </div>
+                                        <div className="text-[10px] text-slate-400 font-mono truncate">
+                                          {u.email || u.phone || u.id} · Role: {userRoleId}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {roleGrantsIt && (
+                                        <span className="text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                          Via Role ({userRoleId})
+                                        </span>
+                                      )}
+                                      <span
+                                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                          isDirectChecked
+                                            ? 'bg-indigo-600 text-white'
+                                            : isPartialUser
+                                            ? 'bg-amber-100 text-amber-800'
+                                            : 'bg-slate-200 text-slate-500'
+                                        }`}
+                                      >
+                                        {isDirectChecked ? 'Direct Share' : isPartialUser ? 'Partial' : 'Not Shared'}
+                                      </span>
+                                    </div>
+                                  </label>
+                                );
+                              })}
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/70 text-xs">
                     <span className="text-[11px] font-semibold text-slate-500">
-                      {roleAccessTarget.selectedRoleIds.length} / {rolesList.length} roles allowed
+                      {roleAccessTarget.selectedRoleIds.length} / {rolesList.length} roles · {(roleAccessTarget.selectedUserIds || []).length} direct users
                     </span>
                     <div className="flex items-center gap-2">
                       <button
@@ -4511,7 +5422,7 @@ export default function AdminPanel() {
                         className="px-5 py-2 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] font-bold uppercase tracking-wider text-xs shadow-sm transition disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                       >
                         <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                        <span>{roleAccessTarget.saving ? 'Syncing Roles...' : 'Save & Sync Roles'}</span>
+                        <span>{roleAccessTarget.saving ? 'Saving...' : 'Save & Sync Access'}</span>
                       </button>
                     </div>
                   </div>
@@ -4788,6 +5699,34 @@ export default function AdminPanel() {
                   <Pencil className="w-3.5 h-3.5" />
                   <span>Edit Home Hero Background & Content</span>
                 </Link>
+              </div>
+
+              <div
+                className={`mb-5 p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+                  driveConfig.appsScriptUrl
+                    ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50/80 border-amber-200 text-amber-950'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Folder className="w-4 h-4 shrink-0" />
+                  <span>
+                    <strong>Google Drive Storage ({SNI_DRIVE_OWNER_EMAIL} → {SNI_DRIVE_ROOT_FOLDER}):</strong>{' '}
+                    {driveConfig.appsScriptUrl
+                      ? 'Active — all website uploads automatically save into the SNI folder.'
+                      : 'Setup required once to route all uploads into admin11008@gmail.com Drive → SNI folder.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDriveScriptUrlInput(driveConfig.appsScriptUrl || '');
+                    setIsDriveModalOpen(true);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#0F294A] text-[#F4B942] font-bold shrink-0 cursor-pointer hover:bg-[#071B3B] transition"
+                >
+                  {driveConfig.appsScriptUrl ? 'Manage Drive Folder' : 'Connect Drive Now'}
+                </button>
               </div>
 
               <PhotoGalleryManager
@@ -5481,6 +6420,167 @@ export default function AdminPanel() {
           </div>
         )}
       </main>
+
+      {/* MODAL: SNI GOOGLE DRIVE STORAGE (admin11008@gmail.com -> SNI Folder) */}
+      {isDriveModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/80">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-[#0F294A] flex items-center justify-center shrink-0">
+                  <Folder className="w-5 h-5 text-[#C59B27]" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#0F294A] truncate">
+                    Google Drive Storage ({SNI_DRIVE_ROOT_FOLDER} Folder)
+                  </h3>
+                  <p className="text-[11px] text-slate-400 font-mono truncate">
+                    Owner: {SNI_DRIVE_OWNER_EMAIL} · Target Folder: /{SNI_DRIVE_ROOT_FOLDER}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDriveModalOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs flex-1">
+              <div
+                className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 flex-wrap ${
+                  driveConfig.appsScriptUrl
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-amber-50 border-amber-200 text-amber-950'
+                }`}
+              >
+                <div>
+                  <div className="font-bold">
+                    {driveConfig.appsScriptUrl
+                      ? `Connected to ${SNI_DRIVE_OWNER_EMAIL} Drive`
+                      : `One-time Web App Link Needed (${SNI_DRIVE_OWNER_EMAIL})`}
+                  </div>
+                  <div className="text-[11px] opacity-80 mt-0.5">
+                    Every photo, video, audio, cover, and document uploaded on SNI saves automatically into the &ldquo;{SNI_DRIVE_ROOT_FOLDER}&rdquo; folder.
+                  </div>
+                </div>
+                {driveConfig.folderId && (
+                  <a
+                    href={`https://drive.google.com/drive/folders/${driveConfig.folderId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-[#0F294A] border border-slate-200 font-bold hover:bg-slate-50 transition"
+                  >
+                    <span>Open SNI Folder</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
+
+              <form onSubmit={handleSaveAndTestDrive} className="space-y-2.5">
+                <label className="block font-bold text-slate-700">
+                  Google Apps Script Web App URL (Deployed by {SNI_DRIVE_OWNER_EMAIL})
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    value={driveScriptUrlInput}
+                    onChange={(e) => setDriveScriptUrlInput(e.target.value)}
+                    placeholder="https://script.google.com/macros/s/.../exec"
+                    className="flex-1 p-2.5 rounded-xl border border-slate-300 font-mono text-xs bg-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={driveTesting}
+                    className="px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#071B3B] text-[#F4B942] font-bold uppercase tracking-wider text-xs shadow-sm transition cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    {driveTesting ? 'Testing...' : 'Save & Verify Folder'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-bold text-slate-800">
+                    Quick Setup Steps ({SNI_DRIVE_OWNER_EMAIL}):
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(SNI_DRIVE_APPS_SCRIPT_CODE);
+                        setDriveCopied(true);
+                        setTimeout(() => setDriveCopied(false), 2500);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:border-[#0F294A] font-bold text-[#0F294A] cursor-pointer transition"
+                    >
+                      {driveCopied ? 'Copied Code!' : 'Copy Script Code'}
+                    </button>
+                    <a
+                      href="https://script.google.com/home/projects/create"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-[#0F294A] font-bold transition"
+                    >
+                      <span>Open Apps Script</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-[11px] text-slate-600 leading-relaxed">
+                  <li>Sign in with <strong>{SNI_DRIVE_OWNER_EMAIL}</strong> and open Google Apps Script.</li>
+                  <li>Paste the copied script code (creates/uses the <strong>{SNI_DRIVE_ROOT_FOLDER}</strong> folder automatically).</li>
+                  <li>Click <strong>Deploy → New deployment → Web app</strong>.</li>
+                  <li>Set <strong>Execute as: Me ({SNI_DRIVE_OWNER_EMAIL})</strong> and <strong>Who has access: Anyone</strong>, then authorize &amp; paste the Web App URL above.</li>
+                </ol>
+              </div>
+
+              {recentDriveUploads.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="font-bold text-slate-700">
+                    Recent Drive Uploads ({recentDriveUploads.length})
+                  </h4>
+                  <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-2xl">
+                    {recentDriveUploads.map((item) => (
+                      <div key={item.id} className="px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 truncate">{item.fileName}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">
+                            {SNI_DRIVE_ROOT_FOLDER}/{item.subFolder || 'Uploads'} · {item.mimeType || 'file'}
+                          </div>
+                        </div>
+                        {item.webViewLink && (
+                          <a
+                            href={item.webViewLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-indigo-700 font-bold hover:underline shrink-0"
+                          >
+                            <span>View</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end px-6 py-3.5 border-t border-slate-100 bg-slate-50/70">
+              <button
+                type="button"
+                onClick={() => setIsDriveModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs cursor-pointer transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

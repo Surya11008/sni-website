@@ -13,6 +13,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { transformToEmbedUrl, detectMediaType, isEmbeddable, isAudioUrl, isVideoUrl } from '../../utils/embedUtils';
+import { uploadToSniDriveOrFallback } from '../../../utils/googleDriveUpload';
 
 export default function MultiMediaUploader({ mediaItems = [], setMediaItems, onChange }) {
   const [activeTab, setActiveTab] = useState('upload'); // 'upload' | 'link'
@@ -94,11 +95,18 @@ export default function MultiMediaUploader({ mediaItems = [], setMediaItems, onC
         try {
           const compressedUrl = await processImageFile(file);
           if (compressedUrl) {
+            const uploaded = await uploadToSniDriveOrFallback(compressedUrl, {
+              fileName: file.name,
+              mimeType: 'image/jpeg',
+              subFolder: 'StarGalaxy',
+              fallbackDataUrl: compressedUrl,
+            });
             newItems.push({
-              url: compressedUrl,
+              url: uploaded.url,
               type: 'image',
               name: file.name,
               size: file.size,
+              storedInDrive: uploaded.storedInDrive,
             });
           }
         } catch (err) {
@@ -119,11 +127,19 @@ export default function MultiMediaUploader({ mediaItems = [], setMediaItems, onC
           else if (isPdf) fileType = 'pdf';
           else if (isDoc) fileType = 'doc';
 
+          const uploaded = await uploadToSniDriveOrFallback(file, {
+            fileName: file.name,
+            mimeType: file.type,
+            subFolder: 'StarGalaxy',
+            fallbackDataUrl: rawDataUrl,
+          });
+
           newItems.push({
-            url: rawDataUrl,
+            url: uploaded.url,
             type: fileType,
             name: file.name,
             size: file.size,
+            storedInDrive: uploaded.storedInDrive,
           });
         }
       }

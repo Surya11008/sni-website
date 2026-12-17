@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
+import { uploadToSniDriveOrFallback } from '../../../utils/googleDriveUpload';
 import {
   ArrowLeft,
   PlusCircle,
@@ -302,8 +303,15 @@ export default function FilesManager({ onBack }) {
     else setFormCategory('file');
 
     const reader = new FileReader();
-    reader.onload = (uploadEvent) => {
-      setFormUrl(uploadEvent.target.result);
+    reader.onload = async (uploadEvent) => {
+      const localDataUrl = uploadEvent.target.result;
+      const uploaded = await uploadToSniDriveOrFallback(file, {
+        fileName: file.name,
+        mimeType: file.type,
+        subFolder: 'Files',
+        fallbackDataUrl: localDataUrl,
+      });
+      setFormUrl(uploaded.url);
       setIsReadingFile(false);
       setFileReadSuccess(true);
     };

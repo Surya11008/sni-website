@@ -461,17 +461,27 @@ export const AuthProvider = ({ children }) => {
     return () => unsubRole();
   }, [userProfile?.role, currentUser?.email]);
 
+  const userSharedPermissions = Array.isArray(userProfile?.sharedAccess)
+    ? userProfile.sharedAccess
+    : [];
+
+  const getEffectivePermissions = () => {
+    if (!rolePermissions) return userSharedPermissions;
+    return Array.from(new Set([...rolePermissions, ...userSharedPermissions]));
+  };
+
   const isCategoryPermitted = (catInput, catPages = []) => {
-    if (!rolePermissions || rolePermissions.includes('*')) return true;
+    const effective = getEffectivePermissions();
+    if (!rolePermissions || effective.includes('*')) return true;
     const catSlug = typeof catInput === 'object' ? catInput?.categorySlug : catInput;
     const pages = Array.isArray(catPages) && catPages.length > 0 ? catPages : (typeof catInput === 'object' ? catInput?.pages || [] : []);
-    if (rolePermissions.includes(catSlug)) return true;
+    if (effective.includes(catSlug)) return true;
     if (Array.isArray(pages) && pages.length > 0) {
       return pages.some((p) => {
         const pSlug = typeof p === 'object' ? p?.pageSlug : p;
         return (
-          rolePermissions.includes(pSlug) ||
-          rolePermissions.includes(`${catSlug}/${pSlug}`)
+          effective.includes(pSlug) ||
+          effective.includes(`${catSlug}/${pSlug}`)
         );
       });
     }
@@ -479,24 +489,26 @@ export const AuthProvider = ({ children }) => {
   };
 
   const isPagePermitted = (catInput, pageInput) => {
-    if (!rolePermissions || rolePermissions.includes('*')) return true;
+    const effective = getEffectivePermissions();
+    if (!rolePermissions || effective.includes('*')) return true;
     const catSlug = typeof catInput === 'object' ? catInput?.categorySlug : catInput;
     const pageSlug = typeof pageInput === 'object' ? pageInput?.pageSlug : pageInput;
-    if (rolePermissions.includes(catSlug)) return true;
+    if (effective.includes(catSlug)) return true;
     return (
-      rolePermissions.includes(pageSlug) ||
-      rolePermissions.includes(`${catSlug}/${pageSlug}`)
+      effective.includes(pageSlug) ||
+      effective.includes(`${catSlug}/${pageSlug}`)
     );
   };
 
   const isServicePermitted = (serviceInput) => {
-    if (!rolePermissions || rolePermissions.includes('*')) return true;
-    if (rolePermissions.includes('service:*')) return true;
+    const effective = getEffectivePermissions();
+    if (!rolePermissions || effective.includes('*')) return true;
+    if (effective.includes('service:*')) return true;
     const rawSlug =
       typeof serviceInput === 'object' ? serviceInput?.slug : serviceInput;
     const slug = String(rawSlug || '').toLowerCase().trim();
     if (!slug) return false;
-    return rolePermissions.includes(`service:${slug}`);
+    return effective.includes(`service:${slug}`);
   };
 
   const isAdmin = isAdminAccount(currentUser, userProfile);
@@ -514,6 +526,7 @@ export const AuthProvider = ({ children }) => {
     updateUserPassword,
     logout,
     rolePermissions,
+    userSharedPermissions,
     isCategoryPermitted,
     isPagePermitted,
     isServicePermitted,
