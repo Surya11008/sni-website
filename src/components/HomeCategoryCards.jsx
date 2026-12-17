@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
-import { ExamIcon, CountIcon, GameIcon } from '../config/ecosystemApps';
+import { ExamIcon, CountIcon, GameIcon, WorshipIcon } from '../config/ecosystemApps';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   ArrowRight,
@@ -231,6 +231,14 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/game',
       external: true,
       icon: GameIcon,
+      fullBleed: true,
+    },
+    {
+      title: 'Worship',
+      desc: 'Worship Diary, Service Notes, and Ministry Companion at worship.sni.org.in.',
+      url: '/app/worship',
+      external: true,
+      icon: WorshipIcon,
       fullBleed: true,
     },
   ];

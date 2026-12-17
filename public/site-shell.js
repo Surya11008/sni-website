@@ -183,6 +183,15 @@ if (installButton) {
             url: "https://count.sni.org.in",
             keywords: "counter preaching counter ministry partner sync qr code preaching report tracking split live"
         },
+        {
+            title: "Worship",
+            desc: "Worship Diary, Service Notes, and Ministry Companion at worship.sni.org.in.",
+            category: "Portals",
+            categorySlug: "worship",
+            icon: "🙏",
+            url: "https://worship.sni.org.in",
+            keywords: "worship diary service notes ministry companion worship.sni.org.in"
+        },
 
         // --- HOMEPAGE SECTIONS ---
         {
