@@ -1301,45 +1301,27 @@
           if (!listEl) return;
           listEl.innerHTML = '<p class="text-center text-slate-400 py-4">Loading players...</p>';
           try {
-            const [playersRes, lbRes, bqLbRes] = await Promise.all([
-              fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null),
+            const [lbRes, bqLbRes] = await Promise.all([
               fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null),
               fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/biblequiz_leaderboard?pageSize=150&key=${FIREBASE_API_KEY}`).catch(() => null)
             ]);
-            const playersData = playersRes && playersRes.ok ? await playersRes.json() : {};
             const lbData = lbRes && lbRes.ok ? await lbRes.json() : {};
             const bqLbData = bqLbRes && bqLbRes.ok ? await bqLbRes.json() : {};
-            let removed = [];
-            try { removed = JSON.parse(localStorage.getItem('word_search_removed_players') || '[]'); } catch (e) {}
 
             const map = new Map();
             (lbData.documents || []).forEach((d) => {
               const f = d.fields || {};
-              const id = f.identifier?.stringValue || d.name.split('/').pop();
-              if (!id || removed.includes(id.toLowerCase())) return;
+              const docId = d.name.split('/').pop();
+              const id = f.identifier?.stringValue || docId;
+              if (!id) return;
               map.set('ws_' + id.toLowerCase(), {
                 keyType: 'ws',
                 id,
-                docId: d.name.split('/').pop(),
+                docId,
                 name: f.name?.stringValue || id,
                 email: '',
                 gameLabel: 'Word Search',
                 maxStage: parseInt(f.maxStage?.integerValue || '1', 10) || 1
-              });
-            });
-            (playersData.documents || []).forEach((d) => {
-              const f = d.fields || {};
-              const id = f.identifier?.stringValue || d.name.split('/').pop();
-              if (!id || removed.includes(id.toLowerCase())) return;
-              const prev = map.get('ws_' + id.toLowerCase());
-              map.set('ws_' + id.toLowerCase(), {
-                keyType: 'ws',
-                id,
-                docId: d.name.split('/').pop(),
-                name: f.name?.stringValue || prev?.name || id,
-                email: f.email?.stringValue || '',
-                gameLabel: 'Word Search',
-                maxStage: Math.max(parseInt(f.maxStage?.integerValue || '1', 10) || 1, prev?.maxStage || 1)
               });
             });
             (bqLbData.documents || []).forEach((d) => {
@@ -1401,7 +1383,7 @@
                 const pid = btn.getAttribute('data-admin-remove-player');
                 const docId = btn.getAttribute('data-admin-remove-doc') || pid;
                 const pname = btn.getAttribute('data-admin-remove-name') || pid;
-                if (!confirm(`Remove player "${pname}" from rankings & database?`)) return;
+                if (!confirm(`Remove "${pname}" from rankings? (If they play again, they will appear again.)`)) return;
                 btn.disabled = true;
                 btn.textContent = 'Removing...';
                 try {
@@ -1409,16 +1391,13 @@
                   const headers = idToken ? { Authorization: 'Bearer ' + idToken } : {};
                   const safeDoc = encodeURIComponent(docId);
                   await Promise.all([
-                    fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${safeDoc}?key=${FIREBASE_API_KEY}`, { method: 'DELETE', headers }).catch(() => {}),
-                    fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${safeDoc}?key=${FIREBASE_API_KEY}`, { method: 'DELETE', headers }).catch(() => {})
+                    fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${safeDoc}?key=${FIREBASE_API_KEY}`, { method: 'DELETE' }).catch(() => {}),
+                    fetch(`https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players/${safeDoc}?key=${FIREBASE_API_KEY}`, { method: 'DELETE', headers }).catch(() => {})
                   ]);
                   try {
                     const db = JSON.parse(localStorage.getItem('word_search_users_db') || '{}');
                     delete db[pid.toLowerCase()];
                     localStorage.setItem('word_search_users_db', JSON.stringify(db));
-                    const rem = JSON.parse(localStorage.getItem('word_search_removed_players') || '[]');
-                    if (!rem.includes(pid.toLowerCase())) rem.push(pid.toLowerCase());
-                    localStorage.setItem('word_search_removed_players', JSON.stringify(rem));
                   } catch (e) {}
                   loadAdminPlayersList();
                 } catch (e) {

@@ -59,9 +59,9 @@
     <!-- Google Fonts: Poppins -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <meta name="theme-color" content="#071b3b">
-    <link rel="icon" type="image/svg+xml" href="../icon.svg">
+    <link rel="icon" type="image/svg+xml" href="/icon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="../Images/apple-touch-icon.png">
-    <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="manifest" href="/manifest.webmanifest">
     <style>
         body {
             font-family: 'Poppins', sans-serif;
@@ -2098,39 +2098,38 @@
             syncFreeGameHeaderVisibility();
         }
 
-        window.adminRemovePlayer = function(identifier, name) {
-            if (!isAdminActive) {
-                alert("Administrator access required to delete players.");
+        window.adminRemovePlayer = async function(identifier, name) {
+            if (!isWordSearchAdmin()) {
+                alert("Administrator access required to remove players from rankings.");
                 return;
             }
-            if (!confirm(`Are you sure you want to remove player "${name}" (${identifier}) from the game database?`)) {
+            if (!confirm(`Remove "${name}" from Word Search Rankings? (If they play again, they will appear again.)`)) {
                 return;
             }
 
             try {
-                // 1. Remove from users DB
-                let db = JSON.parse(safeGetStorage('word_search_users_db') || '{}');
                 const q = (identifier || '').trim().toLowerCase();
-                for (const k of Object.keys(db)) {
-                    const u = db[k];
-                    if (k.toLowerCase() === q || 
-                        (u && u.identifier && u.identifier.toLowerCase() === q) || 
-                        (u && u.name && u.name.toLowerCase() === q)) {
-                        delete db[k];
-                    }
-                }
-                safeSetStorage('word_search_users_db', JSON.stringify(db));
+                const safeDocId = encodeURIComponent(q.replace(/[^a-zA-Z0-9_-]/g, '_'));
+                const lbUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard/${safeDocId}?key=${FIREBASE_API_KEY}`;
 
-                // 2. Add to removed list so seed community players also stay permanently removed
-                let removed = [];
+                await fetch(lbUrl, { method: 'DELETE' }).catch(() => {});
+
+                // Clear local cached leaderboard entry without permanent blocklisting (so replaying restores rank)
+                cloudUsersCache = (cloudUsersCache || []).filter(cu => cu && (cu.username || '').toLowerCase() !== q && (cu.id || '').toLowerCase() !== q);
+                safeSetStorage('word_search_cloud_users_cache', JSON.stringify(cloudUsersCache));
+
                 try {
-                    removed = JSON.parse(safeGetStorage('word_search_removed_players') || '[]');
-                } catch(e) {}
-                if (!removed.includes(q)) removed.push(q);
-                safeSetStorage('word_search_removed_players', JSON.stringify(removed));
+                    let db = JSON.parse(safeGetStorage('word_search_users_db') || '{}');
+                    for (const k of Object.keys(db)) {
+                        const u = db[k];
+                        if (k.toLowerCase() === q || (u && u.identifier && u.identifier.toLowerCase() === q)) {
+                            delete db[k];
+                        }
+                    }
+                    safeSetStorage('word_search_users_db', JSON.stringify(db));
+                } catch (err) {}
 
                 renderLeaderboard();
-                alert(`Player "${name}" has been removed.`);
             } catch(e) {
                 alert("Error removing player: " + e.message);
             }
@@ -2151,15 +2150,8 @@
             isFetchingCloudUsers = true;
 
             try {
-                const playersUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/game_players?pageSize=150&key=${FIREBASE_API_KEY}`;
                 const lbUrl = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents/wordsearch_leaderboard?pageSize=150&key=${FIREBASE_API_KEY}`;
-
-                const [playersRes, lbRes] = await Promise.all([
-                    fetch(playersUrl).catch(() => ({ ok: false })),
-                    fetch(lbUrl).catch(() => ({ ok: false }))
-                ]);
-
-                const playersData = playersRes && playersRes.ok ? await playersRes.json() : {};
+                const lbRes = await fetch(lbUrl).catch(() => ({ ok: false }));
                 const lbData = lbRes && lbRes.ok ? await lbRes.json() : {};
 
                 const merged = new Map();
@@ -2171,25 +2163,6 @@
                         const stage = parseInt(f.maxStage?.integerValue || '1', 10) || 1;
                         if (id) {
                             merged.set(id.toLowerCase(), { username: id, name, stage, id });
-                        }
-                    });
-                }
-
-                if (playersData.documents) {
-                    playersData.documents.forEach(d => {
-                        const f = d.fields || {};
-                        const id = f.identifier?.stringValue || d.name.split('/').pop();
-                        const name = f.name?.stringValue || id;
-                        const pStage = parseInt(f.maxStage?.integerValue || '1', 10) || 1;
-                        if (id) {
-                            const key = id.toLowerCase();
-                            const prev = merged.get(key);
-                            merged.set(key, {
-                                username: id,
-                                name: name || (prev ? prev.name : id),
-                                stage: Math.max(pStage, prev ? prev.stage : 1),
-                                id
-                            });
                         }
                     });
                 }
@@ -2265,14 +2238,12 @@
                 cloudUsers.forEach(cu => {
                     if (!cu || !cu.username) return;
                     const id = cu.username.toLowerCase();
-                    if (!removed.includes(id)) {
-                        playerMap.set(id, {
-                            name: cu.name || cu.username,
-                            identifier: cu.username,
-                            maxStage: parseInt(cu.stage) || 1,
-                            source: 'Cloud'
-                        });
-                    }
+                    playerMap.set(id, {
+                        name: cu.name || cu.username,
+                        identifier: cu.username,
+                        maxStage: parseInt(cu.stage) || 1,
+                        source: 'Cloud'
+                    });
                 });
             }
 
@@ -2345,10 +2316,10 @@
                 }
             } catch(e) {}
 
-            // 5. Current active logged-in user
+            // 5. Current active logged-in user (after winning/playing updates Cloud & appears again)
             if (currentAuthUser && currentAuthUser.name) {
                 const curId = (currentAuthUser.identifier || currentAuthUser.name).toLowerCase();
-                if (!removed.includes(curId)) {
+                if (!removed.includes(curId) || cloudUsers.some(cu => (cu.username || '').toLowerCase() === curId)) {
                     const currentStageVal = Math.max(maxUnlockedStage || 1, currentStage || 1);
                     if (playerMap.has(curId)) {
                         const existing = playerMap.get(curId);
@@ -2553,11 +2524,13 @@
                 const progressPct = Math.min(100, Math.max(1, Math.round((p.maxStage / 1000) * 100)));
 
                 let deleteBtn = '';
-                if (isAdminActive) {
+                if (isAdminActive || isWordSearchAdmin()) {
+                    const safeIdAttr = escapeHtml(p.identifier).replace(/'/g, '&#39;');
+                    const safeNameAttr = escapeHtml(p.name).replace(/'/g, '&#39;');
                     deleteBtn = `
                         <td class="py-2.5 px-3 text-center">
-                            <button type="button" onclick="adminRemovePlayer('${p.identifier}', '${p.name}')" class="bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-600 dark:text-rose-300 px-2 py-1 rounded-lg text-[10px] font-bold border border-rose-200 dark:border-rose-800 transition shadow-xs" title="Admin: Remove Player">
-                                🗑️ Remove
+                            <button type="button" onclick="adminRemovePlayer('${safeIdAttr}', '${safeNameAttr}')" class="bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900 text-rose-600 dark:text-rose-300 px-2 py-1 rounded-lg text-[10px] font-bold border border-rose-200 dark:border-rose-800 transition shadow-xs" title="Admin: Remove from Ranking">
+                                ✕ Remove
                             </button>
                         </td>
                     `;

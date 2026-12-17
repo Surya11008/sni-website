@@ -816,7 +816,7 @@
 
       // Sync cloud leaderboard record (non-blocking)
       async function syncLeaderboardCloud() {
-        const u = getStoredSessionUser();
+        const u = getStoredSessionUser() || (roomPlayer ? { uid: roomPlayerId, name: roomPlayer.name } : null);
         if (!u || !(u.name || u.email)) return;
         const docId = encodeURIComponent(String(u.uid || u.email || u.name || 'player').toLowerCase().replace(/[^a-z0-9_.-]/g, '_'));
         const payload = {
@@ -1700,6 +1700,11 @@
         const title = document.getElementById('resultRoomListTitle');
         if (!body || !isFreeRoom || !roomId) return;
 
+        const admin = isAdminUser();
+        const adminRemoveCol = (p) => admin
+          ? `<button type="button" data-remove-room-rank="${escapeHtml(p.id)}" data-remove-room-name="${escapeHtml(p.name)}" class="ml-2 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-extrabold shrink-0" title="Admin: Remove from ranking">✕</button>`
+          : '';
+
         const all = buildAllParticipantMaps();
         if (roomMode === 'battle') {
           title.textContent = '⚔️ Live Battle Rankings (Topper → Bottom)';
@@ -1720,6 +1725,7 @@
                 <div class="flex items-center gap-2 shrink-0 font-extrabold">
                   <span class="text-emerald-400">✅ ${p.correct || 0}</span>
                   <span class="text-rose-400">❌ ${p.wrong || 0}</span>
+                  ${adminRemoveCol(p)}
                 </div>
               </div>
             `;
@@ -1742,7 +1748,7 @@
             return `
               <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${isMe ? 'bg-violet-500/15 border-violet-400/50' : 'bg-slate-900 border-slate-800'} text-xs">
                 <span class="font-bold text-white truncate">${escapeHtml(p.emoji || '😇')} ${escapeHtml(p.name)}${isMe ? ' (You)' : ''}</span>
-                <span class="shrink-0 text-[11px]">${statusBadge}</span>
+                <div class="flex items-center gap-1 shrink-0 text-[11px]">${statusBadge}${adminRemoveCol(p)}</div>
               </div>
             `;
           }).join('');
@@ -1753,10 +1759,29 @@
             return `
               <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${isMe ? 'bg-indigo-500/15 border-indigo-400/50' : 'bg-slate-900 border-slate-800'} text-xs">
                 <span class="font-bold text-white truncate">${escapeHtml(p.emoji || '😇')} ${escapeHtml(p.name)}${isMe ? ' (You)' : ''}</span>
-                <span class="text-[11px] font-bold text-indigo-300">${p.answered || 0}/${p.total || activeQuestions.length || 0} answered</span>
+                <div class="flex items-center gap-1 shrink-0 text-[11px] font-bold text-indigo-300">${p.answered || 0}/${p.total || activeQuestions.length || 0} answered${adminRemoveCol(p)}</div>
               </div>
             `;
           }).join('');
+        }
+
+        if (admin) {
+          body.querySelectorAll('[data-remove-room-rank]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              if (!isAdminUser()) return;
+              const pid = btn.getAttribute('data-remove-room-rank');
+              const pname = btn.getAttribute('data-remove-room-name') || 'Player';
+              if (!confirm(`Remove "${pname}" from this room's ranking list? (If they play again, they will rejoin.)`)) return;
+              btn.disabled = true;
+              await fetch(`${FS_PROJECT_BASE}/game_rooms/${encodeURIComponent(roomId)}/participants/${encodeURIComponent(pid)}?key=${FIREBASE_API_KEY}`, {
+                method: 'DELETE'
+              }).catch(() => {});
+              roomParticipantsList = roomParticipantsList.filter((x) => x.id !== pid);
+              if (pid === roomPlayerId) roomPlayer = null;
+              renderResultRoomList();
+              renderRoomParticipantsStrip();
+            });
+          });
         }
       }
 

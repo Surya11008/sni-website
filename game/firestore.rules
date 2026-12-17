@@ -365,13 +365,12 @@ service cloud.firestore {
 
     // Word Search 1000-stage leaderboard entries
     match /wordsearch_leaderboard/{playerId} {
-      allow read: if true;
+      allow read, delete: if true;
       allow create: if playerId.size() >= 1 && playerId.size() <= 128 &&
         isValidLeaderboardEntry(request.resource.data);
       allow update: if playerId.size() >= 1 && playerId.size() <= 128 &&
         isValidLeaderboardEntry(request.resource.data) &&
         request.resource.data.identifier == resource.data.identifier;
-      allow delete: if isAdmin();
     }
 
     // Live multiplayer & free-room sync state
