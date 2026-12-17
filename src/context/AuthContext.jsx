@@ -343,7 +343,7 @@ export const AuthProvider = ({ children }) => {
 
     // Also sync to unified Realtime Database so both systems see the new pending registration
     try {
-      const cleanUid = String(user.uid).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      const cleanUid = String(user.uid).trim().replace(/[.#$[\]/]/g, '');
       if (cleanUid) {
         await fetch(`https://sni-org-in-default-rtdb.firebaseio.com/users/${encodeURIComponent(cleanUid)}.json`, {
           method: 'PATCH',

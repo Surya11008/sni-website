@@ -284,6 +284,9 @@ export default function AdminPanel() {
     setTimeout(() => setStatusMessage({ type: '', text: '' }), 4000);
   };
 
+  // Preserve exact Firebase Auth UID case while stripping illegal RTDB key characters
+  const toRtdbKey = (id) => String(id || '').trim().replace(/[.#$[\]/]/g, '');
+
   // Fetch Users from both Firestore and Realtime Database (RTDB)
   const fetchUsers = useCallback(async () => {
     try {
@@ -373,20 +376,30 @@ export default function AdminPanel() {
             Object.keys(rtdbData).forEach((key) => {
               const u = rtdbData[key];
               if (!u) return;
-              const existing = userMap.get(key) || {};
-              const isAdm = isAdminAccount({ id: key, email: u.email || existing.email }, { role: u.role || existing.role });
+              // Skip incomplete/orphan RTDB fragments that lack any profile identity
+              if (!u.email && !u.displayName && !u.fullName && !u.name && !u.userId && !u.uid) {
+                return;
+              }
+              const lowKey = String(key).toLowerCase();
+              const matchedCanonicalKey =
+                Array.from(userMap.keys()).find((k) => String(k).toLowerCase() === lowKey) || key;
+              const existing = userMap.get(matchedCanonicalKey) || {};
+              const isAdm = isAdminAccount(
+                { id: matchedCanonicalKey, email: u.email || existing.email },
+                { role: u.role || existing.role }
+              );
               const isVerified = isAdm ? true : (u.isVerified === true || u.phoneVerified === true || u.contactVerified === true || u.emailVerified === true);
               const userStatus = isAdm ? 'approved' : (u.status || existing.status || 'unverified');
-              userMap.set(key, {
+              userMap.set(matchedCanonicalKey, {
                 ...existing,
                 ...u,
-                id: key,
-                userId: u.userId || key,
-                displayName: u.fullName || u.displayName || existing.displayName || existing.fullName || key,
+                id: matchedCanonicalKey,
+                userId: u.userId || existing.userId || matchedCanonicalKey,
+                displayName: existing.displayName || u.fullName || u.displayName || existing.fullName || matchedCanonicalKey,
                 email: u.email || existing.email || (u.contact && u.contact.includes('@') ? u.contact : ''),
                 phone: u.phone || existing.phone || (u.contact && !u.contact.includes('@') ? u.contact : ''),
                 password: u.password || existing.password || '',
-                role: u.role || existing.role || 'MEM',
+                role: existing.role || u.role || 'MEM',
                 status: userStatus,
                 contactVerified: isVerified,
                 isVerified: isVerified,
@@ -605,10 +618,10 @@ export default function AdminPanel() {
         }
       }
 
-      // 2. Dual-sync to RTDB for all matching IDs
+      // 2. Dual-sync to RTDB for all matching IDs (case-preserved)
       for (const id of cleanIds) {
         try {
-          const cleanKey = String(id).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          const cleanKey = toRtdbKey(id);
           if (cleanKey) {
             await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
               method: 'PATCH',
@@ -704,7 +717,7 @@ export default function AdminPanel() {
         }
 
         try {
-          const cleanKey = String(id).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          const cleanKey = toRtdbKey(id);
           if (cleanKey) {
             await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
               method: 'PATCH',
@@ -752,7 +765,7 @@ export default function AdminPanel() {
         } catch (e) {}
 
         try {
-          const cleanKey = String(id).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          const cleanKey = toRtdbKey(id);
           if (cleanKey) {
             await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
               method: 'PATCH',
@@ -797,7 +810,7 @@ export default function AdminPanel() {
         } catch (e) {}
 
         try {
-          const cleanKey = String(id).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          const cleanKey = toRtdbKey(id);
           if (cleanKey) {
             await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
               method: 'PATCH',
@@ -844,7 +857,7 @@ export default function AdminPanel() {
         } catch (e) {}
 
         try {
-          const cleanKey = String(id).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          const cleanKey = toRtdbKey(id);
           if (cleanKey) {
             await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
               method: 'PATCH',
@@ -888,7 +901,7 @@ export default function AdminPanel() {
         } catch (e) {}
 
         try {
-          const cleanKey = String(id).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+          const cleanKey = toRtdbKey(id);
           if (cleanKey) {
             await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
               method: 'PATCH',
@@ -939,11 +952,12 @@ export default function AdminPanel() {
           });
         } catch (e) {}
 
-        // Delete from RTDB
+        // Delete from RTDB (both exact UID and any legacy lowercase key)
         try {
-          const cleanKey = String(id).toLowerCase().replace(/[^a-z0-9_-]/g, '');
-          if (cleanKey) {
-            await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
+          const exactKey = toRtdbKey(id);
+          const lowerKey = exactKey.toLowerCase();
+          for (const k of new Set([exactKey, lowerKey].filter(Boolean))) {
+            await fetch(`${RTDB_BASE}/users/${encodeURIComponent(k)}.json`, {
               method: 'DELETE',
             });
           }
