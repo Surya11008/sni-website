@@ -20,7 +20,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
-import WorshipPostEditor from '../components/WorshipPostEditor';
+import WorshipPostEditorModal from '../components/WorshipPostEditor';
 import { NotionCover, NotionToolbar, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer, getEmbedInfo } from '../components/notion';
 import WATVSubNav from '../components/WATVSubNav';
 import { formatSlugToTitle } from '../config/portalStructure';
@@ -415,6 +415,41 @@ export default function ContentDetailPage() {
     }
   };
 
+  const handleSaveWorshipEdit = async (postData) => {
+    const cleanTitle = cleanObjectReplacementChars(postData.title.trim());
+    const cleanDesc = cleanObjectReplacementChars((postData.content || '').trim());
+    const payload = {
+      categorySlug: article?.categorySlug || paramCategorySlug,
+      pageSlug: article?.pageSlug || paramPageSlug,
+      targetPages:
+        Array.isArray(article?.targetPages) && article.targetPages.length > 0
+          ? article.targetPages
+          : [article?.pageSlug || paramPageSlug],
+      title: cleanTitle,
+      titleEn: cleanTitle,
+      titleTe: cleanTitle,
+      desc: cleanDesc,
+      descEn: cleanDesc,
+      descTe: cleanDesc,
+      content: cleanDesc,
+      imageUrl: postData.imageUrl || null,
+      embedUrls: Array.isArray(postData.embedUrls) ? postData.embedUrls : [],
+      date: postData.date || null,
+      time: postData.time || null,
+      visible: postData.visible !== false,
+      videoUrl: article?.videoUrl || null,
+      audioUrl: article?.audioUrl || null,
+      fileUrl: article?.fileUrl || null,
+      downloadUrl: article?.downloadUrl || null,
+      websiteUrl: article?.websiteUrl || null,
+      embedUrl: article?.embedUrl || null,
+      updatedAt: serverTimestamp(),
+    };
+    await updateDoc(doc(db, 'page_contents', contentId), payload);
+    setArticle((prev) => ({ ...prev, ...payload }));
+    setIsEditing(false);
+  };
+
   const handleUpdate = async (e) => {
     e.preventDefault();
     if (!title.trim()) {
@@ -703,298 +738,16 @@ export default function ContentDetailPage() {
           </div>
         </div>
 
-        {/* NOTION-STYLE DOCUMENT EDITOR FOR EDIT MODE (Matching User's Screenshot) */}
-        {(() => {
-          const primaryPageObj = (allAvailablePages || []).find(
-            (p) => (p.pageSlug || '').toLowerCase() === (primaryPageSlug || article?.pageSlug || paramPageSlug || '').toLowerCase()
-          );
-          const currentPrimaryTitle = primaryPageObj?.title || (primaryPageSlug ? formatSlugToTitle(primaryPageSlug) : '') || subPageTitle;
-
-          return isAdmin && isEditing && (
-            <div className="mb-14 bg-white rounded-3xl border border-slate-200/90 shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
-              {/* 1. Notion Top Navigation & Action Bar */}
-              <div className="px-5 py-3 bg-slate-50/90 border-b border-slate-200/80 flex items-center justify-between gap-3 text-xs select-none">
-                <div className="flex items-center gap-2 text-slate-500 font-medium truncate">
-                  <Link to={`/category/${currentCategorySlug}`} className="hover:text-slate-800 transition">{categoryTitle}</Link>
-                  <span>/</span>
-                  <span className="text-slate-900 font-bold truncate flex items-center gap-1.5">
-                    <span>{subPageTitle}</span>
-                    {primaryPageSlug && primaryPageSlug !== (article?.pageSlug || paramPageSlug) && (
-                      <span className="text-amber-800 font-black text-[11px] bg-amber-50 px-2 py-0.5 rounded-full border border-amber-300">
-                        ➜ Shifted to: {currentPrimaryTitle}
-                      </span>
-                    )}
-                  </span>
-                  <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/80 ml-1">
-                    <Sparkles className="w-3 h-3 text-[#C59B27]" />
-                    Document Editor (Edit Mode)
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsEditing(false)}
-                    className="px-3.5 py-1.5 rounded-xl text-slate-600 hover:bg-slate-200/60 font-semibold text-xs transition cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleUpdate}
-                    disabled={submitting}
-                    className="px-5 py-1.5 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-xs uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    <Check className="w-4 h-4 text-[#F4B942]" />
-                    <span>
-                      {submitting
-                        ? 'Saving...'
-                        : primaryPageSlug && primaryPageSlug !== (article?.pageSlug || paramPageSlug)
-                        ? `Save & Shift to ${currentPrimaryTitle}`
-                        : 'Save Changes'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Notion Embed & Link Preview Drawer */}
-              <NotionEmbedDrawer
-                isOpen={showEmbedDrawer}
-                onClose={() => setShowEmbedDrawer(false)}
-                onInsert={handleInsertEmbed}
-              />
-
-              {/* 2. Cover Component (Snippet 2) */}
-              <NotionCover
-                url={imageUrl}
-                onChange={setImageUrl}
-                onRemove={() => setImageUrl('')}
-                editable={true}
-              />
-
-              {/* 3. Toolbar & Document Content (Snippet 2 & 3) */}
-              <div className="mx-auto md:max-w-3xl lg:max-w-4xl pb-16">
-                <NotionToolbar
-                  initialData={{ icon, title }}
-                  onTitleChange={setTitle}
-                  onIconChange={setIcon}
-                  pageTitle={subPageTitle}
-                  primaryPageTitle={currentPrimaryTitle}
-                  editable={true}
-                  onToggleMedia={() => setShowMediaAttachments(!showMediaAttachments)}
-                  onToggleMultiPage={() => setShowMultiPageSelect(!showMultiPageSelect)}
-                  onOpenEmbed={() => setShowEmbedDrawer(true)}
-                  targetPagesCount={targetPages.length}
-                  hasMedia={Boolean(videoUrl || audioUrl || fileUrl || downloadUrl || websiteUrl)}
-                  fontFamily={fontFamily}
-                  onFontChange={setFontFamily}
-                  contentFontFamily={contentFontFamily}
-                  onContentFontChange={setContentFontFamily}
-                />
-
-                {/* Page Destination & Full Shift Drawer */}
-                {showMultiPageSelect && (
-                  <div className="mx-6 md:mx-12 mt-2 p-5 rounded-2xl bg-white border-2 border-amber-300 shadow-md space-y-3 animate-in fade-in duration-150">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Tag className="w-4 h-4 text-[#C59B27]" />
-                          <span className="text-xs font-black text-[#071B3B] uppercase tracking-wider">
-                            Select Page Tag (Full File Shift)
-                          </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">
-                            Full Note Relocation
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Click any page tag below to shift this entire note to that page. Ekkada tag chesthe akkadaki full file shift avthundi!
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowMultiPageSelect(false)}
-                        className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {/* Active Shift Indicator Banner */}
-                    <div className="p-3 rounded-xl bg-gradient-to-r from-amber-50 to-slate-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-slate-600 font-medium">Currently Tagged Destination:</span>
-                        <span className="px-3 py-1 rounded-lg bg-[#071B3B] text-[#F4B942] font-black text-xs font-mono shadow-2xs">
-                          {currentPrimaryTitle}
-                        </span>
-                        {primaryPageSlug !== (article?.pageSlug || paramPageSlug) && (
-                          <span className="text-[11px] font-bold text-amber-900 bg-amber-100/90 px-2 py-0.5 rounded-md border border-amber-300 flex items-center gap-1">
-                            <span>↳ Will fully shift from:</span>
-                            <span className="line-through opacity-70">{subPageTitle}</span>
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10px] text-slate-500 font-semibold">
-                        {targetPages.length} {targetPages.length === 1 ? 'page active' : 'pages active'}
-                      </span>
-                    </div>
-
-                    {/* Pages Selection Buttons Grid */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 font-semibold px-0.5">
-                        <span>Click any page below to shift full note there:</span>
-                        <span className="text-[10px] text-amber-800">Direct instant relocation on save</span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 max-h-52 overflow-y-auto p-1.5 border border-slate-100 rounded-xl bg-slate-50/50">
-                        {allAvailablePages.map((p) => {
-                          const isPrimary = (primaryPageSlug || article?.pageSlug || paramPageSlug) === p.pageSlug;
-                          const isTarget = targetPages.includes(p.pageSlug);
-
-                          return (
-                            <button
-                              key={`${p.categorySlug}-${p.pageSlug}`}
-                              type="button"
-                              onClick={() => handleSelectPrimaryPage(p.pageSlug)}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border shadow-2xs ${
-                                isPrimary
-                                  ? 'bg-[#071B3B] text-[#F4B942] border-[#071B3B] ring-2 ring-[#C59B27]/40 shadow-sm'
-                                  : isTarget
-                                  ? 'bg-amber-100 text-amber-950 border-amber-300'
-                                  : 'bg-white text-slate-700 border-slate-200 hover:border-amber-400 hover:bg-slate-50'
-                              }`}
-                              title={`Shift note to ${p.title}`}
-                            >
-                              {isPrimary ? (
-                                <Check className="w-3.5 h-3.5 text-[#F4B942] stroke-[3]" />
-                              ) : (
-                                <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-                              )}
-                              <span>{p.title}</span>
-                              {p.categoryTitle && (
-                                <span className="text-[9px] font-normal opacity-60">({p.categoryTitle})</span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-              {/* Media Attachments Drawer */}
-              {showMediaAttachments && (
-                <div className="mx-6 md:mx-12 mt-2 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 animate-in fade-in duration-150 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-700">Attachments & External Links:</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowMediaAttachments(false)}
-                      className="text-slate-400 hover:text-slate-700"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Video URL (YouTube)</label>
-                      <input
-                        type="url"
-                        value={videoUrl}
-                        onChange={(e) => setVideoUrl(e.target.value)}
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        className="w-full p-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Audio URL (Audio Link)</label>
-                      <input
-                        type="url"
-                        value={audioUrl}
-                        onChange={(e) => setAudioUrl(e.target.value)}
-                        placeholder="https://example.com/audio.mp3"
-                        className="w-full p-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Document / PDF Link</label>
-                      <input
-                        type="url"
-                        value={fileUrl}
-                        onChange={(e) => setFileUrl(e.target.value)}
-                        placeholder="https://drive.google.com/..."
-                        className="w-full p-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">Download Link</label>
-                      <input
-                        type="url"
-                        value={downloadUrl}
-                        onChange={(e) => setDownloadUrl(e.target.value)}
-                        placeholder="https://drive.google.com/uc?export=download&id=..."
-                        className="w-full p-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Website URL Embed</span>
-                      </label>
-                      <input
-                        type="url"
-                        value={websiteUrl}
-                        onChange={(e) => setWebsiteUrl(e.target.value)}
-                        placeholder="https://example.com"
-                        className="w-full p-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 text-xs"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* 4. Worship-style Post Editor */}
-              <div className="px-6 md:px-12 py-2">
-                <WorshipPostEditor
-                  key={article?.id || 'edit-post'}
-                  initialHtml={desc}
-                  onChange={setDesc}
-                  embedUrls={embedUrls}
-                  onEmbedUrlsChange={setEmbedUrls}
-                />
-              </div>
-
-              {/* 5. Bottom Notion Action Bar */}
-              <div className="mx-6 md:mx-12 pt-6 border-t border-slate-100 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 transition cursor-pointer"
-                >
-                  Discard
-                </button>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleUpdate}
-                    disabled={submitting}
-                    className="px-6 py-2 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-xs uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    <Check className="w-4 h-4 text-[#F4B942]" />
-                    <span>
-                      {submitting
-                        ? 'Saving...'
-                        : primaryPageSlug && primaryPageSlug !== (article?.pageSlug || paramPageSlug)
-                        ? `Save & Shift to ${currentPrimaryTitle}`
-                        : 'Save Changes'}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-          );
-        })()}
-
+        {/* WORSHIP-STYLE POST EDITOR (Matches worship.sni.org.in) */}
+        {isAdmin && isEditing && (
+          <WorshipPostEditorModal
+            key={article?.id || "edit-post"}
+            open={isEditing}
+            initialPost={article}
+            onClose={() => setIsEditing(false)}
+            onSavePost={handleSaveWorshipEdit}
+          />
+        )}
         {/* Video Player (Natural aspect ratio preserved via NotionEmbed) */}
         {article.videoUrl && (
           <div className="my-4">

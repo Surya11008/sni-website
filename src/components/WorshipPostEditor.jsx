@@ -4,12 +4,18 @@ import {
   AlignCenter, AlignLeft, AlignRight, ArrowRight, Baseline, Bold, CaseSensitive,
   Highlighter, Italic, Link2, List, ListOrdered, Minus, MoveRight, Plus,
   RemoveFormatting, Strikethrough, Underline, Unlink, Code2, Trash2,
+  Eye, EyeOff, Image as ImageIcon, Upload, X,
 } from 'lucide-react';
+import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
+import { cleanObjectReplacementChars } from '../utils/fontManager';
 
 /**
- * Same post-writing experience as worship.sni.org.in:
- * select text -> floating toolbar (bold, size, font, color, highlight, lists,
- * arrow list, align, link) + "Embed Links Option" panel for detected/pasted links.
+ * Exact replica of worship.sni.org.in's PostEditorModal + RichTextEditor:
+ * - Post Title
+ * - Photo (paste image/YouTube URL or upload to SNI Google Drive)
+ * - Date, Time, Visibility (Show Public / Hidden)
+ * - Rich Text Editor with floating toolbar on text selection + auto clickable links
+ * - Embed Links Option panel (detected links + custom YouTube/Drive/Web embed input)
  */
 
 const SIZE_STEPS = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48];
@@ -61,6 +67,7 @@ function cleanPasted(parent) {
     }
   });
 }
+
 function sanitizePasted(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   cleanPasted(doc.body);
@@ -86,23 +93,39 @@ export function extractUrls(html) {
 function embedLabel(url) {
   if (/youtu\.be|youtube\.com/i.test(url)) return 'YouTube Video';
   if (/vimeo\.com/i.test(url)) return 'Vimeo Video';
-  if (/drive\.google\.com|docs\.google\.com/i.test(url)) return 'Google Drive';
+  if (/docs\.google\.com\/(?:document|presentation|spreadsheets)/i.test(url)) return 'Google Document';
+  if (/drive\.google\.com/i.test(url)) return 'Google Drive Preview';
   return 'Embedded Link';
 }
 
-export default function WorshipPostEditor({ initialHtml = '', onChange, embedUrls = [], onEmbedUrlsChange, placeholder }) {
+function normalizeImageInput(raw) {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  const ytMatch = /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(trimmed);
+  if (ytMatch) return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+  return trimmed;
+}
+
+function getDefaultDateAndTime() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  return { date: `${yyyy}-${mm}-${dd}`, time: `${hh}:${min}` };
+}
+
+export function WorshipRichTextArea({ initialHtml = '', onChange, placeholder }) {
   const editorRef = useRef(null);
   const toolbarRef = useRef(null);
   const savedRangeRef = useRef(null);
   const [pos, setPos] = useState(null);
   const [popover, setPopover] = useState('none');
   const [linkUrl, setLinkUrl] = useState('');
-  const [content, setContent] = useState(initialHtml);
-  const [customEmbed, setCustomEmbed] = useState('');
 
   useEffect(() => {
     if (editorRef.current) editorRef.current.innerHTML = toEditorHtml(initialHtml);
-    setContent(initialHtml);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -111,9 +134,12 @@ export default function WorshipPostEditor({ initialHtml = '', onChange, embedUrl
     if (!el) return;
     const text = (el.textContent || '').trim();
     const html = el.innerHTML;
-    const out = !text && !el.querySelector('li, img, hr, iframe') ? '' : html;
-    setContent(out);
-    onChange?.(out);
+    if (!text && !el.querySelector('li, img, hr, iframe')) {
+      if (html !== '') el.innerHTML = '';
+      onChange?.('');
+      return;
+    }
+    onChange?.(html);
   }, [onChange]);
 
   const updateToolbar = useCallback(() => {
@@ -244,19 +270,6 @@ export default function WorshipPostEditor({ initialHtml = '', onChange, embedUrl
     emitChange();
   };
 
-  const detected = extractUrls(content);
-  const toggleEmbed = (url) => {
-    const next = embedUrls.includes(url) ? embedUrls.filter((u) => u !== url) : [...embedUrls, url].slice(0, 10);
-    onEmbedUrlsChange?.(next);
-  };
-  const addCustomEmbed = () => {
-    const c = customEmbed.trim();
-    if (!/^https?:\/\//i.test(c)) { alert('Embed URL must start with http:// or https://'); return; }
-    if (!embedUrls.includes(c)) onEmbedUrlsChange?.([...embedUrls, c].slice(0, 10));
-    setCustomEmbed('');
-  };
-  const extraEmbeds = embedUrls.filter((u) => !detected.includes(u));
-
   const Btn = ({ title, onClick, active, children }) => (
     <button type="button" className={`wd-rt-btn ${active ? 'wd-rt-btn--active' : ''}`} title={title} onClick={onClick}>{children}</button>
   );
@@ -345,8 +358,7 @@ export default function WorshipPostEditor({ initialHtml = '', onChange, embedUrl
   ) : null;
 
   return (
-    <div className="wd-post-editor">
-      <div className="wd-field-label">Post Content (Select text to format • Links become clickable automatically)</div>
+    <>
       <div
         ref={editorRef}
         className="wd-rich-editor"
@@ -359,53 +371,356 @@ export default function WorshipPostEditor({ initialHtml = '', onChange, embedUrl
         onPaste={handlePaste}
       />
       {toolbar && createPortal(toolbar, document.body)}
+    </>
+  );
+}
 
-      <div className="wd-embed-panel">
-        <div className="wd-embed-head">
-          <span className="wd-field-label wd-icon-label"><Code2 size={14} /> Embed Links Option</span>
-          <span className="wd-embed-sub">Choose which links embed inline on the post page</span>
-        </div>
-        {detected.length > 0 && (
-          <div className="wd-links-list">
-            {detected.map((url) => {
-              const on = embedUrls.includes(url);
-              return (
-                <div key={url} className="wd-link-row">
-                  <div className="wd-link-meta">
-                    <Link2 size={13} />
-                    <span className="wd-link-url" title={url}>{url}</span>
-                    <span className="wd-pill">{embedLabel(url)}</span>
-                  </div>
-                  <button type="button" className={`wd-btn-xs ${on ? 'wd-btn-xs--on' : ''}`} onClick={() => toggleEmbed(url)}>
-                    <Code2 size={12} /> {on ? 'Embedded' : 'Embed'}
-                  </button>
-                </div>
-              );
-            })}
+export default function WorshipPostEditorModal({ open = true, initialPost = null, onClose, onSavePost }) {
+  const defaults = getDefaultDateAndTime();
+  const fileRef = useRef(null);
+
+  const initialTitle = cleanObjectReplacementChars(
+    initialPost?.title || initialPost?.titleEn || initialPost?.titleTe || ''
+  );
+  const initialContent = cleanObjectReplacementChars(
+    initialPost?.desc || initialPost?.content || initialPost?.descEn || initialPost?.descTe || ''
+  );
+  const initialDate =
+    initialPost?.date ||
+    initialPost?.eventDate ||
+    (initialPost?.createdAt?.toDate
+      ? initialPost.createdAt.toDate().toISOString().slice(0, 10)
+      : '') ||
+    defaults.date;
+  const initialTime = initialPost?.time || initialPost?.eventTime || defaults.time;
+
+  const [title, setTitle] = useState(initialTitle);
+  const [content, setContent] = useState(initialContent);
+  const [imageUrl, setImageUrl] = useState(initialPost?.imageUrl || '');
+  const [embedUrls, setEmbedUrls] = useState(Array.isArray(initialPost?.embedUrls) ? initialPost.embedUrls : []);
+  const [customEmbedInput, setCustomEmbedInput] = useState('');
+  const [date, setDate] = useState(initialDate);
+  const [time, setTime] = useState(initialTime);
+  const [visible, setVisible] = useState(initialPost ? initialPost.visible !== false : true);
+
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  if (!open) return null;
+
+  const detectedLinks = extractUrls(content);
+
+  const toggleEmbedUrl = (url) => {
+    setEmbedUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url].slice(0, 10)
+    );
+  };
+
+  const handleAddCustomEmbed = () => {
+    const cleaned = customEmbedInput.trim();
+    if (!/^https?:\/\//i.test(cleaned)) {
+      setError('Embed URL must start with http:// or https://');
+      return;
+    }
+    setError(null);
+    if (!embedUrls.includes(cleaned)) {
+      setEmbedUrls((prev) => [...prev, cleaned].slice(0, 10));
+    }
+    setCustomEmbedInput('');
+  };
+
+  const handleImageFile = async (file) => {
+    setError(null);
+    setUploadingImage(true);
+    try {
+      const fallbackDataUrl = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => resolve(ev.target?.result || '');
+        reader.onerror = () => resolve('');
+        reader.readAsDataURL(file);
+      });
+      const uploaded = await uploadToSniDriveOrFallback(file, {
+        fileName: file.name,
+        mimeType: file.type,
+        subFolder: 'Images',
+        fallbackDataUrl,
+      });
+      if (!uploaded?.url) throw new Error('Photo upload failed.');
+      setImageUrl(uploaded.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Photo upload failed.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      setError('Please enter a post title.');
+      return;
+    }
+    setError(null);
+    setSaving(true);
+    try {
+      await onSavePost({
+        title: cleanObjectReplacementChars(title.trim()),
+        content: cleanObjectReplacementChars((content || '').trim()),
+        imageUrl: normalizeImageInput(imageUrl),
+        embedUrls: embedUrls.filter((u) => /^https?:\/\//i.test(u)).slice(0, 10),
+        date,
+        time,
+        visible,
+      });
+      onClose?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save post.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const previewUrl = normalizeImageInput(imageUrl);
+  const extraManualEmbeds = embedUrls.filter((u) => !detectedLinks.includes(u));
+
+  const modal = (
+    <div
+      className="wd-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="wd-post-editor-title"
+    >
+      <div className="wd-modal-card wd-post-editor-card">
+        <div className="wd-modal-header">
+          <div className="wd-modal-title-wrap">
+            <ImageIcon size={19} className="wd-accent-icon" />
+            <h2 id="wd-post-editor-title">
+              {initialPost ? 'Edit Post' : 'Create New Post'}
+            </h2>
           </div>
-        )}
-        <div className="wd-add-row">
-          <input
-            type="url"
-            className="wd-input"
-            placeholder="Or paste a link to embed (YouTube, Drive, or webpage URL)..."
-            value={customEmbed}
-            onChange={(e) => setCustomEmbed(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomEmbed(); } }}
-          />
-          <button type="button" className="wd-btn-sm" onClick={addCustomEmbed}><Plus size={14} /> Embed</button>
+          <button
+            type="button"
+            className="wd-icon-btn"
+            onClick={onClose}
+            aria-label="Close post editor"
+          >
+            <X size={18} />
+          </button>
         </div>
-        {extraEmbeds.length > 0 && (
-          <div className="wd-links-list">
-            {extraEmbeds.map((url) => (
-              <div key={url} className="wd-link-row">
-                <div className="wd-link-meta"><Code2 size={13} /><span className="wd-link-url" title={url}>{url}</span></div>
-                <button type="button" className="wd-icon-del" title="Remove embed" onClick={() => toggleEmbed(url)}><Trash2 size={14} /></button>
+
+        {error && <div className="wd-status-banner wd-status-banner--error">{error}</div>}
+
+        <form onSubmit={handleSubmit} className="wd-modal-form">
+          <label className="wd-field-block">
+            <span className="wd-field-label">Post Title</span>
+            <input
+              type="text"
+              className="wd-field-input wd-field-input--wide-title"
+              placeholder="Enter post title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+          </label>
+
+          <div className="wd-field-block">
+            <span className="wd-field-label">
+              Photo (Upload Image or Paste Image / YouTube Link)
+            </span>
+            <div className="wd-inline-add-row">
+              <input
+                type="text"
+                className="wd-field-input"
+                placeholder="Paste image URL or YouTube link..."
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+              />
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleImageFile(f);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                className="wd-btn-secondary wd-btn-sm"
+                disabled={uploadingImage}
+                onClick={() => fileRef.current?.click()}
+              >
+                <Upload size={15} /> {uploadingImage ? 'Uploading...' : 'Upload'}
+              </button>
+            </div>
+            {previewUrl && (
+              <div className="wd-post-preview-thumb">
+                <img src={previewUrl} alt="Post preview" />
+                <button
+                  type="button"
+                  className="wd-icon-btn wd-post-preview-clear"
+                  title="Remove photo"
+                  onClick={() => setImageUrl('')}
+                >
+                  <X size={14} />
+                </button>
               </div>
-            ))}
+            )}
           </div>
-        )}
+
+          <div className="wd-grid-3">
+            <label className="wd-field-block">
+              <span className="wd-field-label">Date</span>
+              <input
+                type="date"
+                className="wd-field-input"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
+            </label>
+
+            <label className="wd-field-block">
+              <span className="wd-field-label">Time</span>
+              <input
+                type="time"
+                className="wd-field-input"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                required
+              />
+            </label>
+
+            <div className="wd-field-block">
+              <span className="wd-field-label">Visibility</span>
+              <button
+                type="button"
+                className={`wd-visibility-toggle ${
+                  visible ? 'wd-visibility-toggle--show' : 'wd-visibility-toggle--hide'
+                }`}
+                onClick={() => setVisible((v) => !v)}
+              >
+                {visible ? (
+                  <>
+                    <Eye size={15} /> Show (Public)
+                  </>
+                ) : (
+                  <>
+                    <EyeOff size={15} /> Hidden
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="wd-field-block">
+            <span className="wd-field-label">
+              Post Content (Select text to format • Links become clickable automatically)
+            </span>
+            <WorshipRichTextArea
+              key={initialPost?.id || 'new-post'}
+              initialHtml={initialContent}
+              placeholder="Write full post content or paste links (https://...)..."
+              onChange={setContent}
+            />
+          </div>
+
+          {/* Detected Links & Embed Options */}
+          <div className="wd-embed-panel">
+            <div className="wd-embed-head">
+              <span className="wd-field-label wd-icon-label">
+                <Code2 size={14} /> Embed Links Option
+              </span>
+              <span className="wd-embed-sub">
+                Choose which links embed inline on the post page
+              </span>
+            </div>
+
+            {detectedLinks.length > 0 && (
+              <div className="wd-links-list">
+                {detectedLinks.map((url) => {
+                  const isEmbedded = embedUrls.includes(url);
+                  return (
+                    <div key={url} className="wd-link-row">
+                      <div className="wd-link-meta">
+                        <Link2 size={13} />
+                        <span className="wd-link-url" title={url}>{url}</span>
+                        <span className="wd-pill">{embedLabel(url)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className={`wd-btn-xs ${isEmbedded ? 'wd-btn-xs--on' : ''}`}
+                        onClick={() => toggleEmbedUrl(url)}
+                      >
+                        <Code2 size={12} />
+                        {isEmbedded ? 'Embedded' : 'Embed'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="wd-add-row">
+              <input
+                type="url"
+                className="wd-input"
+                placeholder="Or paste a link to embed (YouTube, Drive, or webpage URL)..."
+                value={customEmbedInput}
+                onChange={(e) => setCustomEmbedInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddCustomEmbed();
+                  }
+                }}
+              />
+              <button type="button" className="wd-btn-sm" onClick={handleAddCustomEmbed}>
+                <Plus size={14} /> Embed
+              </button>
+            </div>
+
+            {extraManualEmbeds.length > 0 && (
+              <div className="wd-links-list">
+                {extraManualEmbeds.map((url) => (
+                  <div key={url} className="wd-link-row">
+                    <div className="wd-link-meta">
+                      <Code2 size={13} />
+                      <span className="wd-link-url" title={url}>{url}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="wd-icon-del"
+                      title="Remove embed"
+                      onClick={() => toggleEmbedUrl(url)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="wd-modal-actions">
+            <button type="button" className="wd-btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="wd-btn-primary"
+              disabled={saving || uploadingImage}
+            >
+              {saving ? 'Publishing...' : initialPost ? 'Update Post' : 'Publish Post'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );
+
+  return createPortal(modal, document.body);
 }
