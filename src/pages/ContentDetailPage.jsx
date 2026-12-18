@@ -419,12 +419,12 @@ export default function ContentDetailPage() {
     const cleanTitle = cleanObjectReplacementChars(postData.title.trim());
     const cleanDesc = cleanObjectReplacementChars((postData.content || '').trim());
     const payload = {
-      categorySlug: article?.categorySlug || paramCategorySlug,
-      pageSlug: article?.pageSlug || paramPageSlug,
+      categorySlug: article?.categorySlug || paramCategorySlug || 'worship',
+      pageSlug: article?.pageSlug || paramPageSlug || 'tv',
       targetPages:
         Array.isArray(article?.targetPages) && article.targetPages.length > 0
           ? article.targetPages
-          : [article?.pageSlug || paramPageSlug],
+          : [article?.pageSlug || paramPageSlug || 'tv'],
       title: cleanTitle,
       titleEn: cleanTitle,
       titleTe: cleanTitle,
@@ -445,8 +445,13 @@ export default function ContentDetailPage() {
       embedUrl: article?.embedUrl || null,
       updatedAt: serverTimestamp(),
     };
-    await updateDoc(doc(db, 'page_contents', contentId), payload);
+    const targetCollection = sourceCollection || 'page_contents';
+    await updateDoc(doc(db, targetCollection, contentId), payload);
     setArticle((prev) => ({ ...prev, ...payload }));
+    setTitle(cleanTitle);
+    setDesc(cleanDesc);
+    setImageUrl(postData.imageUrl || '');
+    setEmbedUrls(Array.isArray(postData.embedUrls) ? postData.embedUrls : []);
     setIsEditing(false);
   };
 

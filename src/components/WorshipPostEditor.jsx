@@ -116,7 +116,67 @@ function getDefaultDateAndTime() {
   return { date: `${yyyy}-${mm}-${dd}`, time: `${hh}:${min}` };
 }
 
-export function WorshipRichTextArea({ initialHtml = '', onChange, placeholder }) {
+function normalizeDateInput(raw, fallback) {
+  const t = (raw || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  const parsed = Date.parse(t);
+  if (!Number.isNaN(parsed)) {
+    const d = new Date(parsed);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  return fallback;
+}
+
+function normalizeTimeInput(raw, fallback) {
+  const t = (raw || '').trim();
+  if (/^\d{2}:\d{2}$/.test(t)) return t;
+  const m = /(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(t);
+  if (m) {
+    let hh = parseInt(m[1], 10);
+    const mm = m[2];
+    const ampm = (m[3] || '').toUpperCase();
+    if (ampm === 'PM' && hh < 12) hh += 12;
+    if (ampm === 'AM' && hh === 12) hh = 0;
+    if (hh >= 0 && hh <= 23) return `${String(hh).padStart(2, '0')}:${mm}`;
+  }
+  return fallback;
+}
+
+async function compressImageDataUrl(file, rawDataUrl) {
+  if (!rawDataUrl || !rawDataUrl.startsWith('data:image/') || rawDataUrl.length < 300000) {
+    return rawDataUrl;
+  }
+  if (/svg/i.test(file?.type || '')) return rawDataUrl;
+  try {
+    return await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1400;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { resolve(rawDataUrl); return; }
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL('image/jpeg', 0.82);
+        resolve(compressed && compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    });
+  } catch {
+    return rawDataUrl;
+  }
+}
+
+export function WorshipRichTextArea({ initialHtml = '', onChange, placeholder, domRef }) {
   const editorRef = useRef(null);
   const toolbarRef = useRef(null);
   const savedRangeRef = useRef(null);
@@ -125,6 +185,7 @@ export function WorshipRichTextArea({ initialHtml = '', onChange, placeholder })
   const [linkUrl, setLinkUrl] = useState('');
 
   useEffect(() => {
+    if (domRef) domRef.current = editorRef.current;
     if (editorRef.current) editorRef.current.innerHTML = toEditorHtml(initialHtml);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -368,6 +429,7 @@ export function WorshipRichTextArea({ initialHtml = '', onChange, placeholder })
         aria-multiline="true"
         data-placeholder={placeholder || 'Write full post content or paste links (https://...)...'}
         onInput={emitChange}
+        onBlur={emitChange}
         onPaste={handlePaste}
       />
       {toolbar && createPortal(toolbar, document.body)}
@@ -378,6 +440,7 @@ export function WorshipRichTextArea({ initialHtml = '', onChange, placeholder })
 export default function WorshipPostEditorModal({ open = true, initialPost = null, onClose, onSavePost }) {
   const defaults = getDefaultDateAndTime();
   const fileRef = useRef(null);
+  const richDomRef = useRef(null);
 
   const initialTitle = cleanObjectReplacementChars(
     initialPost?.title || initialPost?.titleEn || initialPost?.titleTe || ''
@@ -385,14 +448,14 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
   const initialContent = cleanObjectReplacementChars(
     initialPost?.desc || initialPost?.content || initialPost?.descEn || initialPost?.descTe || ''
   );
-  const initialDate =
+  const rawInitialDate =
     initialPost?.date ||
     initialPost?.eventDate ||
     (initialPost?.createdAt?.toDate
       ? initialPost.createdAt.toDate().toISOString().slice(0, 10)
-      : '') ||
-    defaults.date;
-  const initialTime = initialPost?.time || initialPost?.eventTime || defaults.time;
+      : '');
+  const initialDate = normalizeDateInput(rawInitialDate, defaults.date);
+  const initialTime = normalizeTimeInput(initialPost?.time || initialPost?.eventTime || '', defaults.time);
 
   const [title, setTitle] = useState(initialTitle);
   const [content, setContent] = useState(initialContent);
@@ -434,12 +497,13 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
     setError(null);
     setUploadingImage(true);
     try {
-      const fallbackDataUrl = await new Promise((resolve) => {
+      const rawDataUrl = await new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (ev) => resolve(ev.target?.result || '');
         reader.onerror = () => resolve('');
         reader.readAsDataURL(file);
       });
+      const fallbackDataUrl = await compressImageDataUrl(file, rawDataUrl);
       const uploaded = await uploadToSniDriveOrFallback(file, {
         fileName: file.name,
         mimeType: file.type,
@@ -461,16 +525,29 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
       setError('Please enter a post title.');
       return;
     }
+    const liveHtml = richDomRef.current ? richDomRef.current.innerHTML : content;
+    const liveText = richDomRef.current ? (richDomRef.current.textContent || '').trim() : '';
+    const finalContent =
+      !liveText && richDomRef.current && !richDomRef.current.querySelector('li, img, hr, iframe')
+        ? ''
+        : cleanObjectReplacementChars((liveHtml || content || '').trim());
+
+    let finalEmbeds = embedUrls.filter((u) => /^https?:\/\//i.test(u));
+    const pendingEmbed = customEmbedInput.trim();
+    if (/^https?:\/\/\S+$/i.test(pendingEmbed) && !finalEmbeds.includes(pendingEmbed)) {
+      finalEmbeds = [...finalEmbeds, pendingEmbed];
+    }
+
     setError(null);
     setSaving(true);
     try {
       await onSavePost({
         title: cleanObjectReplacementChars(title.trim()),
-        content: cleanObjectReplacementChars((content || '').trim()),
+        content: finalContent,
         imageUrl: normalizeImageInput(imageUrl),
-        embedUrls: embedUrls.filter((u) => /^https?:\/\//i.test(u)).slice(0, 10),
-        date,
-        time,
+        embedUrls: finalEmbeds.slice(0, 10),
+        date: date || defaults.date,
+        time: time || defaults.time,
         visible,
       });
       onClose?.();
@@ -511,7 +588,7 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
 
         {error && <div className="wd-status-banner wd-status-banner--error">{error}</div>}
 
-        <form onSubmit={handleSubmit} className="wd-modal-form">
+        <form onSubmit={handleSubmit} noValidate className="wd-modal-form">
           <label className="wd-field-block">
             <span className="wd-field-label">Post Title</span>
             <input
@@ -622,6 +699,7 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
             </span>
             <WorshipRichTextArea
               key={initialPost?.id || 'new-post'}
+              domRef={richDomRef}
               initialHtml={initialContent}
               placeholder="Write full post content or paste links (https://...)..."
               onChange={setContent}
@@ -666,7 +744,7 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
 
             <div className="wd-add-row">
               <input
-                type="url"
+                type="text"
                 className="wd-input"
                 placeholder="Or paste a link to embed (YouTube, Drive, or webpage URL)..."
                 value={customEmbedInput}
@@ -704,6 +782,8 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
               </div>
             )}
           </div>
+
+          {error && <div className="wd-status-banner wd-status-banner--error">{error}</div>}
 
           <div className="wd-modal-actions">
             <button type="button" className="wd-btn-secondary" onClick={onClose}>
