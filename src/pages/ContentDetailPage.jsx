@@ -54,7 +54,48 @@ import {
   ChevronDown,
   Paperclip,
   Tag,
+  Plus,
+  Search,
 } from 'lucide-react';
+
+const RELATED_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'this', 'that', 'from', 'into', 'have', 'has', 'had',
+  'was', 'were', 'are', 'not', 'but', 'you', 'your', 'his', 'her', 'their', 'will',
+  'about', 'they', 'them', 'what', 'when', 'where', 'who', 'why', 'how', 'can',
+  'all', 'one', 'two', 'more', 'only', 'also', 'than', 'then', 'such', 'there',
+  'which', 'would', 'should', 'could', 'through', 'because', 'during', 'before',
+  'after', 'god', 'lord', 'jesus', 'christ', 'bible', 'church', 'word', 'holy',
+  'people', 'day', 'days', 'time', 'great', 'many', 'most', 'today',
+  'మరియు', 'అయితే', 'కానీ', 'కూడా', 'గురించి', 'ద్వారా', 'కొరకు', 'నుండి',
+  'చొప్పున', 'ఉన్నది', 'ఉంది', 'చేసి', 'అని', 'ఒక', 'తన', 'వారు', 'మన',
+  'ఆయన', 'దేవుడు', 'దేవుని', 'ప్రభువు', 'యేసు', 'యేసుక్రీస్తు', 'బైబిల్',
+  'సత్యం', 'సత్యము', 'సంఘం', 'సంఘము', 'దినము', 'దినమును', 'విషయము', 'ప్రకారము',
+  'వల్ల', 'వలన', 'లోపల', 'చెప్పెను', 'ఉన్నాయి', 'మనము', 'మీరు', 'వారు',
+  'https', 'http', 'www', 'com', 'org',
+]);
+
+function stripHtmlPlain(raw = '') {
+  return cleanObjectReplacementChars(String(raw || ''))
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractTopicKeywords(raw = '') {
+  const clean = stripHtmlPlain(raw).toLowerCase();
+  if (!clean) return [];
+  const tokens = clean.split(/[\s.,!?;:"'()[\]{}…“”‘’/\\|<>@#$%^&*+=~`—–-]+/);
+  const freq = new Map();
+  for (const tok of tokens) {
+    if (tok.length < 3 || RELATED_STOPWORDS.has(tok) || /^\d+$/.test(tok)) continue;
+    freq.set(tok, (freq.get(tok) || 0) + 1);
+  }
+  return Array.from(freq.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 40)
+    .map(([word]) => word);
+}
 
 export default function ContentDetailPage() {
   const { contentId, categorySlug: paramCategorySlug, pageSlug: paramPageSlug } = useParams();
@@ -97,6 +138,9 @@ export default function ContentDetailPage() {
   const [showEditMedia, setShowEditMedia] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [relatedPosts, setRelatedPosts] = useState([]);
+  const [showRelatedPicker, setShowRelatedPicker] = useState(false);
+  const [relatedSearch, setRelatedSearch] = useState('');
+  const [updatingRelated, setUpdatingRelated] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioDuration, setAudioDuration] = useState('');
 
@@ -225,20 +269,170 @@ export default function ContentDetailPage() {
     };
   }, [contentId, paramCategorySlug, paramPageSlug]);
 
-  // Live related posts derived from shared PortalContext pageContents
+  // Smart topic/title/content Related Posts + same-page fallback + Admin manual add/remove
   useEffect(() => {
-    if (!article?.pageSlug && !article?.categorySlug) {
+    if (!article || !Array.isArray(pageContents)) {
       setRelatedPosts([]);
       return;
     }
-    const items = (pageContents || []).filter((d) => {
-      if (d.id === contentId) return false;
-      const samePage = d.pageSlug === article.pageSlug;
-      const sameCat = d.categorySlug === article.categorySlug;
-      return samePage || sameCat;
-    });
-    setRelatedPosts(items.slice(0, 3));
-  }, [article?.pageSlug, article?.categorySlug, contentId, pageContents]);
+
+    const manualIds = Array.isArray(article.relatedPostIds) ? article.relatedPostIds : [];
+    const excludedSet = new Set(Array.isArray(article.excludedRelatedIds) ? article.excludedRelatedIds : []);
+
+    const byId = new Map();
+    for (const d of pageContents) {
+      if (d?.id) byId.set(d.id, d);
+    }
+
+    const picked = [];
+    const pickedIds = new Set([contentId]);
+
+    // 1. Admin-curated relatedPostIds first
+    for (const rid of manualIds) {
+      if (!rid || pickedIds.has(rid) || excludedSet.has(rid)) continue;
+      const docItem = byId.get(rid);
+      if (docItem && (isAdmin || docItem.visible !== false)) {
+        picked.push(docItem);
+        pickedIds.add(rid);
+      }
+    }
+
+    // 2. Topic / title / content similarity across entire site
+    const curTitle = stripHtmlPlain(article.title || article.titleEn || article.titleTe || '');
+    const curTitleKeywords = extractTopicKeywords(curTitle);
+    const curContentKeywords = extractTopicKeywords(
+      article.desc || article.content || article.descEn || article.descTe || ''
+    );
+    const curContentSet = new Set(curContentKeywords);
+
+    const scored = [];
+    for (const candidate of pageContents) {
+      if (!candidate?.id || pickedIds.has(candidate.id) || excludedSet.has(candidate.id)) continue;
+      if (!isAdmin && candidate.visible === false) continue;
+
+      const candTitle = stripHtmlPlain(candidate.title || candidate.titleEn || candidate.titleTe || '');
+      const candTitleLower = candTitle.toLowerCase();
+      const candDescLower = stripHtmlPlain(
+        candidate.desc || candidate.content || candidate.descEn || candidate.descTe || ''
+      ).toLowerCase();
+      const candKeywords = new Set([
+        ...extractTopicKeywords(candTitle),
+        ...extractTopicKeywords(candDescLower),
+      ]);
+
+      let score = 0;
+      let sharedTitleHit = false;
+      for (const tk of curTitleKeywords) {
+        if (candTitleLower.includes(tk)) {
+          score += 20;
+          sharedTitleHit = true;
+        } else if (candKeywords.has(tk)) {
+          score += 8;
+        }
+      }
+
+      let sharedContentHits = 0;
+      for (const ck of curContentSet) {
+        if (candKeywords.has(ck)) {
+          sharedContentHits += 1;
+        }
+      }
+      if (sharedContentHits >= 3) {
+        score += sharedContentHits * 2;
+      }
+
+      // Also check candidate title keywords in current article's content
+      const candTitleKeywords = extractTopicKeywords(candTitle);
+      const curFullLower = `${curTitle.toLowerCase()} ${stripHtmlPlain(article.desc || article.content || '').toLowerCase()}`;
+      for (const ctk of candTitleKeywords) {
+        if (curFullLower.includes(ctk)) {
+          score += 8;
+        }
+      }
+
+      // Require meaningful topic match: either shared title keyword or strong content overlap
+      if (sharedTitleHit || score >= 14) {
+        scored.push({ item: candidate, score });
+      }
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    for (const { item } of scored.slice(0, 6)) {
+      if (!pickedIds.has(item.id)) {
+        picked.push(item);
+        pickedIds.add(item.id);
+      }
+    }
+
+    // 3. Fallback ONLY to same pageSlug if neither manual nor topic matches exist
+    if (picked.length === 0 && article.pageSlug) {
+      const targetSlug = article.pageSlug.toLowerCase();
+      for (const candidate of pageContents) {
+        if (!candidate?.id || pickedIds.has(candidate.id) || excludedSet.has(candidate.id)) continue;
+        if (!isAdmin && candidate.visible === false) continue;
+        if ((candidate.pageSlug || '').toLowerCase() === targetSlug) {
+          picked.push(candidate);
+          pickedIds.add(candidate.id);
+          if (picked.length >= 3) break;
+        }
+      }
+    }
+
+    setRelatedPosts(picked);
+  }, [article, contentId, pageContents, isAdmin]);
+
+  const handleAddRelatedPost = async (targetId) => {
+    if (!isAdmin || !targetId || updatingRelated) return;
+    setUpdatingRelated(true);
+    try {
+      const col = sourceCollection || 'page_contents';
+      await updateDoc(doc(db, col, contentId), {
+        relatedPostIds: arrayUnion(targetId),
+        excludedRelatedIds: arrayRemove(targetId),
+      });
+      setArticle((prev) => {
+        if (!prev) return prev;
+        const prevRel = Array.isArray(prev.relatedPostIds) ? prev.relatedPostIds : [];
+        const prevExcl = Array.isArray(prev.excludedRelatedIds) ? prev.excludedRelatedIds : [];
+        return {
+          ...prev,
+          relatedPostIds: prevRel.includes(targetId) ? prevRel : [...prevRel, targetId],
+          excludedRelatedIds: prevExcl.filter((id) => id !== targetId),
+        };
+      });
+    } catch (err) {
+      alert('Failed to add related post: ' + (err?.message || err));
+    } finally {
+      setUpdatingRelated(false);
+    }
+  };
+
+  const handleRemoveRelatedPost = async (targetId, e) => {
+    if (e) e.stopPropagation();
+    if (!isAdmin || !targetId || updatingRelated) return;
+    setUpdatingRelated(true);
+    try {
+      const col = sourceCollection || 'page_contents';
+      await updateDoc(doc(db, col, contentId), {
+        relatedPostIds: arrayRemove(targetId),
+        excludedRelatedIds: arrayUnion(targetId),
+      });
+      setArticle((prev) => {
+        if (!prev) return prev;
+        const prevRel = Array.isArray(prev.relatedPostIds) ? prev.relatedPostIds : [];
+        const prevExcl = Array.isArray(prev.excludedRelatedIds) ? prev.excludedRelatedIds : [];
+        return {
+          ...prev,
+          relatedPostIds: prevRel.filter((id) => id !== targetId),
+          excludedRelatedIds: prevExcl.includes(targetId) ? prevExcl : [...prevExcl, targetId],
+        };
+      });
+    } catch (err) {
+      alert('Failed to remove related post: ' + (err?.message || err));
+    } finally {
+      setUpdatingRelated(false);
+    }
+  };
 
   // Real-time listener for comments on this content
   useEffect(() => {
@@ -905,35 +1099,136 @@ export default function ContentDetailPage() {
           </Link>
         </div>
 
-        {/* 6. Related Posts (3-column cards - As seen in Image 3) */}
-        {relatedPosts.length > 0 && (
+        {/* 6. Related Posts (Topic-matched / Same-page / Admin Add & Remove) */}
+        {(relatedPosts.length > 0 || isAdmin) && (
           <div className="pt-10 border-t border-slate-200 mt-10 space-y-6">
-            <h3 className="text-xl sm:text-2xl font-bold font-serif text-[#071B3B]">
-              Related posts
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-              {relatedPosts.map((post) => (
-                <article
-                  key={post.id}
-                  onClick={() => navigate(`/Home/${currentCategorySlug}/${post.pageSlug || article.pageSlug || 'sermons'}/${post.id}`)}
-                  className="group cursor-pointer space-y-2.5 text-left"
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h3 className="text-xl sm:text-2xl font-bold font-serif text-[#071B3B]">
+                Related posts
+              </h3>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowRelatedPicker((s) => !s)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#071B3B] border border-[#C59B27]/50 text-xs font-bold transition cursor-pointer"
                 >
-                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
-                    <img
-                      src={post.imageUrl || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"}
-                      alt={post.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  {showRelatedPicker ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[#C59B27]" />}
+                  <span>{showRelatedPicker ? 'Close Picker' : 'Add Related Post'}</span>
+                </button>
+              )}
+            </div>
+
+            {isAdmin && showRelatedPicker && (() => {
+              const q = relatedSearch.trim().toLowerCase();
+              const relatedSet = new Set(relatedPosts.map((p) => p.id));
+              const candidates = (pageContents || []).filter((p) => {
+                if (!p?.id || p.id === contentId) return false;
+                if (!q) return true;
+                const t = (p.title || p.titleEn || p.titleTe || '').toLowerCase();
+                const ps = (p.pageSlug || '').toLowerCase();
+                const cs = (p.categorySlug || '').toLowerCase();
+                return t.includes(q) || ps.includes(q) || cs.includes(q);
+              });
+
+              return (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={relatedSearch}
+                      onChange={(e) => setRelatedSearch(e.target.value)}
+                      placeholder="Search any post across website to add as related..."
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/30"
                     />
                   </div>
-                  <h4 className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-amber-600 transition-colors line-clamp-2 leading-snug font-serif">
-                    {post.title || post.titleEn}
-                  </h4>
-                  <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed font-sans">
-                    {post.desc ? post.desc.replace(/<[^>]*>/g, '') : ''}
-                  </p>
-                </article>
-              ))}
-            </div>
+                  <div className="max-h-60 overflow-y-auto divide-y divide-slate-200/70 bg-white rounded-xl border border-slate-200">
+                    {candidates.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-slate-500">No matching posts found.</div>
+                    ) : (
+                      candidates.slice(0, 30).map((cand) => {
+                        const already = relatedSet.has(cand.id);
+                        return (
+                          <div key={cand.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
+                            <div className="min-w-0">
+                              <div className="font-bold text-slate-900 truncate">
+                                {cand.title || cand.titleEn || cand.titleTe || 'Untitled'}
+                              </div>
+                              <div className="text-[11px] text-slate-500 truncate">
+                                {cand.categorySlug || 'worship'} / {cand.pageSlug || 'page'}
+                              </div>
+                            </div>
+                            {already ? (
+                              <button
+                                type="button"
+                                disabled={updatingRelated}
+                                onClick={(e) => handleRemoveRelatedPost(cand.id, e)}
+                                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] cursor-pointer"
+                              >
+                                <X className="w-3 h-3" /> Remove
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={updatingRelated}
+                                onClick={() => handleAddRelatedPost(cand.id)}
+                                className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] font-bold text-[11px] cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" /> Add
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {relatedPosts.length === 0 ? (
+              isAdmin && (
+                <p className="text-xs text-slate-500 italic">
+                  No related posts matched yet. Use &ldquo;Add Related Post&rdquo; above to link posts manually.
+                </p>
+              )
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                {relatedPosts.map((post) => (
+                  <article
+                    key={post.id}
+                    onClick={() => navigate(`/Home/${post.categorySlug || currentCategorySlug}/${post.pageSlug || article.pageSlug || 'sermons'}/${post.id}`)}
+                    className="relative group cursor-pointer space-y-2.5 text-left"
+                  >
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        disabled={updatingRelated}
+                        onClick={(e) => handleRemoveRelatedPost(post.id, e)}
+                        title="Remove from Related posts"
+                        className="absolute top-2 right-2 z-10 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/95 hover:bg-rose-600 text-rose-600 hover:text-white border border-slate-200 shadow-sm text-[11px] font-bold transition cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                        <span>Remove</span>
+                      </button>
+                    )}
+                    <div className="aspect-video w-full rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+                      <img
+                        src={post.imageUrl || "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80"}
+                        alt={post.title || post.titleEn}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <h4 className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-amber-600 transition-colors line-clamp-2 leading-snug font-serif">
+                      {post.title || post.titleEn}
+                    </h4>
+                    <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed font-sans">
+                      {stripHtmlPlain(post.desc || post.content || '')}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
