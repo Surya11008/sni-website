@@ -1,0 +1,405 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlignCenter, AlignLeft, AlignRight, ArrowRight, Baseline, Bold, CaseSensitive,
+  Highlighter, Italic, Link2, List, ListOrdered, Minus, MoveRight, Plus,
+  RemoveFormatting, Strikethrough, Underline, Unlink, Code2, Trash2,
+} from 'lucide-react';
+
+/**
+ * Same post-writing experience as worship.sni.org.in:
+ * select text -> floating toolbar (bold, size, font, color, highlight, lists,
+ * arrow list, align, link) + "Embed Links Option" panel for detected/pasted links.
+ */
+
+const SIZE_STEPS = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48];
+const TEXT_COLORS = ['#1f1b16', '#5d554b', '#7a4b25', '#b91c1c', '#ea580c', '#ca8a04', '#15803d', '#0f766e', '#1d4ed8', '#6d28d9', '#be185d', '#ffffff'];
+const HIGHLIGHT_COLORS = ['#fef08a', '#fde68a', '#fed7aa', '#fecaca', '#fbcfe8', '#e9d5ff', '#bfdbfe', '#a7f3d0', '#d9f99d', '#e5e7eb'];
+const FONT_OPTIONS = [
+  { label: 'Default', stack: "'Plus Jakarta Sans', sans-serif" },
+  { label: 'Serif', stack: 'Georgia, serif' },
+  { label: 'Elegant', stack: 'Fraunces, Georgia, serif' },
+  { label: 'Typewriter', stack: "'Courier New', monospace" },
+  { label: 'Handwriting', stack: "'Comic Sans MS', cursive" },
+];
+const ARROW_SYMBOLS = ['\u2192', '\u279C', '\u27A4', '\u21D2', '\u2794', '\u25BA', '\u2194', '\u2713'];
+
+const escapeHtml = (t) => (t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const plainTextToHtml = (t) => escapeHtml(t).replace(/\r\n/g, '\n').replace(/\n/g, '<br>');
+
+const ALLOWED = new Set(['P', 'DIV', 'BR', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'UL', 'OL', 'LI', 'A', 'H2', 'H3', 'BLOCKQUOTE']);
+const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'LINK', 'META', 'HEAD', 'TITLE']);
+
+function cleanPasted(parent) {
+  Array.from(parent.childNodes).forEach((child) => {
+    if (child.nodeType === 3) return;
+    if (child.nodeType !== 1) { parent.removeChild(child); return; }
+    const tag = child.tagName.toUpperCase();
+    if (DROP.has(tag)) { parent.removeChild(child); return; }
+    cleanPasted(child);
+    if (!ALLOWED.has(tag)) {
+      while (child.firstChild) parent.insertBefore(child.firstChild, child);
+      parent.removeChild(child);
+      return;
+    }
+    const keep = [];
+    if (child.style.fontWeight === 'bold' || child.style.fontWeight === '700') keep.push('font-weight: 700');
+    if (child.style.fontStyle === 'italic') keep.push('font-style: italic');
+    Array.from(child.attributes).forEach((a) => {
+      if (!(tag === 'A' && a.name === 'href')) child.removeAttribute(a.name);
+    });
+    if (keep.length) child.setAttribute('style', keep.join('; '));
+    if (tag === 'A') {
+      const href = (child.getAttribute('href') || '').trim();
+      if (!/^(https?:\/\/|mailto:|tel:)/i.test(href)) {
+        while (child.firstChild) parent.insertBefore(child.firstChild, child);
+        parent.removeChild(child);
+      } else {
+        child.setAttribute('target', '_blank');
+        child.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
+  });
+}
+function sanitizePasted(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  cleanPasted(doc.body);
+  return doc.body.innerHTML;
+}
+
+const isHtml = (s) => /<[a-z][\s\S]*>/i.test(s || '');
+const toEditorHtml = (s) => (!s ? '' : isHtml(s) ? s : plainTextToHtml(s));
+
+export function extractUrls(html) {
+  const found = new Set();
+  if (!html) return [];
+  const doc = new DOMParser().parseFromString(isHtml(html) ? html : plainTextToHtml(html), 'text/html');
+  doc.querySelectorAll('a[href]').forEach((a) => {
+    const h = (a.getAttribute('href') || '').trim();
+    if (/^https?:\/\//i.test(h)) found.add(h);
+  });
+  const text = doc.body.textContent || '';
+  (text.match(/https?:\/\/[^\s<>"']+/gi) || []).forEach((u) => found.add(u.replace(/[.,!?;:)]+$/, '')));
+  return Array.from(found);
+}
+
+function embedLabel(url) {
+  if (/youtu\.be|youtube\.com/i.test(url)) return 'YouTube Video';
+  if (/vimeo\.com/i.test(url)) return 'Vimeo Video';
+  if (/drive\.google\.com|docs\.google\.com/i.test(url)) return 'Google Drive';
+  return 'Embedded Link';
+}
+
+export default function WorshipPostEditor({ initialHtml = '', onChange, embedUrls = [], onEmbedUrlsChange, placeholder }) {
+  const editorRef = useRef(null);
+  const toolbarRef = useRef(null);
+  const savedRangeRef = useRef(null);
+  const [pos, setPos] = useState(null);
+  const [popover, setPopover] = useState('none');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [content, setContent] = useState(initialHtml);
+  const [customEmbed, setCustomEmbed] = useState('');
+
+  useEffect(() => {
+    if (editorRef.current) editorRef.current.innerHTML = toEditorHtml(initialHtml);
+    setContent(initialHtml);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const emitChange = useCallback(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    const text = (el.textContent || '').trim();
+    const html = el.innerHTML;
+    const out = !text && !el.querySelector('li, img, hr, iframe') ? '' : html;
+    setContent(out);
+    onChange?.(out);
+  }, [onChange]);
+
+  const updateToolbar = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    if (toolbarRef.current?.contains(document.activeElement)) return;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) { setPos(null); setPopover('none'); return; }
+    const range = sel.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) { setPos(null); setPopover('none'); return; }
+    savedRangeRef.current = range.cloneRange();
+    const rect = range.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    const half = Math.min(205, window.innerWidth / 2 - 8);
+    const x = Math.min(Math.max(rect.left + rect.width / 2, half + 8), window.innerWidth - half - 8);
+    const above = !isCoarse && rect.top > 150;
+    setPos(above ? { x, y: window.innerHeight - rect.top + 8, below: false } : { x, y: rect.bottom + 12, below: true });
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener('selectionchange', updateToolbar);
+    window.addEventListener('scroll', updateToolbar, true);
+    window.addEventListener('resize', updateToolbar);
+    return () => {
+      document.removeEventListener('selectionchange', updateToolbar);
+      window.removeEventListener('scroll', updateToolbar, true);
+      window.removeEventListener('resize', updateToolbar);
+    };
+  }, [updateToolbar]);
+
+  const restoreSelection = () => {
+    const editor = editorRef.current;
+    const range = savedRangeRef.current;
+    if (!editor || !range) return;
+    editor.focus({ preventScroll: true });
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  };
+  const run = (fn, css = false) => {
+    restoreSelection();
+    document.execCommand('styleWithCSS', false, css ? 'true' : 'false');
+    fn();
+    emitChange();
+  };
+  const cmd = (name, value, css = false) => run(() => document.execCommand(name, false, value), css);
+
+  const findClosest = (selector) => {
+    const node = window.getSelection()?.anchorNode;
+    if (!node) return null;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    const found = el?.closest(selector) ?? null;
+    return found && editorRef.current?.contains(found) ? found : null;
+  };
+  const togglePopover = (kind) => {
+    setPopover((p) => (p === kind ? 'none' : kind));
+    if (kind === 'link') setLinkUrl(findClosest('a')?.getAttribute('href') || '');
+  };
+
+  const changeSize = (dir) => run(() => {
+    const sel = window.getSelection();
+    const node = sel?.anchorNode;
+    const el = node && node.nodeType === 1 ? node : node?.parentElement;
+    const current = el ? parseFloat(getComputedStyle(el).fontSize) : 16;
+    const next = dir > 0
+      ? SIZE_STEPS.find((s) => s > current + 0.5) ?? SIZE_STEPS[SIZE_STEPS.length - 1]
+      : [...SIZE_STEPS].reverse().find((s) => s < current - 0.5) ?? SIZE_STEPS[0];
+    document.execCommand('fontSize', false, '7');
+    const editor = editorRef.current;
+    if (!editor) return;
+    const created = [];
+    editor.querySelectorAll('font[size="7"]').forEach((font) => {
+      const span = document.createElement('span');
+      span.style.fontSize = `${next}px`;
+      while (font.firstChild) span.appendChild(font.firstChild);
+      font.replaceWith(span);
+      created.push(span);
+    });
+    if (created.length && sel) {
+      const r = document.createRange();
+      r.setStartBefore(created[0]);
+      r.setEndAfter(created[created.length - 1]);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+  });
+
+  const toggleBullets = () => run(() => {
+    const ul = findClosest('ul');
+    if (ul?.classList.contains('wd-arrow-list')) { ul.removeAttribute('class'); return; }
+    document.execCommand('insertUnorderedList');
+  });
+  const toggleArrowList = () => run(() => {
+    const ul = findClosest('ul');
+    if (ul) {
+      if (ul.classList.contains('wd-arrow-list')) document.execCommand('insertUnorderedList');
+      else ul.classList.add('wd-arrow-list');
+      return;
+    }
+    document.execCommand('insertUnorderedList');
+    findClosest('ul')?.classList.add('wd-arrow-list');
+  });
+  const insertArrow = (s) => {
+    run(() => {
+      const sel = window.getSelection();
+      if (sel?.rangeCount) sel.getRangeAt(0).collapse(true);
+      document.execCommand('insertText', false, `${s} `);
+    });
+    setPopover('none');
+  };
+  const applyLink = () => {
+    let url = linkUrl.trim();
+    if (!url) return;
+    if (!/^(https?:\/\/|mailto:|tel:)/i.test(url)) url = `https://${url}`;
+    cmd('createLink', url);
+    setPopover('none');
+  };
+  const handlePaste = (e) => {
+    e.preventDefault();
+    const html = e.clipboardData.getData('text/html');
+    const text = e.clipboardData.getData('text/plain');
+    if (html) document.execCommand('insertHTML', false, sanitizePasted(html));
+    else if (text) document.execCommand('insertHTML', false, plainTextToHtml(text));
+    emitChange();
+  };
+
+  const detected = extractUrls(content);
+  const toggleEmbed = (url) => {
+    const next = embedUrls.includes(url) ? embedUrls.filter((u) => u !== url) : [...embedUrls, url].slice(0, 10);
+    onEmbedUrlsChange?.(next);
+  };
+  const addCustomEmbed = () => {
+    const c = customEmbed.trim();
+    if (!/^https?:\/\//i.test(c)) { alert('Embed URL must start with http:// or https://'); return; }
+    if (!embedUrls.includes(c)) onEmbedUrlsChange?.([...embedUrls, c].slice(0, 10));
+    setCustomEmbed('');
+  };
+  const extraEmbeds = embedUrls.filter((u) => !detected.includes(u));
+
+  const Btn = ({ title, onClick, active, children }) => (
+    <button type="button" className={`wd-rt-btn ${active ? 'wd-rt-btn--active' : ''}`} title={title} onClick={onClick}>{children}</button>
+  );
+
+  const toolbar = pos ? (
+    <div
+      ref={toolbarRef}
+      className="wd-rt-toolbar"
+      style={{ left: pos.x, ...(pos.below ? { top: pos.y } : { bottom: pos.y }) }}
+      onMouseDown={(e) => { if (!e.target.closest('input')) e.preventDefault(); }}
+    >
+      <div className="wd-rt-row">
+        <Btn title="Bold" onClick={() => cmd('bold')}><Bold size={15} /></Btn>
+        <Btn title="Italic" onClick={() => cmd('italic')}><Italic size={15} /></Btn>
+        <Btn title="Underline" onClick={() => cmd('underline')}><Underline size={15} /></Btn>
+        <Btn title="Strikethrough" onClick={() => cmd('strikeThrough')}><Strikethrough size={15} /></Btn>
+        <span className="wd-rt-sep" />
+        <Btn title="Decrease size" onClick={() => changeSize(-1)}><Minus size={12} />A</Btn>
+        <Btn title="Increase size" onClick={() => changeSize(1)}><Plus size={12} />A</Btn>
+        <span className="wd-rt-sep" />
+        <Btn title="Font style" active={popover === 'font'} onClick={() => togglePopover('font')}><CaseSensitive size={17} /></Btn>
+        <Btn title="Font color" active={popover === 'color'} onClick={() => togglePopover('color')}><Baseline size={16} /></Btn>
+        <Btn title="Highlight" active={popover === 'highlight'} onClick={() => togglePopover('highlight')}><Highlighter size={15} /></Btn>
+        <span className="wd-rt-sep" />
+        <Btn title="Bullets" onClick={toggleBullets}><List size={16} /></Btn>
+        <Btn title="Numbering" onClick={() => cmd('insertOrderedList')}><ListOrdered size={16} /></Btn>
+        <Btn title="Arrow list" onClick={toggleArrowList}><MoveRight size={16} /></Btn>
+        <Btn title="Insert arrow" active={popover === 'arrows'} onClick={() => togglePopover('arrows')}><ArrowRight size={16} /></Btn>
+        <span className="wd-rt-sep" />
+        <Btn title="Align left" onClick={() => cmd('justifyLeft', undefined, true)}><AlignLeft size={15} /></Btn>
+        <Btn title="Align center" onClick={() => cmd('justifyCenter', undefined, true)}><AlignCenter size={15} /></Btn>
+        <Btn title="Align right" onClick={() => cmd('justifyRight', undefined, true)}><AlignRight size={15} /></Btn>
+        <span className="wd-rt-sep" />
+        <Btn title="Link" active={popover === 'link'} onClick={() => togglePopover('link')}><Link2 size={15} /></Btn>
+        <Btn title="Clear formatting" onClick={() => cmd('removeFormat')}><RemoveFormatting size={15} /></Btn>
+      </div>
+
+      {popover === 'font' && (
+        <div className="wd-rt-popover">
+          {FONT_OPTIONS.map((o) => (
+            <button key={o.label} type="button" className="wd-rt-font-option" style={{ fontFamily: o.stack }}
+              onClick={() => { cmd('fontName', o.stack, true); setPopover('none'); }}>{o.label}</button>
+          ))}
+        </div>
+      )}
+      {popover === 'color' && (
+        <div className="wd-rt-popover">
+          {TEXT_COLORS.map((c) => (
+            <button key={c} type="button" className="wd-rt-swatch" style={{ background: c }} title={c}
+              onClick={() => { cmd('foreColor', c, true); setPopover('none'); }} />
+          ))}
+          <label className="wd-rt-custom">
+            <input type="color" defaultValue="#7a4b25" onChange={(e) => cmd('foreColor', e.target.value, true)} /> Custom
+          </label>
+        </div>
+      )}
+      {popover === 'highlight' && (
+        <div className="wd-rt-popover">
+          {HIGHLIGHT_COLORS.map((c) => (
+            <button key={c} type="button" className="wd-rt-swatch" style={{ background: c }} title={c}
+              onClick={() => { cmd('hiliteColor', c, true); setPopover('none'); }} />
+          ))}
+          <button type="button" className="wd-rt-font-option" onClick={() => { cmd('hiliteColor', 'transparent', true); setPopover('none'); }}>None</button>
+        </div>
+      )}
+      {popover === 'arrows' && (
+        <div className="wd-rt-popover">
+          {ARROW_SYMBOLS.map((s) => (
+            <button key={s} type="button" className="wd-rt-arrow" onClick={() => insertArrow(s)}>{s}</button>
+          ))}
+        </div>
+      )}
+      {popover === 'link' && (
+        <div className="wd-rt-popover">
+          <input type="url" className="wd-rt-link-input" placeholder="Paste link (https://...)" value={linkUrl}
+            onChange={(e) => setLinkUrl(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } }} autoFocus />
+          <button type="button" className="wd-btn-apply" onClick={applyLink}>Apply</button>
+          <Btn title="Remove link" onClick={() => { cmd('unlink'); setPopover('none'); }}><Unlink size={15} /></Btn>
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  return (
+    <div className="wd-post-editor">
+      <div className="wd-field-label">Post Content (Select text to format • Links become clickable automatically)</div>
+      <div
+        ref={editorRef}
+        className="wd-rich-editor"
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        data-placeholder={placeholder || 'Write full post content or paste links (https://...)...'}
+        onInput={emitChange}
+        onPaste={handlePaste}
+      />
+      {toolbar && createPortal(toolbar, document.body)}
+
+      <div className="wd-embed-panel">
+        <div className="wd-embed-head">
+          <span className="wd-field-label wd-icon-label"><Code2 size={14} /> Embed Links Option</span>
+          <span className="wd-embed-sub">Choose which links embed inline on the post page</span>
+        </div>
+        {detected.length > 0 && (
+          <div className="wd-links-list">
+            {detected.map((url) => {
+              const on = embedUrls.includes(url);
+              return (
+                <div key={url} className="wd-link-row">
+                  <div className="wd-link-meta">
+                    <Link2 size={13} />
+                    <span className="wd-link-url" title={url}>{url}</span>
+                    <span className="wd-pill">{embedLabel(url)}</span>
+                  </div>
+                  <button type="button" className={`wd-btn-xs ${on ? 'wd-btn-xs--on' : ''}`} onClick={() => toggleEmbed(url)}>
+                    <Code2 size={12} /> {on ? 'Embedded' : 'Embed'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="wd-add-row">
+          <input
+            type="url"
+            className="wd-input"
+            placeholder="Or paste a link to embed (YouTube, Drive, or webpage URL)..."
+            value={customEmbed}
+            onChange={(e) => setCustomEmbed(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomEmbed(); } }}
+          />
+          <button type="button" className="wd-btn-sm" onClick={addCustomEmbed}><Plus size={14} /> Embed</button>
+        </div>
+        {extraEmbeds.length > 0 && (
+          <div className="wd-links-list">
+            {extraEmbeds.map((url) => (
+              <div key={url} className="wd-link-row">
+                <div className="wd-link-meta"><Code2 size={13} /><span className="wd-link-url" title={url}>{url}</span></div>
+                <button type="button" className="wd-icon-del" title="Remove embed" onClick={() => toggleEmbed(url)}><Trash2 size={14} /></button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
