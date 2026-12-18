@@ -596,24 +596,29 @@ export default function ContentDetailPage() {
         activePageSlug={article?.pageSlug || paramPageSlug}
       />
 
-      {/* 2. Panoramic Nature/Mountain Hero Banner (As seen in Image 2) */}
-      <div className="relative w-full h-[320px] sm:h-[420px] md:h-[480px] bg-slate-950 overflow-hidden">
-        <img
-          src={article.imageUrl || "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=2000&q=85"}
-          alt={articleTitle}
-          className="w-full h-full object-cover object-center brightness-90 filter"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/30 flex flex-col items-center justify-center text-center p-6 sm:p-12">
-          <span className="text-xs sm:text-sm font-bold uppercase tracking-widest text-[#F4B942] mb-3 drop-shadow">
+      {/* 2. Clean Photo Header + Title, Views & Date Below Photo (Full HD Clarity, No Overlay) */}
+      <div className="w-full max-w-[960px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
+        {article.imageUrl && (
+          <div className="w-fit max-w-full mx-auto rounded-2xl overflow-hidden border border-slate-200/90 shadow-md bg-white">
+            <img
+              src={article.imageUrl}
+              alt={articleTitle}
+              className="w-auto max-w-full max-h-[82vh] h-auto block mx-auto"
+            />
+          </div>
+        )}
+
+        <div className="flex flex-col items-center text-center px-2">
+          <span className="text-xs sm:text-sm font-bold uppercase tracking-widest text-[#C59B27] mb-2">
             {subPageTitle || article.pageSlug || 'Sermons'}
           </span>
           <h1
-            className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white max-w-4xl leading-tight tracking-tight drop-shadow-md"
+            className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-[#071B3B] max-w-4xl leading-tight tracking-tight"
             style={article.fontFamily ? { fontFamily: `'${article.fontFamily}', sans-serif` } : undefined}
           >
             {articleTitle}
           </h1>
-          <div className="flex items-center gap-2 text-xs text-slate-300 mt-4 drop-shadow font-medium">
+          <div className="flex items-center justify-center flex-wrap gap-2 text-xs sm:text-sm text-slate-500 mt-3 font-medium">
             <span>
               {article.viewsCount
                 ? `${article.viewsCount.toLocaleString()} ${article.viewsCount === 1 ? 'view' : 'views'}`
@@ -621,7 +626,13 @@ export default function ContentDetailPage() {
             </span>
             <span>•</span>
             <span>
-              {article.createdAt?.toDate
+              {article.date && /^\d{4}-\d{2}-\d{2}$/.test(article.date)
+                ? new Date(`${article.date}T00:00:00`).toLocaleDateString(undefined, {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                  })
+                : article.createdAt?.toDate
                 ? article.createdAt.toDate().toLocaleDateString(undefined, {
                     year: 'numeric',
                     month: 'long',
@@ -629,12 +640,18 @@ export default function ContentDetailPage() {
                   })
                 : 'Recent'}
             </span>
+            {article.time && (
+              <>
+                <span>•</span>
+                <span>{article.time}</span>
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      {/* 3. Centered Editorial Reading Container (As seen in Image 2) */}
-      <main className="w-full max-w-[800px] mx-auto px-4 sm:px-6 py-8 space-y-8">
+      {/* 3. Centered Editorial Reading Container */}
+      <main className="w-full max-w-[800px] mx-auto px-4 sm:px-6 pt-6 pb-8 space-y-8">
         {/* Audio Bar & Share Tool (Image 2) */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 text-xs text-slate-600">
           <div className="flex items-center gap-3">
