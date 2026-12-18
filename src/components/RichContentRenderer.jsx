@@ -64,6 +64,39 @@ export default function RichContentRenderer({
     try {
       const parser = new DOMParser();
       const doc = parser.parseFromString(sanitizedContent, 'text/html');
+      // Turn plain URLs pasted/typed inside HTML text into clickable links automatically
+      const textNodes = [];
+      const collectText = (n) => {
+        n.childNodes.forEach((c) => {
+          if (c.nodeType === 3) textNodes.push(c);
+          else if (c.nodeType === 1 && !['A', 'SCRIPT', 'STYLE', 'CODE', 'PRE'].includes(c.tagName)) collectText(c);
+        });
+      };
+      collectText(doc.body);
+      textNodes.forEach((tn) => {
+        const val = tn.data || '';
+        const urlRe = /(https?:\/\/[^\s<>"']+)/gi;
+        if (!urlRe.test(val)) return;
+        urlRe.lastIndex = 0;
+        const frag = doc.createDocumentFragment();
+        let last = 0;
+        let m;
+        while ((m = urlRe.exec(val)) !== null) {
+          if (m.index > last) frag.appendChild(doc.createTextNode(val.slice(last, m.index)));
+          const clean = m[0].replace(/[.,!?;:)]+$/, '');
+          const trail = m[0].slice(clean.length);
+          const a = doc.createElement('a');
+          a.setAttribute('href', clean);
+          a.setAttribute('target', '_blank');
+          a.setAttribute('rel', 'noopener noreferrer');
+          a.textContent = clean;
+          frag.appendChild(a);
+          if (trail) frag.appendChild(doc.createTextNode(trail));
+          last = m.index + m[0].length;
+        }
+        if (last < val.length) frag.appendChild(doc.createTextNode(val.slice(last)));
+        tn.parentNode?.replaceChild(frag, tn);
+      });
       let htmlBuffer = '';
 
       const flushBuffer = (key) => {
@@ -283,9 +316,19 @@ export default function RichContentRenderer({
             font-weight: 700 !important;
             color: #020617 !important;
           }
+          #${rendererId} .rich-html-chunk ul.wd-arrow-list {
+            list-style: none;
+            padding-left: 0.3em;
+          }
+          #${rendererId} .rich-html-chunk ul.wd-arrow-list > li::before {
+            content: '\\27A4';
+            color: #7a4b25;
+            margin-right: 0.55em;
+            font-size: 0.85em;
+          }
           ${activeFont ? `
             #${rendererId} .rich-html-chunk,
-            #${rendererId} .rich-html-chunk * {
+            #${rendererId} .rich-html-chunk *:not([style*="font-family"]):not(font[face]) {
               font-family: '${activeFont}', sans-serif !important;
             }
           ` : ''}

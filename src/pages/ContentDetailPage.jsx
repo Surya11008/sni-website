@@ -20,7 +20,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
-import { NotionCover, NotionToolbar, NotionEditor, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer, getEmbedInfo } from '../components/notion';
+import WorshipPostEditor from '../components/WorshipPostEditor';
+import { NotionCover, NotionToolbar, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer, getEmbedInfo } from '../components/notion';
 import WATVSubNav from '../components/WATVSubNav';
 import { formatSlugToTitle } from '../config/portalStructure';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
@@ -92,6 +93,7 @@ export default function ContentDetailPage() {
   const [fileUrl, setFileUrl] = useState('');
   const [downloadUrl, setDownloadUrl] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
+  const [embedUrls, setEmbedUrls] = useState([]);
   const [showEditMedia, setShowEditMedia] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [relatedPosts, setRelatedPosts] = useState([]);
@@ -153,6 +155,7 @@ export default function ContentDetailPage() {
         setFileUrl(data.fileUrl || '');
         setDownloadUrl(data.downloadUrl || '');
         setWebsiteUrl(data.websiteUrl || data.embedUrl || '');
+        setEmbedUrls(Array.isArray(data.embedUrls) ? data.embedUrls : []);
         const initialItemPage = data.pageSlug || paramPageSlug;
         setPrimaryPageSlug(initialItemPage);
         setTargetPages(data.targetPages && data.targetPages.length > 0 ? data.targetPages : [initialItemPage]);
@@ -403,12 +406,7 @@ export default function ContentDetailPage() {
       return;
     }
 
-    if (notionEditorRef.current?.insertEmbed) {
-      notionEditorRef.current.insertEmbed(embed.url, embed.type);
-    } else {
-      const token = embed.type === 'bookmark' ? `\n\n[bookmark](${embed.url})\n\n` : `\n\n[embed](${embed.url})\n\n`;
-      setDesc((prev) => (prev ? prev + token : embed.url));
-    }
+    setEmbedUrls((prev) => (prev.includes(embed.url) ? prev : [...prev, embed.url].slice(0, 10)));
 
     if (embed.type === 'audio' && !audioUrl) {
       setAudioUrl(embed.url);
@@ -460,6 +458,7 @@ export default function ContentDetailPage() {
         downloadUrl: downloadUrl.trim() || null,
         websiteUrl: websiteUrl.trim() || null,
         embedUrl: websiteUrl.trim() || null,
+        embedUrls: embedUrls.filter((u) => /^https?:\/\//i.test(u)).slice(0, 10),
         updatedAt: serverTimestamp(),
       };
 
@@ -952,15 +951,14 @@ export default function ContentDetailPage() {
                 </div>
               )}
 
-              {/* 4. BlockNote Notion Block Editor */}
+              {/* 4. Worship-style Post Editor */}
               <div className="px-6 md:px-12 py-2">
-                <NotionEditor
-                  ref={notionEditorRef}
-                  initialContent={desc}
+                <WorshipPostEditor
+                  key={article?.id || 'edit-post'}
+                  initialHtml={desc}
                   onChange={setDesc}
-                  editable={true}
-                  fontFamily={fontFamily}
-                  contentFontFamily={contentFontFamily}
+                  embedUrls={embedUrls}
+                  onEmbedUrlsChange={setEmbedUrls}
                 />
               </div>
 
@@ -1066,6 +1064,13 @@ export default function ContentDetailPage() {
             contentFontFamily={article?.contentFontFamily || article?.fontFamily}
             className="text-base sm:text-lg"
           />
+          {Array.isArray(article.embedUrls) && article.embedUrls.length > 0 && (
+            <div className="mt-6 space-y-4">
+              {article.embedUrls.map((u) => (
+                <NotionEmbed key={u} url={u} title={articleTitle} height={460} />
+              ))}
+            </div>
+          )}
         </article>
 
         {/* 5. Social Share & Centered Back Navigation (Image 3) */}

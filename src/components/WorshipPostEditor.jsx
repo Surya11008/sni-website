@@ -190,6 +190,9 @@ export default function WorshipPostEditor({ initialHtml = '', onChange, embedUrl
       const span = document.createElement('span');
       span.style.fontSize = `${next}px`;
       while (font.firstChild) span.appendChild(font.firstChild);
+      span.querySelectorAll('[style*="font-size"]').forEach((inner) => {
+        inner.style.removeProperty('font-size');
+      });
       font.replaceWith(span);
       created.push(span);
     });
@@ -317,6 +320,9 @@ export default function WorshipPostEditor({ initialHtml = '', onChange, embedUrl
               onClick={() => { cmd('hiliteColor', c, true); setPopover('none'); }} />
           ))}
           <button type="button" className="wd-rt-font-option" onClick={() => { cmd('hiliteColor', 'transparent', true); setPopover('none'); }}>None</button>
+          <label className="wd-rt-custom">
+            <input type="color" defaultValue="#fef08a" onChange={(e) => cmd('hiliteColor', e.target.value, true)} /> Custom
+          </label>
         </div>
       )}
       {popover === 'arrows' && (
