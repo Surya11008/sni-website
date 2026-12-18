@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 :root {
   --sni-navy: #0F294A;
@@ -91,197 +91,29 @@ iframe, video, embed, object {
 }
 
 .rich-html-content,
-.rich-content-container,
 .notion-editor-wrapper {
-  color: #050b14 !important;
-  font-weight: 550;
+  color: #1f1b16;
+  font-weight: 400;
+  font-size: 0.95rem;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
-
-.rich-html-content,
-.rich-html-content * {
-  font-family: inherit;
-}
-
-.rich-html-content p,
-.rich-content-container p,
-.rich-html-content li,
-.rich-content-container li {
-  color: #050b14 !important;
-  font-weight: 550 !important;
-  line-height: 1.9 !important;
-  font-size: 1.125rem;
-  margin-bottom: 1.15rem;
-  letter-spacing: 0.01em;
-}
-
-/* Override washed-out / faint grey spans from pasted Google Docs / Notion */
-.rich-html-content span:not([style*="color: rgb(2"]):not([style*="color: #e"]):not([style*="color: #d"]):not([style*="color: #c"]):not([style*="color: red"]):not([style*="color: rgb(22"]):not([style*="color: rgb(23"]):not([style*="color: rgb(20"]):not([style*="color: rgb(18"]):not([style*="color: rgb(19"]) {
-  color: #050b14 !important;
-  font-weight: 550;
-}
-
-/* Preserve & enhance Red Scripture verses */
-.rich-html-content [style*="color: rgb(2"],
-.rich-html-content [style*="color: #e"],
-.rich-html-content [style*="color: #d"],
-.rich-html-content [style*="color: #c"],
-.rich-html-content [style*="color: red"],
-.rich-html-content [style*="color: rgb(23"],
-.rich-html-content [style*="color: rgb(22"],
-.rich-html-content [style*="color: rgb(20"] {
-  color: #b91c1c !important;
-  font-weight: 700 !important;
-}
-
-/* Strip unwanted background highlighter boxes from pasted docs */
-.rich-html-content mark,
-.rich-content-container mark {
-  background-color: transparent !important;
-  background: transparent !important;
-  color: inherit !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-}
-
-.rich-html-content [style*="background"],
-.rich-content-container [style*="background"] {
-  background-color: transparent !important;
-  background: transparent !important;
-}
-
-/* Solid Bold headings and strong tags */
-.rich-html-content strong,
-.rich-html-content b,
-.rich-content-container strong,
-.rich-content-container b {
-  font-weight: 800 !important;
-  color: #000000 !important;
-}
-
-/* Fallback protection: Hide / collapse any stray replacement character glyphs */
-::selection {
-  background-color: #fde68a;
-  color: #0f172a;
-}
-
-.rich-html-content table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1.25rem 0;
-  overflow-x: auto;
-  display: block;
-}
-.rich-html-content th,
-.rich-html-content td {
-  border: 1px solid #cbd5e1;
-  padding: 0.75rem 1rem;
-  text-align: left;
-  vertical-align: top;
-}
-.rich-html-content th {
-  background-color: #f8fafc;
-  font-weight: 700;
-  color: #0F294A;
-}
-.rich-html-content img {
-  max-width: 100%;
-  width: 100%;
-  height: auto;
-  object-fit: cover;
-  border-radius: 1rem;
-  margin: 1.5rem 0;
-  box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.1);
-}
-.rich-html-content iframe,
-.rich-html-content video,
-.rich-html-content embed,
-.rich-html-content object {
-  width: 100% !important;
-  max-width: 100% !important;
-  aspect-ratio: 16 / 9;
-  border-radius: 1rem;
-  margin: 1.5rem 0;
-  border: 0;
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.08);
-  min-height: 220px;
-}
-@media (min-width: 640px) {
-  .rich-html-content iframe,
-  .rich-html-content video {
-    min-height: 380px;
-  }
-}
-@media (min-width: 1024px) {
-  .rich-html-content iframe,
-  .rich-html-content video {
-    min-height: 520px;
-  }
-}
-@media (min-width: 1536px) {
-  .rich-html-content iframe,
-  .rich-html-content video {
-    min-height: 640px;
-  }
-}
-
-.rich-html-content a {
-  color: #9A6B16;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-.rich-html-content a:hover {
-  color: #0F294A;
-}
-
-.rich-html-content blockquote {
-  border-left: 4px solid #C59B27;
-  padding: 1rem 1.5rem;
-  margin: 1.5rem 0;
-  color: #334155;
-  font-style: italic;
-  background-color: #FFFBEB;
-  border-radius: 0 1rem 1rem 0;
-}
-.rich-html-content h1 {
-  font-size: 2.25rem;
-  font-weight: 800;
-  margin: 2rem 0 1rem;
-  color: #0F294A;
-  line-height: 1.2;
-}
-.rich-html-content h2 {
-  font-size: 1.75rem;
-  font-weight: 700;
-  margin: 1.75rem 0 0.75rem;
-  color: #0F294A;
-  line-height: 1.25;
-}
-.rich-html-content h3 {
-  font-size: 1.4rem;
-  font-weight: 700;
-  margin: 1.25rem 0 0.5rem;
-  color: #1E3A5F;
-}
-.rich-html-content ul {
-  list-style-type: disc;
-  margin-left: 1.75rem;
-  margin-bottom: 1.25rem;
-}
-.rich-html-content ol {
-  list-style-type: decimal;
-  margin-left: 1.75rem;
-  margin-bottom: 1.25rem;
-}
-.rich-html-content p {
-  margin-bottom: 1rem;
-  line-height: 1.8;
-}
+.rich-html-content table { width: 100%; border-collapse: collapse; margin: 1rem 0; overflow-x: auto; display: block; }
+.rich-html-content th, .rich-html-content td { border: 1px solid #cbd5e1; padding: 0.65rem 0.9rem; text-align: left; vertical-align: top; }
+.rich-html-content th { background-color: #f8fafc; font-weight: 700; color: #0F294A; }
+.rich-html-content img { max-width: 100%; width: auto; height: auto; border-radius: 0.75rem; margin: 1rem auto; display: block; }
+.rich-html-content iframe, .rich-html-content video, .rich-html-content embed, .rich-html-content object { width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 0.75rem; margin: 1rem 0; border: 0; }
+.rich-html-content a { color: #7a4b25; font-weight: 600; text-decoration: underline; word-break: break-word; overflow-wrap: break-word; }
+.rich-html-content a:hover { color: #0F294A; }
+.rich-html-content blockquote { border-left: 3px solid #7a4b25; padding-left: 12px; margin: 0.5em 0; color: #5d554b; }
+.rich-html-content h1 { font-size: 1.65rem; font-weight: 700; margin: 0.65em 0 0.3em; line-height: 1.25; }
+.rich-html-content h2 { font-size: 1.3rem; font-weight: 700; margin: 0.5em 0 0.25em; line-height: 1.25; }
+.rich-html-content h3 { font-size: 1.12rem; font-weight: 700; margin: 0.45em 0 0.2em; }
+.rich-html-content ul { list-style-type: disc; padding-left: 1.6em; margin: 0.35em 0; }
+.rich-html-content ol { list-style-type: decimal; padding-left: 1.6em; margin: 0.35em 0; }
+.rich-html-content p, .rich-html-content div { margin: 0; }
 
 .rich-html-content[contenteditable]:empty:before {
   content: attr(data-placeholder);

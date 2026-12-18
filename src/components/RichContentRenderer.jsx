@@ -221,11 +221,9 @@ export default function RichContentRenderer({
             -moz-osx-font-smoothing: grayscale;
             text-rendering: optimizeLegibility;
           }
-          #${rendererId} .rich-html-chunk div {
-            margin: 0;
-          }
+          #${rendererId} .rich-html-chunk div,
           #${rendererId} .rich-html-chunk p {
-            margin: 0.25em 0;
+            margin: 0;
           }
           #${rendererId} .rich-html-chunk u {
             text-decoration: underline;
