@@ -36,41 +36,95 @@ const plainTextToHtml = (t) => escapeHtml(t).replace(/\r\n/g, '\n').replace(/\n/
 const ALLOWED = new Set(['P', 'DIV', 'BR', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'UL', 'OL', 'LI', 'A', 'H2', 'H3', 'BLOCKQUOTE']);
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'LINK', 'META', 'HEAD', 'TITLE']);
 
-function cleanPasted(parent) {
+const FONT_TAG_SIZE_PX = { '1': 10, '2': 13, '3': 16, '4': 18, '5': 24, '6': 32, '7': 48 };
+const FONT_KEYWORD_PX = { 'xx-small': 10, 'x-small': 12, small: 13, medium: 16, large: 18, 'x-large': 24, 'xx-large': 32, 'xxx-large': 48 };
+
+function safeCssColor(val) {
+  const t = (val || '').trim();
+  return /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.\s,%]+\)|[a-z]{3,20})$/i.test(t) ? t : '';
+}
+function safeCssFontSize(val) {
+  const t = (val || '').trim().toLowerCase();
+  const px = /^(\d+(?:\.\d+)?)px$/.exec(t);
+  if (px) { const n = Number(px[1]); return n >= 8 && n <= 72 ? `${n}px` : ''; }
+  return FONT_KEYWORD_PX[t] ? `${FONT_KEYWORD_PX[t]}px` : '';
+}
+function filterElementStyle(el) {
+  const parts = [];
+  const color = safeCssColor(el.style.color);
+  if (color) parts.push(`color: ${color}`);
+  const bg = safeCssColor(el.style.backgroundColor);
+  if (bg) parts.push(`background-color: ${bg}`);
+  const size = safeCssFontSize(el.style.fontSize);
+  if (size) parts.push(`font-size: ${size}`);
+  const fam = (el.style.fontFamily || '').trim();
+  if (fam && fam.length <= 120 && /^[\w\s,'"-]+$/.test(fam)) parts.push(`font-family: ${fam}`);
+  const align = el.style.textAlign;
+  if (['left', 'center', 'right', 'justify'].includes(align)) parts.push(`text-align: ${align}`);
+  const w = el.style.fontWeight;
+  if (w === 'bold' || w === '700' || w === '600') parts.push('font-weight: 700');
+  if (el.style.fontStyle === 'italic') parts.push('font-style: italic');
+  const deco = el.style.textDecorationLine || el.style.textDecoration || '';
+  const dp = [];
+  if (/underline/i.test(deco)) dp.push('underline');
+  if (/line-through/i.test(deco)) dp.push('line-through');
+  if (dp.length) parts.push(`text-decoration: ${dp.join(' ')}`);
+  el.removeAttribute('style');
+  if (parts.length) el.setAttribute('style', parts.join('; '));
+}
+
+function cleanPasted(parent, doc) {
   Array.from(parent.childNodes).forEach((child) => {
     if (child.nodeType === 3) return;
     if (child.nodeType !== 1) { parent.removeChild(child); return; }
     const tag = child.tagName.toUpperCase();
     if (DROP.has(tag)) { parent.removeChild(child); return; }
-    cleanPasted(child);
+    if (tag === 'FONT') {
+      const span = doc.createElement('span');
+      const c = child.getAttribute('color');
+      const f = child.getAttribute('face');
+      const s = child.getAttribute('size');
+      if (c) span.style.color = c;
+      if (f) span.style.fontFamily = f;
+      if (s && FONT_TAG_SIZE_PX[s]) span.style.fontSize = `${FONT_TAG_SIZE_PX[s]}px`;
+      while (child.firstChild) span.appendChild(child.firstChild);
+      parent.replaceChild(span, child);
+      cleanPasted(span, doc);
+      filterElementStyle(span);
+      return;
+    }
+    cleanPasted(child, doc);
     if (!ALLOWED.has(tag)) {
       while (child.firstChild) parent.insertBefore(child.firstChild, child);
       parent.removeChild(child);
       return;
     }
-    const keep = [];
-    if (child.style.fontWeight === 'bold' || child.style.fontWeight === '700') keep.push('font-weight: 700');
-    if (child.style.fontStyle === 'italic') keep.push('font-style: italic');
     Array.from(child.attributes).forEach((a) => {
-      if (!(tag === 'A' && a.name === 'href')) child.removeAttribute(a.name);
+      if (a.name === 'style') return;
+      if (tag === 'A' && a.name === 'href') return;
+      if (tag === 'UL' && a.name === 'class') return;
+      child.removeAttribute(a.name);
     });
-    if (keep.length) child.setAttribute('style', keep.join('; '));
     if (tag === 'A') {
       const href = (child.getAttribute('href') || '').trim();
       if (!/^(https?:\/\/|mailto:|tel:)/i.test(href)) {
         while (child.firstChild) parent.insertBefore(child.firstChild, child);
         parent.removeChild(child);
-      } else {
-        child.setAttribute('target', '_blank');
-        child.setAttribute('rel', 'noopener noreferrer');
+        return;
       }
+      child.setAttribute('target', '_blank');
+      child.setAttribute('rel', 'noopener noreferrer');
     }
+    if (tag === 'UL' && child.getAttribute('class') !== 'wd-arrow-list' && child.getAttribute('class') !== 'arrow-list') {
+      child.removeAttribute('class');
+    }
+    if (child.hasAttribute('style')) filterElementStyle(child);
   });
 }
 
 function sanitizePasted(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  cleanPasted(doc.body);
+  cleanPasted(doc.body, doc);
   return doc.body.innerHTML;
 }
 

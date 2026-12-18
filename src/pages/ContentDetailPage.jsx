@@ -830,14 +830,13 @@ export default function ContentDetailPage() {
           </div>
         )}
 
-        {/* 4. Reading Article Body (Images 2 & 3) */}
-        <article className="pt-2 text-slate-800 leading-relaxed sm:leading-loose text-base sm:text-lg">
+        {/* 4. Reading Article Body */}
+        <article className="pt-2 text-[#1f1b16]">
           <RichContentRenderer
             content={articleDesc}
             isTelugu={isTelugu}
             fontFamily={article?.fontFamily}
             contentFontFamily={article?.contentFontFamily || article?.fontFamily}
-            className="text-base sm:text-lg"
           />
           {Array.isArray(article.embedUrls) && article.embedUrls.length > 0 && (
             <div className="mt-6 space-y-4">

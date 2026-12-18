@@ -40,20 +40,6 @@ export default function RichContentRenderer({
   let sanitizedContent = cleanObjectReplacementChars(content);
   if (!sanitizedContent) return null;
 
-  // Remove all background highlights and <mark> tags completely (no background highlighter)
-  // Step 1: Remove background-color and background from inline styles
-  sanitizedContent = sanitizedContent
-    .replace(/background-color\s*:\s*[^;}"']+;?\s*/gi, '')
-    .replace(/background\s*:\s*[^;}"']+;?\s*/gi, '')
-    // Step 2: Remove <mark> tags (keep content)
-    .replace(/<mark\b[^>]*>([\s\S]*?)<\/mark>/gi, '$1')
-    // Step 3: Remove <span> wrappers that ONLY had a background style (now empty style)
-    .replace(/(<(?:span|div|p)[^>]*)\s+style="\s*"/gi, '$1')
-    // Step 4: Remove any remaining highlight spans from Google Docs (yellow bg pattern)
-    .replace(/style="([^"]*)background(?:-color)?:[^;"}]+;?([^"]*)"/gi, 'style="$1$2"')
-    // Step 5: Clean up empty style attributes
-    .replace(/\s*style="\s*"/gi, '');
-
   const fontStyle = activeFont ? { fontFamily: `'${activeFont}', sans-serif` } : undefined;
 
   // Check if content is HTML (from BlockNote or Google Docs)
@@ -220,49 +206,74 @@ export default function RichContentRenderer({
     return (
       <div
         id={rendererId}
-        className={`rich-html-content text-[#050b14] font-medium text-base sm:text-lg leading-relaxed sm:leading-loose ${className}`}
+        className={`rich-html-content text-[#1f1b16] ${className}`}
         style={fontStyle}
       >
         <style>{`
           #${rendererId} .rich-html-chunk {
-            color: #050b14 !important;
-            font-weight: 500;
+            color: #1f1b16;
+            font-size: 0.95rem;
+            line-height: 1.65;
+            font-weight: 400;
+            word-break: break-word;
+            overflow-wrap: anywhere;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
             text-rendering: optimizeLegibility;
           }
-          #${rendererId} .rich-html-chunk p,
-          #${rendererId} .rich-html-chunk li,
-          #${rendererId} .rich-html-chunk td {
-            color: #0f172a !important;
-            line-height: 1.85 !important;
-            font-size: 1.08rem !important;
-            margin-bottom: 0.9rem;
+          #${rendererId} .rich-html-chunk div {
+            margin: 0;
+          }
+          #${rendererId} .rich-html-chunk p {
+            margin: 0.25em 0;
+          }
+          #${rendererId} .rich-html-chunk u {
+            text-decoration: underline;
+          }
+          #${rendererId} .rich-html-chunk s,
+          #${rendererId} .rich-html-chunk strike,
+          #${rendererId} .rich-html-chunk del {
+            text-decoration: line-through;
+          }
+          #${rendererId} .rich-html-chunk em,
+          #${rendererId} .rich-html-chunk i {
+            font-style: italic;
+          }
+          #${rendererId} .rich-html-chunk ul {
+            list-style: disc;
+            padding-left: 1.6em;
+            margin: 0.35em 0;
+          }
+          #${rendererId} .rich-html-chunk ol {
+            list-style: decimal;
+            padding-left: 1.6em;
+            margin: 0.35em 0;
+          }
+          #${rendererId} .rich-html-chunk li {
+            margin: 0.2em 0;
           }
           #${rendererId} .rich-html-chunk h1,
           #${rendererId} .rich-html-chunk h2,
           #${rendererId} .rich-html-chunk h3 {
-            color: #0f172a !important;
-            font-weight: 800 !important;
-            margin-top: 1.85rem;
-            margin-bottom: 0.75rem;
+            color: #1f1b16;
+            font-weight: 700;
+            margin: 0.65em 0 0.3em;
             line-height: 1.3;
           }
-          #${rendererId} .rich-html-chunk h1 { font-size: 1.75rem !important; }
-          #${rendererId} .rich-html-chunk h2 { font-size: 1.4rem !important; }
-          #${rendererId} .rich-html-chunk h3 { font-size: 1.2rem !important; }
+          #${rendererId} .rich-html-chunk h1 { font-size: 1.65rem; }
+          #${rendererId} .rich-html-chunk h2 { font-size: 1.3rem; }
+          #${rendererId} .rich-html-chunk h3 { font-size: 1.12rem; }
           #${rendererId} .rich-html-chunk blockquote {
-            border-left: 3px solid #cbd5e1;
-            padding: 0.35rem 0 0.35rem 1.25rem;
-            margin: 1.4rem 0;
-            color: #334155 !important;
-            font-style: italic;
+            border-left: 3px solid #7a4b25;
+            padding-left: 12px;
+            margin: 0.5em 0;
+            color: #5d554b;
           }
           #${rendererId} .rich-html-chunk img {
             border-radius: 0.75rem;
             max-width: 100%;
             height: auto;
-            margin: 1.5rem auto;
+            margin: 1.25rem auto;
             display: block;
           }
           #${rendererId} .rich-html-chunk img:not([width]):not([style*="width"]) {
@@ -274,7 +285,7 @@ export default function RichContentRenderer({
             max-width: 100%;
             max-height: 85vh;
             height: auto;
-            margin: 1.5rem auto;
+            margin: 1.25rem auto;
             display: block;
           }
           #${rendererId} .rich-html-chunk a[data-sni-mention="true"] {
@@ -295,41 +306,29 @@ export default function RichContentRenderer({
             background: #e2e8f0 !important;
           }
           #${rendererId} .rich-html-chunk a:not([data-sni-mention="true"]) {
-            color: #0F294A;
+            color: #7a4b25;
             text-decoration: underline;
             font-weight: 600;
           }
-          #${rendererId} .rich-html-chunk mark,
-          #${rendererId} .rich-html-chunk [style*="background"],
-          #${rendererId} .rich-html-chunk [style*="yellow"],
-          #${rendererId} .rich-html-chunk [style*="rgb(255, 255"],
-          #${rendererId} .rich-html-chunk [style*="rgb(255,255"],
-          #${rendererId} .rich-html-chunk [style*="#ffff"],
-          #${rendererId} .rich-html-chunk [style*="#FFFF"],
-          #${rendererId} .rich-html-chunk span {
-            background-color: transparent !important;
-            background: transparent !important;
-            -webkit-highlight: none !important;
-          }
           #${rendererId} .rich-html-chunk strong,
           #${rendererId} .rich-html-chunk b {
-            font-weight: 700 !important;
-            color: #020617 !important;
+            font-weight: 700;
           }
-          #${rendererId} .rich-html-chunk ul.wd-arrow-list {
+          #${rendererId} .rich-html-chunk ul.wd-arrow-list,
+          #${rendererId} .rich-html-chunk ul.arrow-list {
             list-style: none;
             padding-left: 0.3em;
           }
-          #${rendererId} .rich-html-chunk ul.wd-arrow-list > li::before {
+          #${rendererId} .rich-html-chunk ul.wd-arrow-list > li::before,
+          #${rendererId} .rich-html-chunk ul.arrow-list > li::before {
             content: '\\27A4';
             color: #7a4b25;
             margin-right: 0.55em;
             font-size: 0.85em;
           }
           ${activeFont ? `
-            #${rendererId} .rich-html-chunk,
-            #${rendererId} .rich-html-chunk *:not([style*="font-family"]):not(font[face]) {
-              font-family: '${activeFont}', sans-serif !important;
+            #${rendererId} .rich-html-chunk {
+              font-family: '${activeFont}', sans-serif;
             }
           ` : ''}
         `}</style>

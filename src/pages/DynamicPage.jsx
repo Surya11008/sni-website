@@ -1116,7 +1116,7 @@ export default function DynamicPage() {
             )}
 
             {/* Article Rich Content Body */}
-            <div className="pt-2 text-[#050b14] font-medium">
+            <div className="pt-2 text-[#1f1b16]">
               <RichContentRenderer
                 content={getDesc(activeArticle)}
                 isTelugu={isTelugu}
