@@ -33,42 +33,41 @@ const ARROW_SYMBOLS = ['\u2192', '\u279C', '\u27A4', '\u21D2', '\u2794', '\u25BA
 const escapeHtml = (t) => (t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const plainTextToHtml = (t) => escapeHtml(t).replace(/\r\n/g, '\n').replace(/\n/g, '<br>');
 
-const ALLOWED = new Set(['P', 'DIV', 'BR', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'UL', 'OL', 'LI', 'A', 'H2', 'H3', 'BLOCKQUOTE']);
+const ALLOWED = new Set([
+  'P', 'DIV', 'BR', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL',
+  'MARK', 'SUB', 'SUP', 'SMALL', 'BIG', 'CENTER', 'UL', 'OL', 'LI', 'A',
+  'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'CODE', 'HR',
+  'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'IMG', 'FIGURE', 'FIGCAPTION',
+]);
 const DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'LINK', 'META', 'HEAD', 'TITLE']);
 
 const FONT_TAG_SIZE_PX = { '1': 10, '2': 13, '3': 16, '4': 18, '5': 24, '6': 32, '7': 48 };
-const FONT_KEYWORD_PX = { 'xx-small': 10, 'x-small': 12, small: 13, medium: 16, large: 18, 'x-large': 24, 'xx-large': 32, 'xxx-large': 48 };
+const SAFE_CSS_PROPS = new Set([
+  'color', 'background', 'background-color', 'font-size', 'font-family', 'font-weight',
+  'font-style', 'font-variant', 'text-decoration', 'text-decoration-line',
+  'text-decoration-color', 'text-decoration-style', 'text-align', 'text-indent',
+  'text-transform', 'line-height', 'letter-spacing', 'word-spacing',
+  'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
+  'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
+  'border', 'border-top', 'border-bottom', 'border-left', 'border-right',
+  'border-radius', 'border-collapse', 'vertical-align', 'list-style',
+  'list-style-type', 'white-space', 'width', 'max-width',
+]);
+const UNSAFE_CSS_RE = /(?:expression\s*\(|javascript:|vbscript:|behavior\s*:|@import|url\s*\()/i;
 
-function safeCssColor(val) {
-  const t = (val || '').trim();
-  return /^(#[0-9a-f]{3,8}|rgba?\(\s*[\d.\s,%]+\)|[a-z]{3,20})$/i.test(t) ? t : '';
-}
-function safeCssFontSize(val) {
-  const t = (val || '').trim().toLowerCase();
-  const px = /^(\d+(?:\.\d+)?)px$/.exec(t);
-  if (px) { const n = Number(px[1]); return n >= 8 && n <= 72 ? `${n}px` : ''; }
-  return FONT_KEYWORD_PX[t] ? `${FONT_KEYWORD_PX[t]}px` : '';
-}
 function filterElementStyle(el) {
+  const raw = el.getAttribute('style') || '';
   const parts = [];
-  const color = safeCssColor(el.style.color);
-  if (color) parts.push(`color: ${color}`);
-  const bg = safeCssColor(el.style.backgroundColor);
-  if (bg) parts.push(`background-color: ${bg}`);
-  const size = safeCssFontSize(el.style.fontSize);
-  if (size) parts.push(`font-size: ${size}`);
-  const fam = (el.style.fontFamily || '').trim();
-  if (fam && fam.length <= 120 && /^[\w\s,'"-]+$/.test(fam)) parts.push(`font-family: ${fam}`);
-  const align = el.style.textAlign;
-  if (['left', 'center', 'right', 'justify'].includes(align)) parts.push(`text-align: ${align}`);
-  const w = el.style.fontWeight;
-  if (w === 'bold' || w === '700' || w === '600') parts.push('font-weight: 700');
-  if (el.style.fontStyle === 'italic') parts.push('font-style: italic');
-  const deco = el.style.textDecorationLine || el.style.textDecoration || '';
-  const dp = [];
-  if (/underline/i.test(deco)) dp.push('underline');
-  if (/line-through/i.test(deco)) dp.push('line-through');
-  if (dp.length) parts.push(`text-decoration: ${dp.join(' ')}`);
+  // Split style declarations safely without breaking parentheses/quotes
+  const decls = raw.split(/;(?=(?:[^()"']|\([^)]*\)|"[^"]*"|'[^']*')*$)/);
+  for (const decl of decls) {
+    const colon = decl.indexOf(':');
+    if (colon <= 0) continue;
+    const prop = decl.slice(0, colon).trim().toLowerCase();
+    const val = decl.slice(colon + 1).trim();
+    if (!SAFE_CSS_PROPS.has(prop) || !val || UNSAFE_CSS_RE.test(val)) continue;
+    parts.push(`${prop}: ${val}`);
+  }
   el.removeAttribute('style');
   if (parts.length) el.setAttribute('style', parts.join('; '));
 }
@@ -81,12 +80,14 @@ function cleanPasted(parent, doc) {
     if (DROP.has(tag)) { parent.removeChild(child); return; }
     if (tag === 'FONT') {
       const span = doc.createElement('span');
+      const existingStyle = child.getAttribute('style');
+      if (existingStyle) span.setAttribute('style', existingStyle);
       const c = child.getAttribute('color');
       const f = child.getAttribute('face');
       const s = child.getAttribute('size');
-      if (c) span.style.color = c;
-      if (f) span.style.fontFamily = f;
-      if (s && FONT_TAG_SIZE_PX[s]) span.style.fontSize = `${FONT_TAG_SIZE_PX[s]}px`;
+      if (c && !span.style.color) span.style.color = c;
+      if (f && !span.style.fontFamily) span.style.fontFamily = f;
+      if (s && FONT_TAG_SIZE_PX[s] && !span.style.fontSize) span.style.fontSize = `${FONT_TAG_SIZE_PX[s]}px`;
       while (child.firstChild) span.appendChild(child.firstChild);
       parent.replaceChild(span, child);
       cleanPasted(span, doc);
@@ -100,9 +101,12 @@ function cleanPasted(parent, doc) {
       return;
     }
     Array.from(child.attributes).forEach((a) => {
-      if (a.name === 'style') return;
-      if (tag === 'A' && a.name === 'href') return;
-      if (tag === 'UL' && a.name === 'class') return;
+      const name = a.name.toLowerCase();
+      if (name === 'style' || name === 'dir') return;
+      if (tag === 'A' && name === 'href') return;
+      if (tag === 'UL' && name === 'class') return;
+      if (tag === 'IMG' && (name === 'src' || name === 'alt' || name === 'width' || name === 'height')) return;
+      if ((tag === 'TD' || tag === 'TH') && (name === 'colspan' || name === 'rowspan')) return;
       child.removeAttribute(a.name);
     });
     if (tag === 'A') {
@@ -114,6 +118,13 @@ function cleanPasted(parent, doc) {
       }
       child.setAttribute('target', '_blank');
       child.setAttribute('rel', 'noopener noreferrer');
+    }
+    if (tag === 'IMG') {
+      const src = (child.getAttribute('src') || '').trim();
+      if (!/^(https?:\/\/|data:image\/)/i.test(src)) {
+        parent.removeChild(child);
+        return;
+      }
     }
     if (tag === 'UL' && child.getAttribute('class') !== 'wd-arrow-list' && child.getAttribute('class') !== 'arrow-list') {
       child.removeAttribute('class');
