@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
-import { ExamIcon, CountIcon, GameIcon, WorshipIcon } from '../config/ecosystemApps';
+import { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon } from '../config/ecosystemApps';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   ArrowRight,
@@ -246,6 +246,15 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/worship',
       external: true,
       icon: WorshipIcon,
+      fullBleed: true,
+    },
+    {
+      slug: 'info',
+      title: 'Info',
+      desc: 'Live attendance counting with Group / Zion totals, audit stamps, and QR sharing at info.sni.org.in.',
+      url: '/app/info',
+      external: true,
+      icon: InfoIcon,
       fullBleed: true,
     },
   ];

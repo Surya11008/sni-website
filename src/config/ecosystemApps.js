@@ -3,8 +3,9 @@ import ExamIcon from '../components/ExamIcon';
 import CountIcon from '../components/CountIcon';
 import GameIcon from '../components/GameIcon';
 import WorshipIcon from '../components/WorshipIcon';
+import InfoIcon from '../components/InfoIcon';
 
-export { ExamIcon, CountIcon, GameIcon, WorshipIcon };
+export { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon };
 
 export const ECOSYSTEM_APPS = [
   {
@@ -86,6 +87,16 @@ export const ECOSYSTEM_APPS = [
     fullBleed: true,
     isExternalHost: true,
   },
+  {
+    slug: 'info',
+    name: 'Info',
+    iframeSrc: 'https://info.sni.org.in',
+    standaloneUrl: 'https://info.sni.org.in',
+    icon: InfoIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
+    isExternalHost: true,
+  },
 ];
 
 // Kept for backward compatibility of existing /app/wordsearch bookmarks & free-game links
@@ -124,5 +135,6 @@ export function resolveEcosystemRoute(url = '') {
   if (normalized.includes('wordsearch')) return '/app/wordsearch';
   if (normalized.includes('count.sni.org.in')) return '/app/count';
   if (normalized.includes('worship.sni.org.in')) return '/app/worship';
+  if (normalized.includes('info.sni.org.in')) return '/app/info';
   return null;
 }
