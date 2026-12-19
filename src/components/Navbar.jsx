@@ -180,8 +180,10 @@ export default function Navbar() {
   const [passwordSuccess, setPasswordSuccess] = useState('');
   const [adminPendingCount, setAdminPendingCount] = useState(0);
 
+  const effectiveAdmin = Boolean(authIsAdmin) || userProfile?.role === 'admin' || userProfile?.role === 'ADMIN';
+
   useEffect(() => {
-    if (!currentUser || !isAdmin) {
+    if (!currentUser || !effectiveAdmin) {
       setAdminPendingCount(0);
       return;
     }
@@ -216,7 +218,7 @@ export default function Navbar() {
     }, () => {});
 
     return () => { u1(); u2(); };
-  }, [currentUser, isAdmin]);
+  }, [currentUser, effectiveAdmin]);
 
   const dropdownRef = useRef(null);
   const userMenuRef = useRef(null);
