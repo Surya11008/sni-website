@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase/config';
+import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import { useLongPressReorder } from '../hooks/useLongPressReorder';
@@ -176,6 +178,45 @@ export default function Navbar() {
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [passwordError, setPasswordError] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState('');
+  const [adminPendingCount, setAdminPendingCount] = useState(0);
+
+  useEffect(() => {
+    if (!currentUser || !isAdmin) {
+      setAdminPendingCount(0);
+      return;
+    }
+    let usersDocs = new Map();
+    let pendingDocs = new Map();
+    const recompute = () => {
+      const merged = new Map(usersDocs);
+      pendingDocs.forEach((p, id) => {
+        const ex = merged.get(id) || {};
+        merged.set(id, { ...ex, ...p, status: ex.status === 'approved' ? 'approved' : (p.status || 'pending') });
+      });
+      let count = 0;
+      merged.forEach((u, id) => {
+        if (isAdminAccount({ id, email: u.email }, u)) return;
+        const st = u.status || '';
+        const approved = st === 'approved' || u.role === 'ADMIN' || u.role === 'admin' || u.role === 'OS' || u.role === '(D) OS';
+        if (approved || st === 'revoked' || st === 'rejected') return;
+        count += 1;
+      });
+      setAdminPendingCount(count);
+    };
+
+    const u1 = onSnapshot(collection(db, 'users'), (snap) => {
+      usersDocs = new Map();
+      snap.forEach((d) => usersDocs.set(d.id, { id: d.id, ...d.data() }));
+      recompute();
+    }, () => {});
+    const u2 = onSnapshot(collection(db, 'pending_registrations'), (snap) => {
+      pendingDocs = new Map();
+      snap.forEach((d) => pendingDocs.set(d.id, { id: d.id, ...d.data() }));
+      recompute();
+    }, () => {});
+
+    return () => { u1(); u2(); };
+  }, [currentUser, isAdmin]);
 
   const dropdownRef = useRef(null);
   const userMenuRef = useRef(null);
@@ -721,12 +762,17 @@ export default function Navbar() {
               {/* Admin Panel Link */}
               {currentUser && isAdmin && (
                 <Link
-                  to="/admin"
-                  onClick={(e) => handleNavClick(e, '/admin')}
+                  to={adminPendingCount > 0 ? '/admin?tab=users&pending=1' : '/admin'}
+                  onClick={(e) => handleNavClick(e, adminPendingCount > 0 ? '/admin?tab=users&pending=1' : '/admin')}
                   className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-[11px] font-bold transition cursor-pointer"
                 >
                   <Shield className="w-3 h-3 text-amber-700" />
                   <span>{t('navAdmin')}</span>
+                  {adminPendingCount > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[9px] font-black font-mono animate-pulse">
+                      {adminPendingCount}
+                    </span>
+                  )}
                 </Link>
               )}
 
@@ -985,12 +1031,17 @@ export default function Navbar() {
 
             {currentUser && isAdmin && (
               <Link
-                to="/admin"
-                onClick={(e) => handleNavClick(e, '/admin')}
+                to={adminPendingCount > 0 ? '/admin?tab=users&pending=1' : '/admin'}
+                onClick={(e) => handleNavClick(e, adminPendingCount > 0 ? '/admin?tab=users&pending=1' : '/admin')}
                 className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-bold text-amber-900"
               >
                 <Shield className="w-4 h-4 text-amber-700 shrink-0" />
                 <span className="truncate">{t('navAdmin')}</span>
+                {adminPendingCount > 0 && (
+                  <span className="ml-auto px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black font-mono">
+                    {adminPendingCount}
+                  </span>
+                )}
               </Link>
             )}
           </div>

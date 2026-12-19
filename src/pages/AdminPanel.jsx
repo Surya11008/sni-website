@@ -8,6 +8,7 @@ import { usePortal, applyOrdering } from '../context/PortalContext';
 import PortalIcon from '../components/PortalIcon';
 import RichTextEditor from '../components/RichTextEditor';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
+import PendingApprovalsModal from '../components/PendingApprovalsModal';
 import {
   collection,
   getDocs,
@@ -193,6 +194,14 @@ export default function AdminPanel() {
   const [usersList, setUsersList] = useState([]);
   const [userSearchTerm, setUserSearchTerm] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState('all'); // 'all', 'pending', 'approved'
+  const [showPendingPopup, setShowPendingPopup] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('pending') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [updatingUserId, setUpdatingUserId] = useState(null);
 
   // 2. Roles State
@@ -2612,8 +2621,23 @@ export default function AdminPanel() {
     return u.status === 'unverified' || u.status === 'awaiting_verification';
   };
 
-  const pendingUsersCount = usersList.filter(isUserPending).length;
+  const pendingUsersList = usersList.filter(isUserPending);
+  const pendingUsersCount = pendingUsersList.length;
   const unverifiedUsersCount = usersList.filter(isUserUnverified).length;
+
+  useEffect(() => {
+    if (pendingUsersCount <= 0) return;
+    const sig = pendingUsersList.map((u) => u.id).sort().join('|');
+    try {
+      if (sessionStorage.getItem('sni_seen_pending_sig') !== sig) {
+        sessionStorage.setItem('sni_seen_pending_sig', sig);
+        setShowPendingPopup(true);
+      }
+    } catch {
+      setShowPendingPopup(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingUsersCount]);
   const filteredUsers = usersList.filter((u) => {
     const matchesSearch =
       (u.email || '').toLowerCase().includes(userSearchTerm.toLowerCase()) ||
@@ -3182,7 +3206,25 @@ export default function AdminPanel() {
             <Users className="w-4 h-4" />
             <span>Users & Approvals</span>
             {pendingUsersCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white font-mono text-[10px] animate-pulse">
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleTabChange('users');
+                  setShowPendingPopup(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleTabChange('users');
+                    setShowPendingPopup(true);
+                  }
+                }}
+                title="Open Pending Approvals Popup"
+                className="px-2 py-0.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white font-mono text-[10px] animate-pulse cursor-pointer"
+              >
                 {pendingUsersCount} pending
               </span>
             )}
@@ -3342,6 +3384,19 @@ export default function AdminPanel() {
                     {f.label}
                   </button>
                 ))}
+
+                <button
+                  type="button"
+                  onClick={() => setShowPendingPopup(true)}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition cursor-pointer ${
+                    pendingUsersCount > 0
+                      ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                      : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200'
+                  }`}
+                >
+                  <Clock className="w-4 h-4" />
+                  <span>Pending Popup ({pendingUsersCount})</span>
+                </button>
 
                 {pendingUsersCount > 0 && (
                   <button
@@ -6581,6 +6636,24 @@ export default function AdminPanel() {
           </div>
         </div>
       )}
+      <PendingApprovalsModal
+        open={showPendingPopup}
+        onClose={() => setShowPendingPopup(false)}
+        pendingUsers={pendingUsersList}
+        rolesList={rolesList}
+        updatingUserId={updatingUserId}
+        loading={loading}
+        onApprove={handleApproveUser}
+        onVerifyContact={handleManualVerifyContact}
+        onReject={handleRejectUser}
+        onDelete={handleDeleteUser}
+        onApproveAll={handleApproveAllPending}
+        onViewAllPending={() => {
+          setUserStatusFilter('pending');
+          handleTabChange('users');
+          setShowPendingPopup(false);
+        }}
+      />
     </div>
   );
 }
