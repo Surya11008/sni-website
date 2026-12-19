@@ -25,6 +25,9 @@ import AllEmojisPicker from '../components/common/AllEmojisPicker';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import WorshipPostEditorModal from '../components/WorshipPostEditor';
+import NewUpdatesHub from '../components/home/NewUpdatesHub';
+import EventsHub from '../components/home/EventsHub';
+import ScheduleHub from '../components/home/ScheduleHub';
 import WATVSubNav from '../components/WATVSubNav';
 import OnlineWorshipSection from '../components/OnlineWorshipSection';
 import CalendarScheduleHub, {
@@ -953,7 +956,14 @@ export default function DynamicPage() {
             onSavePost={handleSaveWorshipPost}
           />
         )}
-        {activeArticle ? (
+        {/* Specialized Home Automation Platforms: New Updates, Events & Schedule */}
+        {pageSlug?.toLowerCase() === 'new-updates' ? (
+          <NewUpdatesHub isAdmin={isAdmin} />
+        ) : pageSlug?.toLowerCase() === 'events' ? (
+          <EventsHub isAdmin={isAdmin} />
+        ) : pageSlug?.toLowerCase() === 'schedule' ? (
+          <ScheduleHub isAdmin={isAdmin} />
+        ) : activeArticle ? (
           <article className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-8 md:p-12 lg:p-14 shadow-md w-full max-w-[1600px] mx-auto space-y-8 animate-in fade-in duration-200">
             {/* Top Bar: Back Button & Admin Controls */}
             <div className="flex items-center justify-between pb-6 border-b border-slate-100 gap-4 flex-wrap">
