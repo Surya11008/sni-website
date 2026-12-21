@@ -12,22 +12,25 @@ function isEditableElement(target) {
 }
 
 /**
- * Enforces anti-screenshot, anti-screen-capture, anti-print, and anti-copy protection
+ * Enforces synchronous anti-screenshot, anti-screen-capture, anti-print, and anti-copy protection
  * for all non-admin users and guests across the SNI website.
  */
 export default function ContentProtectionGuard() {
   const { currentUser, userProfile } = useAuth();
   const isAdmin = isAdminAccount(currentUser, userProfile);
 
-  const [shieldVisible, setShieldVisible] = useState(false);
+  const [shieldMessage, setShieldMessage] = useState(
+    'Screen capture, screenshots, printing, and content copying are prohibited for all users and guests on SNI.'
+  );
   const [noticeText, setNoticeText] = useState('');
   const shieldTimerRef = useRef(null);
   const noticeTimerRef = useRef(null);
-  const lastCaptureModifierAtRef = useRef(0);
+  const hotkeyHoldUntilRef = useRef(0);
 
-  const triggerShield = (reason) => {
-    setShieldVisible(true);
-    setNoticeText(reason || 'Screen capture and content copying are prohibited on SNI.');
+  const engageSyncCurtain = (reason, holdMs = 0) => {
+    // Synchronously apply DOM class before React state updates so OS/browser snips see black curtain in 0ms
+    document.documentElement.classList.add('sni-capture-locked');
+    if (reason) setShieldMessage(reason);
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText('').catch(() => {});
     }
@@ -38,10 +41,22 @@ export default function ContentProtectionGuard() {
         // ignore
       }
     }
-    clearTimeout(shieldTimerRef.current);
-    shieldTimerRef.current = setTimeout(() => {
-      setShieldVisible(false);
-    }, 3500);
+    if (holdMs > 0) {
+      hotkeyHoldUntilRef.current = Date.now() + holdMs;
+      clearTimeout(shieldTimerRef.current);
+      shieldTimerRef.current = setTimeout(() => {
+        if (document.hasFocus() && document.visibilityState === 'visible') {
+          document.documentElement.classList.remove('sni-capture-locked');
+        }
+      }, holdMs);
+    }
+  };
+
+  const releaseSyncCurtain = () => {
+    if (Date.now() < hotkeyHoldUntilRef.current) return;
+    if (document.visibilityState === 'visible' && document.hasFocus()) {
+      document.documentElement.classList.remove('sni-capture-locked');
+    }
   };
 
   const triggerNotice = (msg) => {
@@ -54,23 +69,25 @@ export default function ContentProtectionGuard() {
 
   useEffect(() => {
     if (isAdmin) {
+      document.documentElement.classList.remove('sni-capture-locked', 'sni-protected-html');
       document.body.classList.remove('sni-protected-content');
       return;
     }
 
+    document.documentElement.classList.add('sni-protected-html');
     document.body.classList.add('sni-protected-content');
 
-    // Wrap getDisplayMedia to prohibit browser screen sharing/recording
+    // Guard getDisplayMedia to prohibit browser screen sharing/recording
     let originalGetDisplayMedia = null;
     if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
       originalGetDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
       try {
         navigator.mediaDevices.getDisplayMedia = () => {
-          triggerShield('Screen recording & capture are prohibited on SNI.');
+          engageSyncCurtain('Screen recording & capture are prohibited on SNI.', 3800);
           return Promise.reject(new DOMException('Screen capture is prohibited on SNI.', 'NotAllowedError'));
         };
       } catch {
-        // ignore if read-only in some browsers
+        // ignore
       }
     }
 
@@ -119,23 +136,23 @@ export default function ContentProtectionGuard() {
       const key = String(e.key || '').toLowerCase();
       const hasCtrlOrMeta = e.ctrlKey || e.metaKey;
 
-      if (e.key === 'Meta' || e.key === 'OS' || e.key === 'Shift' || key === 'printscreen') {
-        lastCaptureModifierAtRef.current = Date.now();
-      }
-
       // PrintScreen key
       if (key === 'printscreen' || e.keyCode === 44) {
         e.preventDefault();
         e.stopPropagation();
-        triggerShield('Screenshots are prohibited on SNI.');
+        engageSyncCurtain('Screenshots are prohibited on SNI.', 3800);
         return;
       }
 
-      // Mac screenshot shortcuts (Cmd+Shift+3/4/5) & Windows/Chrome screenshot shortcuts
+      // Immediately engage shield on Win/Meta+Shift or Mac Cmd+Shift screenshot combos
+      if ((e.metaKey || e.key === 'Meta' || e.key === 'OS') && e.shiftKey) {
+        engageSyncCurtain('Screen capture shortcuts are prohibited on SNI.', 3800);
+      }
+
       if ((e.metaKey && e.shiftKey && ['3', '4', '5', '6', 's'].includes(key)) || (e.ctrlKey && e.shiftKey && key === 's')) {
         e.preventDefault();
         e.stopPropagation();
-        triggerShield('Screen capture is prohibited on SNI.');
+        engageSyncCurtain('Screen capture is prohibited on SNI.', 3800);
         return;
       }
 
@@ -155,7 +172,7 @@ export default function ContentProtectionGuard() {
         e.preventDefault();
         e.stopPropagation();
         if (key === 'p') {
-          triggerShield('Printing & PDF saving are prohibited on SNI.');
+          engageSyncCurtain('Printing & PDF saving are prohibited on SNI.', 3500);
         } else {
           triggerNotice('Saving or viewing source is prohibited on SNI.');
         }
@@ -173,20 +190,39 @@ export default function ContentProtectionGuard() {
     const onKeyUp = (e) => {
       const key = String(e.key || '').toLowerCase();
       if (key === 'printscreen' || e.keyCode === 44) {
-        triggerShield('Screenshots are prohibited on SNI.');
+        engageSyncCurtain('Screenshots are prohibited on SNI.', 3800);
       }
     };
 
     const onWindowBlur = () => {
-      // Detect snipping tools (e.g. Win+Shift+S, macOS Cmd+Shift+4) immediately taking focus after modifier keys
-      if (Date.now() - lastCaptureModifierAtRef.current < 1500) {
-        triggerShield('Screen capture detected — content shielded.');
+      // Allow interacting with embedded video players / native select dropdowns inside page
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'IFRAME' || activeTag === 'SELECT') return;
+      engageSyncCurtain('Content hidden while window is inactive — screenshots & screen capture are prohibited.');
+    };
+
+    const onWindowFocus = () => {
+      setTimeout(releaseSyncCurtain, 120);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') {
+        engageSyncCurtain('Content hidden — screen capture is prohibited on SNI.');
+      } else {
+        setTimeout(releaseSyncCurtain, 120);
       }
     };
 
     const onBeforePrint = (e) => {
       e.preventDefault?.();
-      triggerShield('Printing & PDF capture are prohibited on SNI.');
+      engageSyncCurtain('Printing & PDF capture are prohibited on SNI.', 3500);
+    };
+
+    const printMql = typeof window.matchMedia === 'function' ? window.matchMedia('print') : null;
+    const onPrintMediaChange = (mql) => {
+      if (mql.matches) {
+        engageSyncCurtain('Printing & PDF capture are prohibited on SNI.', 3500);
+      }
     };
 
     document.addEventListener('contextmenu', onContextMenu, true);
@@ -197,9 +233,13 @@ export default function ContentProtectionGuard() {
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', onWindowBlur, true);
+    window.addEventListener('focus', onWindowFocus, true);
+    document.addEventListener('visibilitychange', onVisibilityChange, true);
     window.addEventListener('beforeprint', onBeforePrint, true);
+    printMql?.addEventListener?.('change', onPrintMediaChange);
 
     return () => {
+      document.documentElement.classList.remove('sni-capture-locked', 'sni-protected-html');
       document.body.classList.remove('sni-protected-content');
       if (originalGetDisplayMedia && navigator.mediaDevices) {
         try {
@@ -216,7 +256,10 @@ export default function ContentProtectionGuard() {
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', onWindowBlur, true);
+      window.removeEventListener('focus', onWindowFocus, true);
+      document.removeEventListener('visibilitychange', onVisibilityChange, true);
       window.removeEventListener('beforeprint', onBeforePrint, true);
+      printMql?.removeEventListener?.('change', onPrintMediaChange);
       clearTimeout(shieldTimerRef.current);
       clearTimeout(noticeTimerRef.current);
     };
@@ -226,25 +269,24 @@ export default function ContentProtectionGuard() {
 
   return createPortal(
     <>
-      {shieldVisible && (
-        <div
-          className="fixed inset-0 z-[99999] bg-[#071B3B] text-white flex flex-col items-center justify-center p-6 text-center select-none animate-in fade-in duration-100"
-          role="alertdialog"
-          aria-live="assertive"
-        >
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center mb-4">
-            <Lock className="w-8 h-8 text-[#F4B942]" />
-          </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight mb-2">
-            Protected Content — Action Prohibited
-          </h2>
-          <p className="text-sm text-slate-300 max-w-md leading-relaxed">
-            {noticeText || 'Screen capture, screenshots, printing, and content copying are prohibited for all users and guests on SNI.'}
-          </p>
+      <div
+        id="sni-sync-curtain"
+        className="fixed inset-0 z-[99999] bg-[#071B3B] text-white flex-col items-center justify-center p-6 text-center select-none"
+        role="alertdialog"
+        aria-live="assertive"
+      >
+        <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center mb-4">
+          <Lock className="w-8 h-8 text-[#F4B942]" />
         </div>
-      )}
+        <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight mb-2">
+          Protected Content — Action Prohibited
+        </h2>
+        <p className="text-sm text-slate-300 max-w-md leading-relaxed">
+          {shieldMessage}
+        </p>
+      </div>
 
-      {!shieldVisible && noticeText && (
+      {noticeText && (
         <div
           className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[99998] px-4 py-2.5 rounded-2xl bg-[#071B3B]/95 text-white border border-amber-400/40 shadow-2xl flex items-center gap-2 text-xs font-bold whitespace-nowrap pointer-events-none animate-in fade-in duration-150"
           role="status"

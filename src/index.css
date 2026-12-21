@@ -250,7 +250,25 @@ body.sni-protected-content canvas {
   -webkit-touch-callout: none !important;
 }
 
+/* Synchronous zero-latency screen shield when screenshot/capture/focus-loss is detected */
+html.sni-capture-locked body > #root {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  filter: blur(48px) !important;
+  pointer-events: none !important;
+}
+
+#sni-sync-curtain {
+  display: none;
+}
+
+html.sni-capture-locked #sni-sync-curtain {
+  display: flex !important;
+}
+
 @media print {
+  html.sni-protected-html,
+  html.sni-protected-html *,
   body.sni-protected-content,
   body.sni-protected-content * {
     display: none !important;
