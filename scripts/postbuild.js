@@ -80,5 +80,41 @@ if (fs.existsSync(rootAuth)) {
   console.log('[postbuild] Synced auth.html -> signin.html, join.html in root, dist & public');
 }
 
+// 5b. Sync sni-protection.js to root & inject into all HTML pages across website
+const publicProtectionJs = path.join(publicDir, 'sni-protection.js');
+if (fs.existsSync(publicProtectionJs)) {
+  fs.copyFileSync(publicProtectionJs, path.resolve('sni-protection.js'));
+  fs.copyFileSync(publicProtectionJs, path.join(distDir, 'sni-protection.js'));
+}
+
+function injectProtectionScriptIntoHtmlFiles(baseDir, skipDirs = new Set(['node_modules', '.git', 'scratch', 'g'])) {
+  if (!fs.existsSync(baseDir)) return 0;
+  let updated = 0;
+  const entries = fs.readdirSync(baseDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      if (skipDirs.has(entry.name)) continue;
+      updated += injectProtectionScriptIntoHtmlFiles(path.join(baseDir, entry.name), skipDirs);
+    } else if (entry.isFile() && entry.name.endsWith('.html')) {
+      const filePath = path.join(baseDir, entry.name);
+      const html = fs.readFileSync(filePath, 'utf8');
+      if (!html.includes('/sni-protection.js') && /<\/head>/i.test(html)) {
+        const nextHtml = html.replace(/<\/head>/i, '  <script src="/sni-protection.js"></script>\n</head>');
+        fs.writeFileSync(filePath, nextHtml, 'utf8');
+        updated += 1;
+      }
+    }
+  }
+  return updated;
+}
+
+const injectedCount =
+  injectProtectionScriptIntoHtmlFiles(path.resolve('.')) +
+  injectProtectionScriptIntoHtmlFiles(distDir) +
+  injectProtectionScriptIntoHtmlFiles(publicDir);
+if (injectedCount > 0) {
+  console.log(`[postbuild] Injected /sni-protection.js into ${injectedCount} HTML pages`);
+}
+
 // 6. Generate static /gallery and /g/album/* + /g/photo/* OpenGraph embed pages
 await generateGalleryShareArtifacts(distDir);
