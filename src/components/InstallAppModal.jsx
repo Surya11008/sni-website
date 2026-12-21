@@ -16,9 +16,13 @@ import { useLanguage } from '../context/LanguageContext';
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function usePwaInstall() {
+  const [isNativeAndroidApp] = useState(() =>
+    typeof window !== 'undefined' ? /SNIAndroidApp/i.test(window.navigator.userAgent || '') : false
+  );
   const [isStandalone, setIsStandalone] = useState(() => {
     if (typeof window === 'undefined') return false;
     return (
+      /SNIAndroidApp/i.test(window.navigator.userAgent || '') ||
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true
     );
@@ -77,7 +81,14 @@ export function usePwaInstall() {
     [hasPrompt, promptNativeInstall]
   );
 
-  return { isStandalone, hasPrompt, isIOS, promptNativeInstall, triggerInstall };
+  return {
+    isStandalone,
+    isNativeAndroidApp,
+    hasPrompt,
+    isIOS,
+    promptNativeInstall,
+    triggerInstall,
+  };
 }
 
 export default function InstallAppModal({ isOpen, onClose }) {
@@ -205,13 +216,38 @@ export default function InstallAppModal({ isOpen, onClose }) {
               </div>
 
               {activeTab === 'android' ? (
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-                  <div className="font-bold text-slate-900 text-xs flex items-center gap-2">
-                    <Smartphone className="w-4 h-4 text-[#0F294A]" />
-                    <span>
-                      {isTelugu ? 'Android ఫోన్‌లో ఇన్‌స్టాల్ చేయడం ఎలా:' : 'How to Install on Android Phone:'}
-                    </span>
+                <div className="space-y-3">
+                  {/* Direct Protected Android APK Download */}
+                  <div className="bg-gradient-to-br from-[#071B3B] to-[#12315b] border border-amber-300/30 rounded-2xl p-4 text-white space-y-2.5 shadow-md">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-bold uppercase tracking-wider">
+                        <ShieldCheck className="w-3 h-3" />
+                        <span>{isTelugu ? 'అధికారిక Android యాప్ (APK)' : 'Official Android App (APK)'}</span>
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-300">Android 7+</span>
+                    </div>
+                    <p className="text-xs text-slate-200 leading-relaxed">
+                      {isTelugu
+                        ? 'స్క్రీన్‌షాట్ & స్క్రీన్ రికార్డింగ్ రక్షణతో నేరుగా Android ఫోన్‌లో SNI యాప్‌ని ఇన్‌స్టాల్ చేయండి.'
+                        : 'Install the official protected SNI Android app directly with hardware screenshot & screen recording protection.'}
+                    </p>
+                    <a
+                      href="/downloads/SNI-App.apk"
+                      download="SNI-App.apk"
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#F4B942] hover:bg-amber-300 text-[#071B3B] font-extrabold text-xs shadow-sm flex items-center justify-center gap-2 transition"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>{isTelugu ? 'SNI Android APK డౌన్‌లోడ్ చేయండి' : 'Download SNI Android App (.apk)'}</span>
+                    </a>
                   </div>
+
+                  <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div className="font-bold text-slate-900 text-xs flex items-center gap-2">
+                      <Smartphone className="w-4 h-4 text-[#0F294A]" />
+                      <span>
+                        {isTelugu ? 'లేదా Chrome లో ఇన్‌స్టాల్ చేయడం ఎలా:' : 'Or Install via Chrome Browser:'}
+                      </span>
+                    </div>
                   <ol className="space-y-2.5 text-xs text-slate-600">
                     <li className="flex items-start gap-2.5">
                       <span className="w-5 h-5 rounded-full bg-[#0F294A] text-white font-bold flex items-center justify-center shrink-0 text-[10px]">
@@ -250,6 +286,7 @@ export default function InstallAppModal({ isOpen, onClose }) {
                       </span>
                     </li>
                   </ol>
+                  </div>
                 </div>
               ) : (
                 <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">

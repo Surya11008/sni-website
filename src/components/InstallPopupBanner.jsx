@@ -13,7 +13,6 @@ export default function InstallPopupBanner() {
 
   useEffect(() => {
     if (typeof window === 'undefined' || isStandalone) {
-      setVisible(false);
       return undefined;
     }
     if (window.self !== window.top) return undefined;
