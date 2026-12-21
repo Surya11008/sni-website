@@ -21,7 +21,6 @@ import {
   Pencil,
   Trash2,
   X,
-  ExternalLink,
   ChevronLeft,
   ChevronRight,
   Maximize2,
@@ -31,20 +30,24 @@ import {
   Link as LinkIcon,
   Loader2,
   Check,
-  Sparkles,
   Folder,
   FolderPlus,
   FolderOpen,
   Calendar,
-  Download,
   Layers,
+  QrCode,
 } from 'lucide-react';
+import FullscreenPhotoLightbox from './FullscreenPhotoLightbox';
+import GalleryShareModal from './GalleryShareModal';
+import { getExplicitPhotoTitle } from '../utils/galleryHelpers';
 
 export default function PhotoGalleryManager({
   targetPage = 'home',
   sectionTitleEn = 'Featured Photos & Visual Gallery',
   sectionTitleTe = 'ముఖ్య ఛాయాచిత్రాలు & విశేషాలు',
   className = '',
+  initialAlbumId = '',
+  initialPhotoId = '',
 }) {
   const { userProfile, currentUser } = useAuth();
   const { isTelugu } = useLanguage();
@@ -95,6 +98,10 @@ export default function PhotoGalleryManager({
   // Active enlarged photo view in Lightbox
   const [previewPhotoIndex, setPreviewPhotoIndex] = useState(null);
 
+  // Share Link & QR Modal state
+  const [shareItem, setShareItem] = useState(null);
+  const initialDeepLinkHandledRef = useRef(false);
+
   // Real-time listener for photos for this targetPage
   useEffect(() => {
     try {
@@ -118,6 +125,35 @@ export default function PhotoGalleryManager({
           });
           setPhotos(items);
           setLoading(false);
+
+          if (!initialDeepLinkHandledRef.current && items.length > 0 && (initialAlbumId || initialPhotoId)) {
+            let targetAlbumId = '';
+            if (initialAlbumId) {
+              const matching = items.find(
+                (p) => p.albumId === initialAlbumId || p.albumTitle === initialAlbumId
+              );
+              if (matching) {
+                targetAlbumId = matching.albumId || matching.albumTitle;
+                setSelectedAlbumId(targetAlbumId);
+              }
+            }
+            if (initialPhotoId) {
+              const filtered = targetAlbumId
+                ? items.filter((p) => (p.albumId || p.albumTitle) === targetAlbumId)
+                : items;
+              const idx = filtered.findIndex((p) => p.id === initialPhotoId);
+              if (idx >= 0) {
+                setPreviewPhotoIndex(idx);
+              } else {
+                const allIdx = items.findIndex((p) => p.id === initialPhotoId);
+                if (allIdx >= 0) {
+                  setSelectedAlbumId('all');
+                  setPreviewPhotoIndex(allIdx);
+                }
+              }
+            }
+            initialDeepLinkHandledRef.current = true;
+          }
         },
         (err) => {
           console.warn('Error fetching site_photos:', err);
@@ -128,9 +164,9 @@ export default function PhotoGalleryManager({
       return () => unsub();
     } catch (err) {
       console.warn('Error setting up site_photos listener:', err);
-      setLoading(false);
+      Promise.resolve().then(() => setLoading(false));
     }
-  }, [targetPage]);
+  }, [targetPage, initialAlbumId, initialPhotoId]);
 
   // Derive unique event albums from photos
   const albums = useMemo(() => {
@@ -218,7 +254,7 @@ export default function PhotoGalleryManager({
     const photoUrl = photo.imageUrl || '';
     setImageUrl(photoUrl);
     setLinkInput(photoUrl.startsWith('data:') ? '' : photoUrl);
-    setTitle(photo.title || photo.titleEn || photo.titleTe || '');
+    setTitle(getExplicitPhotoTitle(photo, false));
     setCaption(photo.caption || photo.captionEn || photo.captionTe || '');
     setLinkUrl(photo.linkUrl || '');
     setAlbumTitle(photo.albumTitle || '');
@@ -357,10 +393,6 @@ export default function PhotoGalleryManager({
       try {
         const processed = await processMediaFile(files[0]);
         setImageUrl(processed);
-        if (!title.trim()) {
-          const nameWithoutExt = files[0].name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
-          setTitle(nameWithoutExt);
-        }
       } catch (err) {
         alert('Failed to process file: ' + (err.message || 'Unknown error'));
       } finally {
@@ -377,11 +409,10 @@ export default function PhotoGalleryManager({
         const newItems = [];
         for (let i = 0; i < files.length; i++) {
           const processed = await processMediaFile(files[i]);
-          const nameWithoutExt = files[i].name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
           newItems.push({
             id: `${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`,
             url: processed,
-            name: nameWithoutExt,
+            name: '',
           });
         }
         setBatchPhotos(newItems);
@@ -403,11 +434,10 @@ export default function PhotoGalleryManager({
       const newItems = [];
       for (let i = 0; i < files.length; i++) {
         const processed = await processMediaFile(files[i]);
-        const nameWithoutExt = files[i].name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
         newItems.push({
           id: `${Date.now()}_${i}_${Math.random().toString(36).substring(2, 7)}`,
           url: processed,
-          name: nameWithoutExt,
+          name: '',
         });
       }
       setBatchPhotos((prev) => [...prev, ...newItems]);
@@ -429,7 +459,7 @@ export default function PhotoGalleryManager({
         validUrls.push({
           id: `${Date.now()}_url_${i}_${Math.random().toString(36).substring(2, 7)}`,
           url: normalized,
-          name: `Photo ${batchPhotos.length + validUrls.length + 1}`,
+          name: '',
         });
       }
     });
@@ -466,14 +496,14 @@ export default function PhotoGalleryManager({
                     {
                       id: `${Date.now()}_paste_${Math.random().toString(36).substring(2, 7)}`,
                       url: compressed,
-                      name: `Pasted Photo ${prev.length + 1}`,
+                      name: '',
                     },
                   ]);
                 } else {
                   setImageUrl(compressed);
                 }
                 setPasteNotice('');
-              } catch (err) {
+              } catch {
                 alert('Failed to paste copied photo.');
               } finally {
                 setIsProcessingFile(false);
@@ -496,7 +526,7 @@ export default function PhotoGalleryManager({
               {
                 id: `${Date.now()}_paste_url`,
                 url: normalized,
-                name: `Web Photo ${prev.length + 1}`,
+                name: '',
               },
             ]);
           } else {
@@ -533,16 +563,19 @@ export default function PhotoGalleryManager({
       try {
         const cleanAlbumTitle = albumTitle.trim();
         const generatedAlbumId = editingPhoto?.albumId || `album_${Date.now()}`;
+        const createdPhotos = [];
 
         for (let i = 0; i < batchPhotos.length; i++) {
           setBatchUploadProgress({ current: i + 1, total: batchPhotos.length, active: true });
           const item = batchPhotos[i];
-          await addDoc(collection(db, 'site_photos'), {
+          const explicitItemTitle = (item.name || '').trim();
+          const photoPayload = {
             targetPage,
             imageUrl: item.url,
-            title: item.name || cleanAlbumTitle,
-            titleEn: item.name || cleanAlbumTitle,
-            titleTe: item.name || cleanAlbumTitle,
+            title: explicitItemTitle,
+            titleEn: explicitItemTitle,
+            titleTe: explicitItemTitle,
+            hasCustomTitle: Boolean(explicitItemTitle),
             caption: albumDesc.trim() || null,
             captionEn: albumDesc.trim() || null,
             captionTe: albumDesc.trim() || null,
@@ -553,13 +586,26 @@ export default function PhotoGalleryManager({
             order: photos.length + i,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-          });
+          };
+          const addedDoc = await addDoc(collection(db, 'site_photos'), photoPayload);
+          createdPhotos.push({ id: addedDoc.id, ...photoPayload });
         }
 
         setIsFormOpen(false);
         setSelectedAlbumId(generatedAlbumId);
         setBatchPhotos([]);
-        alert(`Successfully published album "${cleanAlbumTitle}" with ${batchPhotos.length} photos!`);
+        setShareItem({
+          type: 'album',
+          album: {
+            id: generatedAlbumId,
+            title: cleanAlbumTitle,
+            date: albumDate || '',
+            desc: albumDesc.trim() || '',
+            coverPhoto: createdPhotos[0]?.imageUrl || '',
+            photos: createdPhotos,
+          },
+          targetPage,
+        });
       } catch (err) {
         alert('Failed during album upload: ' + err.message);
       } finally {
@@ -577,33 +623,48 @@ export default function PhotoGalleryManager({
 
     setSubmitting(true);
     try {
-      const cleanTitle = title.trim() || (albumTitle ? albumTitle.trim() : 'Featured Photo');
+      const cleanTitle = title.trim();
       const cleanCaption = caption.trim();
+      const resolvedAlbumId = albumTitle.trim()
+        ? (editingPhoto?.albumId ||
+          albums.find((a) => a.title.toLowerCase() === albumTitle.trim().toLowerCase())?.id ||
+          `album_${Date.now()}`)
+        : null;
       const payload = {
         targetPage,
         imageUrl: imageUrl.trim(),
         title: cleanTitle,
         titleEn: cleanTitle,
         titleTe: cleanTitle,
+        hasCustomTitle: Boolean(cleanTitle),
         caption: cleanCaption,
         captionEn: cleanCaption,
         captionTe: cleanCaption,
         linkUrl: linkUrl.trim() || null,
         albumTitle: albumTitle.trim() || null,
-        albumId: albumTitle.trim() ? (editingPhoto?.albumId || `album_${Date.now()}`) : null,
+        albumId: resolvedAlbumId,
         albumDate: albumDate || null,
         albumDesc: albumDesc.trim() || null,
         updatedAt: serverTimestamp(),
       };
 
+      let savedPhotoId = editingPhoto?.id || '';
       if (editingPhoto?.id) {
         await updateDoc(doc(db, 'site_photos', editingPhoto.id), payload);
       } else {
         payload.createdAt = serverTimestamp();
-        await addDoc(collection(db, 'site_photos'), payload);
+        const createdRef = await addDoc(collection(db, 'site_photos'), payload);
+        savedPhotoId = createdRef.id;
       }
 
       setIsFormOpen(false);
+      if (!editingPhoto?.id && savedPhotoId) {
+        setShareItem({
+          type: 'photo',
+          photo: { id: savedPhotoId, ...payload },
+          targetPage,
+        });
+      }
       setEditingPhoto(null);
       setImageUrl('');
       setLinkInput('');
@@ -618,37 +679,13 @@ export default function PhotoGalleryManager({
     }
   };
 
-  // Lightbox Slide navigation
-  const handleLightboxPrev = (e) => {
-    if (e) e.stopPropagation();
-    if (previewPhotoIndex === null) return;
-    setPreviewPhotoIndex((prev) => (prev === 0 ? displayedPhotos.length - 1 : prev - 1));
-  };
-
-  const handleLightboxNext = (e) => {
-    if (e) e.stopPropagation();
-    if (previewPhotoIndex === null) return;
-    setPreviewPhotoIndex((prev) => (prev === displayedPhotos.length - 1 ? 0 : prev + 1));
-  };
-
-  // Keyboard navigation for lightbox
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (previewPhotoIndex === null) return;
-      if (e.key === 'ArrowLeft') handleLightboxPrev();
-      if (e.key === 'ArrowRight') handleLightboxNext();
-      if (e.key === 'Escape') setPreviewPhotoIndex(null);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [previewPhotoIndex, displayedPhotos.length]);
-
-  // Download high-resolution photo
+  // Download high-resolution photo (Admin only)
   const handleDownloadPhoto = (photo, e) => {
     if (e) e.stopPropagation();
+    if (!isAdmin) return;
     const link = document.createElement('a');
     link.href = photo.imageUrl;
-    link.download = `${(photo.title || 'photo').replace(/[^a-zA-Z0-9]/g, '_')}.jpg`;
+    link.download = `${(getExplicitPhotoTitle(photo, isTelugu) || 'sni_photo').replace(/[^a-zA-Z0-9]/g, '_')}.jpg`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -657,11 +694,6 @@ export default function PhotoGalleryManager({
   if (!loading && photos.length === 0 && !isAdmin) {
     return null;
   }
-
-  const currentPreviewPhoto =
-    previewPhotoIndex !== null && displayedPhotos[previewPhotoIndex]
-      ? displayedPhotos[previewPhotoIndex]
-      : null;
 
   return (
     <section className={`py-10 px-3 sm:px-6 md:px-8 lg:px-12 w-full max-w-[1720px] mx-auto ${className}`}>
@@ -779,6 +811,16 @@ export default function PhotoGalleryManager({
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShareItem({ type: 'album', album: activeAlbum, targetPage })}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-200 font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+              title="Share Album Link & QR Code"
+            >
+              <QrCode className="w-3.5 h-3.5 text-[#9A6B16]" />
+              <span>Link & QR</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setViewingAlbum(activeAlbum)}
@@ -1444,144 +1486,55 @@ export default function PhotoGalleryManager({
           <div
             ref={sliderRef}
             onScroll={checkSliderScroll}
-            className="flex items-start gap-5 overflow-x-auto scrollbar-none scroll-smooth pb-4 px-1"
+            className="flex items-center gap-3.5 sm:gap-4 overflow-x-auto scrollbar-none scroll-smooth pb-3 px-0.5"
           >
             {displayedPhotos.map((photo, idx) => {
-              const photoTitle = isTelugu ? photo.titleTe || photo.titleEn : photo.titleEn || photo.titleTe;
-              const photoCaption = isTelugu ? photo.captionTe || photo.captionEn : photo.captionEn || photo.captionTe;
+              const explicitTitle = getExplicitPhotoTitle(photo, isTelugu);
               const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1920);
+              const isVideo = isVideoUrl(photo.imageUrl);
 
               return (
                 <div
                   key={photo.id}
                   onClick={() => setPreviewPhotoIndex(idx)}
-                  className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer flex flex-col justify-between shrink-0 w-[260px] sm:w-[320px] md:w-[360px]"
+                  onContextMenu={(e) => {
+                    if (!isAdmin) e.preventDefault();
+                  }}
+                  className="group relative rounded-2xl overflow-hidden bg-slate-900/5 border border-slate-200/80 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer shrink-0 h-52 sm:h-64 md:h-72"
                 >
-                  <div className="relative w-full overflow-hidden bg-slate-100">
-                    {isVideoUrl(photo.imageUrl) ? (
-                      <video
-                        src={photo.imageUrl}
-                        className="w-full h-auto block"
-                        muted
-                        playsInline
-                      />
-                    ) : (
-                      <img
-                        src={fullHdSrc}
-                        alt={photoTitle || 'Photo'}
-                        className="w-full h-auto block group-hover:scale-105 transition-transform duration-500 ease-out"
-                        loading="lazy"
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                      <span className="text-white text-xs font-semibold flex items-center gap-1.5">
-                        <Maximize2 className="w-3.5 h-3.5 text-[#F4B942]" />
-                        <span>{isTelugu ? 'పెద్దదిగా చూడండి' : 'Click to enlarge'}</span>
-                      </span>
-                    </div>
-
-                    {photo.albumTitle && (
-                      <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-[#F4B942] text-[10px] font-bold border border-white/20">
-                        📁 {photo.albumTitle}
-                      </span>
-                    )}
-
-                    {isAdmin && (
-                      <div
-                        className="absolute top-3 right-3 flex items-center gap-1.5 z-10"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <button
-                          onClick={(e) => handleOpenEdit(photo, e)}
-                          className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-amber-700 shadow-md backdrop-blur-xs transition hover:scale-110 cursor-pointer"
-                          title="Edit Photo"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={(e) => handleDelete(photo.id, e)}
-                          className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-rose-600 shadow-md backdrop-blur-xs transition hover:scale-110 cursor-pointer"
-                          title="Delete Photo"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {(photoTitle || photoCaption) && (
-                    <div className="p-4 sm:p-5">
-                      {photoTitle && (
-                        <h4
-                          className={`text-sm sm:text-base font-bold text-[#0F294A] group-hover:text-[#9A6B16] transition-colors line-clamp-1 ${
-                            isTelugu ? 'font-telugu' : 'font-sans'
-                          }`}
-                        >
-                          {photoTitle}
-                        </h4>
-                      )}
-                      {photoCaption && (
-                        <p
-                          className={`text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed ${
-                            isTelugu ? 'font-telugu' : ''
-                          }`}
-                        >
-                          {photoCaption}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        /* RESPONSIVE NATURAL-SIZE MASONRY GRID VIEW */
-        <div className="columns-1 sm:columns-2 md:columns-3 lg:columns-4 xl:columns-5 gap-5 space-y-5">
-          {displayedPhotos.map((photo, idx) => {
-            const photoTitle = isTelugu ? photo.titleTe || photo.titleEn : photo.titleEn || photo.titleTe;
-            const photoCaption = isTelugu ? photo.captionTe || photo.captionEn : photo.captionEn || photo.captionTe;
-            const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1920);
-
-            return (
-              <div
-                key={photo.id}
-                onClick={() => setPreviewPhotoIndex(idx)}
-                className="group relative bg-white rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer break-inside-avoid mb-5"
-              >
-                <div className="relative w-full overflow-hidden bg-slate-100">
-                  {isVideoUrl(photo.imageUrl) ? (
+                  {isVideo ? (
                     <video
                       src={photo.imageUrl}
-                      className="w-full h-auto block"
+                      className="h-full w-auto max-w-[85vw] object-cover block"
                       muted
                       playsInline
                     />
                   ) : (
                     <img
                       src={fullHdSrc}
-                      alt={photoTitle || 'Photo'}
-                      className="w-full h-auto block group-hover:scale-105 transition-transform duration-500 ease-out"
+                      alt={explicitTitle || 'Gallery Photo'}
+                      draggable={false}
+                      className="h-full w-auto max-w-[85vw] object-cover block group-hover:scale-[1.03] transition-transform duration-500 ease-out pointer-events-none select-none"
                       loading="lazy"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4">
-                    <span className="text-white text-xs font-semibold flex items-center gap-1.5">
-                      <Maximize2 className="w-3.5 h-3.5 text-[#F4B942]" />
-                      <span>{isTelugu ? 'పెద్దదిగా చూడండి' : 'Click to enlarge'}</span>
-                    </span>
-                  </div>
 
-                  {photo.albumTitle && (
-                    <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-[#F4B942] text-[10px] font-bold border border-white/20">
-                      📁 {photo.albumTitle}
-                    </span>
-                  )}
+                  {/* Subtle Bottom-Right Share & QR Pill */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShareItem({ type: 'photo', photo, targetPage });
+                    }}
+                    className="absolute bottom-2.5 right-2.5 z-10 p-1.5 rounded-full bg-black/55 hover:bg-black/85 text-white shadow-md backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                    title="Share Photo Link & QR"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                  </button>
 
                   {isAdmin && (
                     <div
-                      className="absolute top-3 right-3 flex items-center gap-1.5 z-10"
+                      className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
@@ -1601,27 +1554,76 @@ export default function PhotoGalleryManager({
                     </div>
                   )}
                 </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        /* RESPONSIVE PURE GALLERY MASONRY GRID VIEW */
+        <div className="columns-2 sm:columns-3 md:columns-4 lg:columns-5 gap-3 sm:gap-4 space-y-3 sm:space-y-4">
+          {displayedPhotos.map((photo, idx) => {
+            const explicitTitle = getExplicitPhotoTitle(photo, isTelugu);
+            const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1920);
+            const isVideo = isVideoUrl(photo.imageUrl);
 
-                {(photoTitle || photoCaption) && (
-                  <div className="p-4 sm:p-5">
-                    {photoTitle && (
-                      <h4
-                        className={`text-sm sm:text-base font-bold text-[#0F294A] group-hover:text-[#9A6B16] transition-colors ${
-                          isTelugu ? 'font-telugu' : 'font-sans'
-                        }`}
-                      >
-                        {photoTitle}
-                      </h4>
-                    )}
-                    {photoCaption && (
-                      <p
-                        className={`text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed ${
-                          isTelugu ? 'font-telugu' : ''
-                        }`}
-                      >
-                        {photoCaption}
-                      </p>
-                    )}
+            return (
+              <div
+                key={photo.id}
+                onClick={() => setPreviewPhotoIndex(idx)}
+                onContextMenu={(e) => {
+                  if (!isAdmin) e.preventDefault();
+                }}
+                className="group relative rounded-2xl overflow-hidden bg-slate-900/5 border border-slate-200/80 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer break-inside-avoid mb-3 sm:mb-4"
+              >
+                {isVideo ? (
+                  <video
+                    src={photo.imageUrl}
+                    className="w-full h-auto block"
+                    muted
+                    playsInline
+                  />
+                ) : (
+                  <img
+                    src={fullHdSrc}
+                    alt={explicitTitle || 'Gallery Photo'}
+                    draggable={false}
+                    className="w-full h-auto block group-hover:scale-[1.03] transition-transform duration-500 ease-out pointer-events-none select-none"
+                    loading="lazy"
+                  />
+                )}
+
+                {/* Subtle Bottom-Right Share & QR Pill */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShareItem({ type: 'photo', photo, targetPage });
+                  }}
+                  className="absolute bottom-2.5 right-2.5 z-10 p-1.5 rounded-full bg-black/55 hover:bg-black/85 text-white shadow-md backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                  title="Share Photo Link & QR"
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                </button>
+
+                {isAdmin && (
+                  <div
+                    className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      onClick={(e) => handleOpenEdit(photo, e)}
+                      className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-amber-700 shadow-md backdrop-blur-xs transition hover:scale-110 cursor-pointer"
+                      title="Edit Photo"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={(e) => handleDelete(photo.id, e)}
+                      className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-rose-600 shadow-md backdrop-blur-xs transition hover:scale-110 cursor-pointer"
+                      title="Delete Photo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 )}
               </div>
@@ -1631,13 +1633,13 @@ export default function PhotoGalleryManager({
       )}
 
       {/* ============================================================== */}
-      {/* 5. INTERACTIVE ALBUM SHOWCASE MODAL ("andaru album open chesi") */}
+      {/* 5. INTERACTIVE ALBUM SHOWCASE MODAL                            */}
       {/* ============================================================== */}
       {viewingAlbum && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in duration-200">
           <div className="bg-white rounded-3xl w-full max-w-6xl max-h-[92vh] overflow-hidden shadow-2xl flex flex-col border border-slate-200">
             {/* Modal Top Header */}
-            <div className="p-5 sm:p-6 bg-slate-50 text-slate-900 flex items-center justify-between gap-4 border-b border-slate-200">
+            <div className="p-4 sm:p-6 bg-slate-50 text-slate-900 flex items-center justify-between gap-3 border-b border-slate-200">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-[#92400E] border border-amber-200 font-bold text-[10px] uppercase tracking-wider">
@@ -1653,7 +1655,7 @@ export default function PhotoGalleryManager({
                     {viewingAlbum.photos.length} Photos
                   </span>
                 </div>
-                <h3 className="text-xl sm:text-3xl font-black text-[#0F294A] font-serif truncate">
+                <h3 className="text-lg sm:text-3xl font-black text-[#0F294A] font-serif truncate">
                   {viewingAlbum.title}
                 </h3>
                 {viewingAlbum.desc && (
@@ -1666,6 +1668,15 @@ export default function PhotoGalleryManager({
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  onClick={() => setShareItem({ type: 'album', album: viewingAlbum, targetPage })}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-200 font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+                  title="Share Album Link & QR Code"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-[#9A6B16]" />
+                  <span className="hidden sm:inline">Link & QR</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     const firstIdx = displayedPhotos.findIndex(
                       (p) => (p.albumId || p.albumTitle) === viewingAlbum.id
@@ -1675,7 +1686,7 @@ export default function PhotoGalleryManager({
                   className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Start Slideshow</span>
+                  <span className="hidden sm:inline">Full Screen</span>
                 </button>
                 <button
                   type="button"
@@ -1688,40 +1699,53 @@ export default function PhotoGalleryManager({
               </div>
             </div>
 
-            {/* Photos Grid inside Album */}
-            <div className="p-5 sm:p-6 overflow-y-auto max-h-[70vh] bg-slate-50">
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {viewingAlbum.photos.map((photo, pIdx) => (
-                  <div
-                    key={photo.id}
-                    onClick={() => {
-                      const idx = displayedPhotos.findIndex((item) => item.id === photo.id);
-                      setPreviewPhotoIndex(idx >= 0 ? idx : 0);
-                    }}
-                    className="group relative aspect-[4/3] rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-xs hover:shadow-lg transition cursor-pointer hover:scale-[1.02]"
-                  >
-                    {isVideoUrl(photo.imageUrl) ? (
-                      <video
-                        src={photo.imageUrl}
-                        className="w-full h-full object-cover"
-                        muted
-                        playsInline
-                      />
-                    ) : (
-                      <img
-                        src={photo.imageUrl}
-                        alt={photo.title || 'Photo'}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        loading="lazy"
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-2.5 flex flex-col justify-end">
-                      <span className="text-white text-xs font-bold truncate">
-                        {photo.title || `Photo ${pIdx + 1}`}
-                      </span>
+            {/* Pure Photo Grid inside Album */}
+            <div className="p-3 sm:p-6 overflow-y-auto max-h-[75vh] bg-slate-50">
+              <div className="columns-2 sm:columns-3 md:columns-4 lg:columns-5 gap-3 space-y-3">
+                {viewingAlbum.photos.map((photo) => {
+                  const explicitTitle = getExplicitPhotoTitle(photo, isTelugu);
+                  return (
+                    <div
+                      key={photo.id}
+                      onClick={() => {
+                        const idx = displayedPhotos.findIndex((item) => item.id === photo.id);
+                        setPreviewPhotoIndex(idx >= 0 ? idx : 0);
+                      }}
+                      onContextMenu={(e) => {
+                        if (!isAdmin) e.preventDefault();
+                      }}
+                      className="group relative rounded-2xl overflow-hidden bg-slate-900/5 border border-slate-200/80 shadow-xs hover:shadow-lg transition cursor-pointer break-inside-avoid mb-3"
+                    >
+                      {isVideoUrl(photo.imageUrl) ? (
+                        <video
+                          src={photo.imageUrl}
+                          className="w-full h-auto block"
+                          muted
+                          playsInline
+                        />
+                      ) : (
+                        <img
+                          src={upgradeToFullHdUrl(photo.imageUrl, 1920)}
+                          alt={explicitTitle || 'Gallery Photo'}
+                          draggable={false}
+                          className="w-full h-auto block group-hover:scale-[1.03] transition-transform duration-300 pointer-events-none select-none"
+                          loading="lazy"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShareItem({ type: 'photo', photo, targetPage });
+                        }}
+                        className="absolute bottom-2 right-2 z-10 p-1.5 rounded-full bg-black/55 hover:bg-black/85 text-white shadow-md backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                        title="Share Photo Link & QR"
+                      >
+                        <QrCode className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1729,122 +1753,28 @@ export default function PhotoGalleryManager({
       )}
 
       {/* ============================================================== */}
-      {/* 6. FULLSCREEN LIGHTBOX PREVIEW MODAL (With Next/Prev & Download)*/}
+      {/* 6. TRUE FULLSCREEN SWIPE & PINCH-ZOOM LIGHTBOX                 */}
       {/* ============================================================== */}
-      {currentPreviewPhoto && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 select-none"
-          onClick={() => setPreviewPhotoIndex(null)}
-        >
-          {/* Close Button */}
-          <button
-            onClick={() => setPreviewPhotoIndex(null)}
-            className="absolute top-4 right-4 z-30 w-10 h-10 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center transition cursor-pointer"
-            title="Close (Esc)"
-          >
-            <X className="w-5 h-5" />
-          </button>
+      <FullscreenPhotoLightbox
+        photos={displayedPhotos}
+        activeIndex={previewPhotoIndex}
+        onChangeIndex={setPreviewPhotoIndex}
+        onClose={() => setPreviewPhotoIndex(null)}
+        onSharePhoto={(photo) => setShareItem({ type: 'photo', photo, targetPage })}
+        onDownloadPhoto={handleDownloadPhoto}
+        isAdmin={isAdmin}
+        isTelugu={isTelugu}
+      />
 
-          {/* Lightbox Previous Arrow */}
-          {displayedPhotos.length > 1 && (
-            <button
-              onClick={handleLightboxPrev}
-              className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 z-30 w-12 h-12 rounded-full bg-black/50 hover:bg-black/80 text-white flex items-center justify-center transition border border-white/20 shadow-xl cursor-pointer hover:scale-110 active:scale-95"
-              title="Previous photo (←)"
-            >
-              <ChevronLeft className="w-7 h-7 -ml-0.5" />
-            </button>
-          )}
-
-          {/* Lightbox Next Arrow */}
-          {displayedPhotos.length > 1 && (
-            <button
-              onClick={handleLightboxNext}
-              className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 z-30 w-12 h-12 rounded-full bg-black/50 hover:bg-black/80 text-white flex items-center justify-center transition border border-white/20 shadow-xl cursor-pointer hover:scale-110 active:scale-95"
-              title="Next photo (→)"
-            >
-              <ChevronRight className="w-7 h-7 ml-0.5" />
-            </button>
-          )}
-
-          {/* Content Box */}
-          <div
-            className="relative max-w-5xl w-full bg-white rounded-3xl overflow-hidden shadow-2xl animate-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Enlarged Photo or Video */}
-            <div className="flex-1 bg-black flex items-center justify-center overflow-hidden min-h-[300px] max-h-[72vh]">
-              {isVideoUrl(currentPreviewPhoto.imageUrl) ? (
-                <video
-                  src={currentPreviewPhoto.imageUrl}
-                  controls
-                  autoPlay
-                  playsInline
-                  className="max-h-[72vh] w-auto max-w-full object-contain"
-                />
-              ) : (
-                <img
-                  src={upgradeToFullHdUrl(currentPreviewPhoto.imageUrl, 2560)}
-                  alt="Enlarged"
-                  className="max-h-[72vh] w-auto max-w-full object-contain"
-                />
-              )}
-            </div>
-
-            {/* Footer Information & Actions */}
-            <div className="p-4 sm:p-5 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-[#9A6B16] uppercase">
-                    Photo {previewPhotoIndex + 1} of {displayedPhotos.length}
-                  </span>
-                  {currentPreviewPhoto.albumTitle && (
-                    <span className="text-[11px] font-semibold text-slate-500">
-                      • 📁 {currentPreviewPhoto.albumTitle}
-                    </span>
-                  )}
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-[#0F294A]">
-                  {isTelugu
-                    ? currentPreviewPhoto.titleTe || currentPreviewPhoto.titleEn
-                    : currentPreviewPhoto.titleEn || currentPreviewPhoto.titleTe}
-                </h3>
-                {currentPreviewPhoto.caption && (
-                  <p className="text-xs text-slate-600 line-clamp-2 max-w-2xl">
-                    {isTelugu
-                      ? currentPreviewPhoto.captionTe || currentPreviewPhoto.captionEn
-                      : currentPreviewPhoto.captionEn || currentPreviewPhoto.captionTe}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={(e) => handleDownloadPhoto(currentPreviewPhoto, e)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer"
-                  title="Download High-Resolution Photo"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#9A6B16]" />
-                  <span>Download</span>
-                </button>
-
-                {currentPreviewPhoto.linkUrl && (
-                  <a
-                    href={currentPreviewPhoto.linkUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F294A] text-white text-xs font-bold hover:bg-[#173B6B] transition"
-                  >
-                    <span>Open Link</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ============================================================== */}
+      {/* 7. ALBUM / PHOTO / NEW-UPLOAD SHARE LINK & QR MODAL            */}
+      {/* ============================================================== */}
+      <GalleryShareModal
+        open={Boolean(shareItem)}
+        onClose={() => setShareItem(null)}
+        shareItem={shareItem}
+        isTelugu={isTelugu}
+      />
     </section>
   );
 }

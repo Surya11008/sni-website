@@ -220,3 +220,40 @@ iframe, video, embed, object {
 .wd-add-row{display:flex;gap:8px;align-items:center}
 .wd-input{flex:1;min-width:0;height:44px;padding:10px 13px;border-radius:8px;border:1px solid #cfc4b2;font-size:.95rem;outline:none;background:#fff}
 .wd-icon-del{border:none;background:transparent;color:#b4342d;cursor:pointer;padding:4px}
+
+/* ===== Global Anti-Copy & Anti-Screen-Capture Protection (Users & Guests) ===== */
+body.sni-protected-content,
+body.sni-protected-content * {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  -ms-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+body.sni-protected-content input:not([readonly]),
+body.sni-protected-content textarea:not([readonly]),
+body.sni-protected-content select,
+body.sni-protected-content [contenteditable="true"] {
+  -webkit-user-select: text !important;
+  -moz-user-select: text !important;
+  -ms-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+body.sni-protected-content img,
+body.sni-protected-content video,
+body.sni-protected-content canvas {
+  -webkit-user-drag: none !important;
+  user-drag: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+@media print {
+  body.sni-protected-content,
+  body.sni-protected-content * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}

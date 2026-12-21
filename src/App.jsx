@@ -9,6 +9,7 @@ import Footer from './components/Footer';
 import InstallPopupBanner from './components/InstallPopupBanner';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTopButton from './components/ScrollToTopButton';
+import ContentProtectionGuard from './components/ContentProtectionGuard';
 
 // Pages
 import Home from './pages/Home';
@@ -18,6 +19,7 @@ import DynamicPage from './pages/DynamicPage';
 import CategoryPage from './pages/CategoryPage';
 import ContentDetailPage from './pages/ContentDetailPage';
 import EcosystemAppPage from './pages/EcosystemAppPage';
+import GalleryPage from './pages/GalleryPage';
 
 function RedirectToAuthSignIn() {
   useEffect(() => {
@@ -172,6 +174,11 @@ function AppRoutes() {
           />
           <Route path="/admin.html" element={<Navigate to="/admin" replace />} />
 
+          {/* Public Visual Gallery & Deep-Linked Share Viewer (Protected from Copy & Screen Capture) */}
+          <Route path="/gallery" element={<GalleryPage />} />
+          <Route path="/gallery/*" element={<GalleryPage />} />
+          <Route path="/g/*" element={<GalleryPage />} />
+
           {/* Fallback Catch-All */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -180,6 +187,7 @@ function AppRoutes() {
       <Footer />
       <MobileBottomNav />
       <InstallPopupBanner />
+      <ContentProtectionGuard />
     </div>
   );
 }

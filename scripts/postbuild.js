@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { generateGalleryShareArtifacts } from './generateGallerySharePages.mjs';
 
 const distDir = path.resolve('dist');
 const distAssetsDir = path.join(distDir, 'assets');
@@ -78,3 +79,6 @@ if (fs.existsSync(rootAuth)) {
   fs.writeFileSync(path.join(publicDir, 'auth.html'), authHtml, 'utf8');
   console.log('[postbuild] Synced auth.html -> signin.html, join.html in root, dist & public');
 }
+
+// 6. Generate static /gallery and /g/album/* + /g/photo/* OpenGraph embed pages
+await generateGalleryShareArtifacts(distDir);
