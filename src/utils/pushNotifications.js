@@ -62,8 +62,12 @@ export async function ensureServiceWorkerReady() {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
   try {
     const existing = await navigator.serviceWorker.getRegistration('/sw.js');
-    if (existing) return existing;
-    return await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    if (!existing) {
+      await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    } else if (existing.update) {
+      existing.update().catch(() => {});
+    }
+    return await navigator.serviceWorker.ready;
   } catch {
     try {
       return await navigator.serviceWorker.ready;
@@ -148,7 +152,8 @@ export async function displayLocalOsNotification(payload = {}) {
         image: payload.image || undefined,
         tag: payload.id || `sni-${Date.now()}`,
         renotify: true,
-        vibrate: [140, 60, 140],
+        requireInteraction: false,
+        vibrate: [200, 100, 200],
         data: {
           url: payload.url || '/',
           id: payload.id || '',

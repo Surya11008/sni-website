@@ -498,7 +498,7 @@ export default function AdminNotificationCentre() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
-            {isPushSupported() && selfPerm !== 'granted' && (
+            {isPushSupported() && selfPerm !== 'granted' ? (
               <button
                 type="button"
                 onClick={handleEnableOnThisDevice}
@@ -508,7 +508,29 @@ export default function AdminNotificationCentre() {
                 <Bell className="w-3.5 h-3.5" />
                 <span>{enablingSelf ? 'Enabling...' : 'Enable on This Device'}</span>
               </button>
-            )}
+            ) : isPushSupported() && selfPerm === 'granted' ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await displayLocalOsNotification({
+                    id: `test-${Date.now()}`,
+                    title: 'SNI Test Notification',
+                    body: 'Phone notifications are working on this device!',
+                    url: '/',
+                  });
+                  setSendFeedback({
+                    type: ok ? 'success' : 'error',
+                    text: ok
+                      ? 'Test notification sent to this device!'
+                      : 'Browser blocked the OS notification. Check site notification settings.',
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold cursor-pointer transition"
+              >
+                <Bell className="w-3.5 h-3.5" />
+                <span>Test on This Device</span>
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setShowSettings((v) => !v)}

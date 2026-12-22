@@ -17,6 +17,18 @@ export default function PushNotificationListener() {
   const { currentUser } = useAuth();
   const [liveToast, setLiveToast] = useState(null);
   const [enabling, setEnabling] = useState(false);
+  const [showAskBanner, setShowAskBanner] = useState(() => {
+    try {
+      if (localStorage.getItem('sni_notif_prompt_dismissed') === '1') return false;
+      return (
+        isPushSupported() &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'default'
+      );
+    } catch {
+      return false;
+    }
+  });
   const initializedRef = useRef(false);
   const dismissTimerRef = useRef(null);
 
@@ -102,12 +114,61 @@ export default function PushNotificationListener() {
     setEnabling(true);
     try {
       await requestDeviceNotificationPermission({ user: currentUser });
+      setShowAskBanner(false);
     } finally {
       setEnabling(false);
     }
   };
 
-  if (!liveToast) return null;
+  const handleDismissPrompt = () => {
+    setShowAskBanner(false);
+    try {
+      localStorage.setItem('sni_notif_prompt_dismissed', '1');
+    } catch {
+      // ignore
+    }
+  };
+
+  if (!liveToast) {
+    if (!showAskBanner) return null;
+    return (
+      <div
+        className="fixed bottom-20 sm:bottom-5 left-3 right-3 sm:left-auto sm:right-5 sm:w-[360px] z-[9990] sni-modal-pop"
+        role="region"
+        aria-label="Enable notifications"
+      >
+        <div className="bg-white/98 backdrop-blur-md rounded-2xl border border-amber-200 shadow-[0_14px_38px_-12px_rgba(7,27,59,0.28)] p-3 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#0F294A] text-[#F4B942] flex items-center justify-center shrink-0">
+            <Bell className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-extrabold text-[#0F294A] leading-tight">
+              Enable SNI Phone Notifications
+            </p>
+            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+              Get instant updates on new photos, albums &amp; announcements.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={enabling}
+            onClick={handleEnablePhoneAlerts}
+            className="px-3 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-[11px] font-bold cursor-pointer shrink-0 disabled:opacity-60"
+          >
+            {enabling ? '...' : 'Allow'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDismissPrompt}
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer shrink-0"
+            aria-label="Not now"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const canAskPermission =
     isPushSupported() &&
