@@ -9,6 +9,7 @@ import PortalIcon from '../components/PortalIcon';
 import RichTextEditor from '../components/RichTextEditor';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import PendingApprovalsModal from '../components/PendingApprovalsModal';
+import AdminNotificationCentre from '../components/AdminNotificationCentre';
 import {
   collection,
   getDocs,
@@ -60,6 +61,7 @@ import {
   Filter,
   Folder,
   GripVertical,
+  Bell,
 } from 'lucide-react';
 
 import { cleanObjectReplacementChars } from '../utils/fontManager';
@@ -3334,6 +3336,18 @@ export default function AdminPanel() {
               {rolesList.length}
             </span>
           </button>
+          {/* Tab 8: Notification Centre */}
+          <button
+            onClick={() => handleTabChange('notifications')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer shrink-0 ${
+              activeTab === 'notifications'
+                ? 'bg-[#0F294A] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
+            }`}
+          >
+            <Bell className="w-4 h-4" />
+            <span>Notifications</span>
+          </button>
         </div>
       </div>
 
@@ -5997,6 +6011,13 @@ export default function AdminPanel() {
               />
             </div>
           </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* TAB 8: ADMIN NOTIFICATION CENTRE                     */}
+        {/* ==================================================== */}
+        {activeTab === 'notifications' && (
+          <AdminNotificationCentre />
         )}
 
         {/* ==================================================== */}

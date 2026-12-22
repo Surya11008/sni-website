@@ -10,6 +10,7 @@ import InstallPopupBanner from './components/InstallPopupBanner';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTopButton from './components/ScrollToTopButton';
 import ContentProtectionGuard from './components/ContentProtectionGuard';
+import PushNotificationListener from './components/PushNotificationListener';
 
 // Pages
 import Home from './pages/Home';
@@ -188,6 +189,7 @@ function AppRoutes() {
       <MobileBottomNav />
       <InstallPopupBanner />
       <ContentProtectionGuard />
+      <PushNotificationListener />
     </div>
   );
 }
