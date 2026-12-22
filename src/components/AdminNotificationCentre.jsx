@@ -91,12 +91,20 @@ export default function AdminNotificationCentre() {
   const [sendFeedback, setSendFeedback] = useState(null);
   const [enablingSelf, setEnablingSelf] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [vapidKey, setVapidKey] = useState(() => import.meta.env.VITE_FIREBASE_VAPID_KEY || '');
+  const [vapidKey, setVapidKey] = useState(
+    () =>
+      import.meta.env.VITE_FIREBASE_VAPID_KEY ||
+      'BDH3Di8ueT0nNppVnScoIBK6fmAPxgiNYePke-vDThSOFDIxAKL8ozF77_vDMG8tIccgMsVTvb3FFUpPYF6bUWE'
+  );
   const [dispatchUrl, setDispatchUrl] = useState(() => {
     try {
-      return localStorage.getItem('sni_push_dispatch_url') || import.meta.env.VITE_PUSH_DISPATCH_URL || '';
+      return (
+        localStorage.getItem('sni_push_dispatch_url') ||
+        import.meta.env.VITE_PUSH_DISPATCH_URL ||
+        'https://sni-push-dispatcher.admin11008.workers.dev'
+      );
     } catch {
-      return '';
+      return 'https://sni-push-dispatcher.admin11008.workers.dev';
     }
   });
 
@@ -468,7 +476,10 @@ export default function AdminNotificationCentre() {
       });
 
       // If a background Web Push / FCM dispatch endpoint is configured, invoke it to wake closed phones
-      const activeDispatchUrl = dispatchUrl.trim() || import.meta.env.VITE_PUSH_DISPATCH_URL || '';
+      const activeDispatchUrl =
+        dispatchUrl.trim() ||
+        import.meta.env.VITE_PUSH_DISPATCH_URL ||
+        'https://sni-push-dispatcher.admin11008.workers.dev';
       if (activeDispatchUrl) {
         const fcmTokens = devices.map((d) => d.fcmToken).filter(Boolean);
         fetch(activeDispatchUrl, {
