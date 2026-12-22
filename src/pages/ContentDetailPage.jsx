@@ -726,6 +726,49 @@ export default function ContentDetailPage() {
     }
   };
 
+  useEffect(() => {
+    if (!article) return undefined;
+    const t = getText(article, 'title');
+    if (!t) return undefined;
+    const prevTitle = document.title;
+    const fullTitle = `${t} • SNI`;
+    const excerpt = stripHtmlPlain(getDesc(article)).slice(0, 160);
+    const origin =
+      typeof window !== 'undefined' &&
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1'
+        ? 'https://sni.org.in'
+        : typeof window !== 'undefined'
+        ? window.location.origin
+        : 'https://sni.org.in';
+    const rawPath =
+      typeof window !== 'undefined'
+        ? window.location.pathname.endsWith('/')
+          ? window.location.pathname
+          : `${window.location.pathname}/`
+        : '/';
+    const canonicalUrl = `${origin}${rawPath}`;
+
+    document.title = fullTitle;
+
+    const setMeta = (selector, content) => {
+      if (!content) return;
+      const el = document.querySelector(selector);
+      if (el) el.setAttribute('content', content);
+    };
+
+    setMeta('meta[name="description"]', excerpt || fullTitle);
+    setMeta('meta[property="og:title"]', fullTitle);
+    setMeta('meta[property="og:description"]', excerpt || fullTitle);
+    setMeta('meta[property="og:url"]', canonicalUrl);
+    setMeta('meta[name="twitter:title"]', fullTitle);
+    setMeta('meta[name="twitter:description"]', excerpt || fullTitle);
+
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [article, getText, getDesc]);
+
   if (loading) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-500">
@@ -756,6 +799,20 @@ export default function ContentDetailPage() {
 
   const articleTitle = getText(article, 'title');
   const articleDesc = getDesc(article);
+
+  const shareUrl = (() => {
+    if (typeof window === 'undefined') return 'https://sni.org.in/';
+    const origin =
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? window.location.origin
+        : 'https://sni.org.in';
+    const rawPath = window.location.pathname.endsWith('/')
+      ? window.location.pathname
+      : `${window.location.pathname}/`;
+    return `${origin}${rawPath}`;
+  })();
+
+  const shareExcerpt = stripHtmlPlain(articleDesc).slice(0, 160);
   const currentCategorySlug = article?.categorySlug || paramCategorySlug || 'worship';
   const currentCategory = (portalStructure || []).find(
     (c) => c.categorySlug === currentCategorySlug
@@ -921,9 +978,15 @@ export default function ContentDetailPage() {
             <button
               onClick={() => {
                 if (navigator.share) {
-                  navigator.share({ title: articleTitle, url: window.location.href }).catch(() => {});
+                  navigator
+                    .share({
+                      title: articleTitle,
+                      text: shareExcerpt || articleTitle,
+                      url: shareUrl,
+                    })
+                    .catch(() => {});
                 } else {
-                  navigator.clipboard.writeText(window.location.href);
+                  navigator.clipboard.writeText(shareUrl);
                   alert('Page link copied!');
                 }
               }}
@@ -1047,7 +1110,7 @@ export default function ContentDetailPage() {
           <div className="flex items-center gap-3 text-slate-500">
             <button
               type="button"
-              onClick={() => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`, '_blank')}
+              onClick={() => window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`, '_blank')}
               className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 hover:text-blue-600 flex items-center justify-center text-xs font-bold transition"
               title="Facebook"
             >
@@ -1055,7 +1118,7 @@ export default function ContentDetailPage() {
             </button>
             <button
               type="button"
-              onClick={() => window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(articleTitle)}`, '_blank')}
+              onClick={() => window.open(`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(articleTitle)}`, '_blank')}
               className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 hover:text-black flex items-center justify-center text-xs font-bold transition"
               title="X"
             >
@@ -1063,7 +1126,7 @@ export default function ContentDetailPage() {
             </button>
             <button
               type="button"
-              onClick={() => window.open(`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(articleTitle)}`, '_blank')}
+              onClick={() => window.open(`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(articleTitle)}`, '_blank')}
               className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 hover:text-sky-500 flex items-center justify-center text-xs transition"
               title="Telegram"
             >
@@ -1071,7 +1134,7 @@ export default function ContentDetailPage() {
             </button>
             <button
               type="button"
-              onClick={() => window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(articleTitle + ' ' + window.location.href)}`, '_blank')}
+              onClick={() => window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(articleTitle + ' ' + shareUrl)}`, '_blank')}
               className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 hover:text-emerald-600 flex items-center justify-center text-xs transition"
               title="WhatsApp"
             >
@@ -1080,7 +1143,7 @@ export default function ContentDetailPage() {
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard.writeText(window.location.href);
+                navigator.clipboard.writeText(shareUrl);
                 alert('Link copied to clipboard!');
               }}
               className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 hover:text-amber-600 flex items-center justify-center text-xs transition"

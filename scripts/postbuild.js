@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { generateGalleryShareArtifacts } from './generateGallerySharePages.mjs';
+import { generatePostShareArtifacts } from './generatePostSharePages.mjs';
 
 const distDir = path.resolve('dist');
 const distAssetsDir = path.join(distDir, 'assets');
@@ -103,7 +104,7 @@ if (fs.existsSync(publicProtectionJs)) {
   fs.copyFileSync(publicProtectionJs, path.join(distDir, 'sni-protection.js'));
 }
 
-function injectProtectionScriptIntoHtmlFiles(baseDir, skipDirs = new Set(['node_modules', '.git', 'scratch', 'g'])) {
+function injectProtectionScriptIntoHtmlFiles(baseDir, skipDirs = new Set(['node_modules', '.git', 'scratch', 'g', 'og-images', 'content', 'Home', 'home'])) {
   if (!fs.existsSync(baseDir)) return 0;
   let updated = 0;
   const entries = fs.readdirSync(baseDir, { withFileTypes: true });
@@ -134,3 +135,6 @@ if (injectedCount > 0) {
 
 // 6. Generate static /gallery and /g/album/* + /g/photo/* OpenGraph embed pages
 await generateGalleryShareArtifacts(distDir);
+
+// 7. Generate static /content/* and /Home/<Cat>/<Page>/* OpenGraph embed pages for all posts
+await generatePostShareArtifacts(distDir);

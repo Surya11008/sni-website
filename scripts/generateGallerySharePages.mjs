@@ -1,8 +1,14 @@
 import fs from 'fs';
 import path from 'path';
+import {
+  DEFAULT_GALLERY_PREVIEW_IMG,
+  SITE_ORIGIN,
+  applyOgMetaTags,
+  escapeHtml,
+  resolveAndSaveOgImage,
+} from './ogEmbedUtils.mjs';
 
 const PROJECT_ID = 'sni-org-in';
-const DEFAULT_PREVIEW_IMG = 'https://sni.org.in/Images/gallery-preview.png?v=1';
 
 const AUTO_TITLE_PATTERNS = [
   /^\d{6,8}[_\s-]?\d{4,6}(\s*\(\d+\))?$/i,
@@ -12,15 +18,6 @@ const AUTO_TITLE_PATTERNS = [
   /^featured\s*photo$/i,
   /^[\d\s._-]+$/,
 ];
-
-function escapeHtml(str = '') {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function getExplicitTitle(fields) {
   if (fields?.hasCustomTitle?.booleanValue === false) return '';
@@ -40,31 +37,15 @@ function getExplicitTitle(fields) {
   return raw;
 }
 
-function buildGalleryHtmlFromIndex(indexHtml, { title, description, url, imageUrl }) {
-  const safeTitle = escapeHtml(title);
-  const safeDesc = escapeHtml(description);
-  const safeUrl = escapeHtml(url);
-  const safeImg = escapeHtml(imageUrl || DEFAULT_PREVIEW_IMG);
-
-  return indexHtml
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
-    .replace(/<meta name="description"[^>]*>/i, `<meta name="description" content="${safeDesc}" />`)
-    .replace(/<meta property="og:title"[^>]*>/i, `<meta property="og:title" content="${safeTitle}" />`)
-    .replace(/<meta property="og:description"[^>]*>/i, `<meta property="og:description" content="${safeDesc}" />`)
-    .replace(/<meta property="og:url"[^>]*>/i, `<meta property="og:url" content="${safeUrl}" />`)
-    .replace(/<meta property="og:image"[^>]*>/i, `<meta property="og:image" content="${safeImg}" />`)
-    .replace(/<meta property="og:image:secure_url"[^>]*>/i, `<meta property="og:image:secure_url" content="${safeImg}" />`)
-    .replace(/<meta property="og:image:alt"[^>]*>/i, `<meta property="og:image:alt" content="${safeTitle}" />`)
-    .replace(/<meta name="twitter:title"[^>]*>/i, `<meta name="twitter:title" content="${safeTitle}" />`)
-    .replace(/<meta name="twitter:description"[^>]*>/i, `<meta name="twitter:description" content="${safeDesc}" />`)
-    .replace(/<meta name="twitter:image"[^>]*>/i, `<meta name="twitter:image" content="${safeImg}" />`);
-}
-
-function buildRedirectSharePage({ title, description, shareUrl, targetUrl, imageUrl }) {
+function buildRedirectSharePage({ title, description, shareUrl, targetUrl, image }) {
   const safeTitle = escapeHtml(title);
   const safeDesc = escapeHtml(description);
   const safeShareUrl = escapeHtml(shareUrl);
-  const safeImg = escapeHtml(imageUrl || DEFAULT_PREVIEW_IMG);
+  const safeImg = escapeHtml(image?.url || DEFAULT_GALLERY_PREVIEW_IMG);
+  const safeMime = escapeHtml(image?.type || 'image/jpeg');
+  const sizeMeta = image?.isDefault
+    ? `\n  <meta property="og:image:width" content="${image.width || 1200}" />\n  <meta property="og:image:height" content="${image.height || 630}" />`
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -80,8 +61,7 @@ function buildRedirectSharePage({ title, description, shareUrl, targetUrl, image
   <meta property="og:url" content="${safeShareUrl}" />
   <meta property="og:image" content="${safeImg}" />
   <meta property="og:image:secure_url" content="${safeImg}" />
-  <meta property="og:image:width" content="1200" />
-  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="${safeMime}" />${sizeMeta}
   <meta property="og:image:alt" content="${safeTitle}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${safeTitle}" />
@@ -97,7 +77,7 @@ function buildRedirectSharePage({ title, description, shareUrl, targetUrl, image
 `;
 }
 
-async function fetchGalleryMetadataDocs() {
+async function fetchGalleryDocs() {
   const fields = [
     'title',
     'titleEn',
@@ -108,13 +88,16 @@ async function fetchGalleryMetadataDocs() {
     'albumDesc',
     'albumDate',
     'targetPage',
+    'imageUrl',
+    'thumbnailUrl',
+    'url',
   ];
   const maskQuery = fields.map((f) => `mask.fieldPaths=${encodeURIComponent(f)}`).join('&');
   const allDocs = [];
   let pageToken = '';
 
-  for (let i = 0; i < 15; i++) {
-    const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/site_photos?pageSize=100&${maskQuery}${
+  for (let i = 0; i < 20; i++) {
+    const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents/site_photos?pageSize=50&${maskQuery}${
       pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''
     }`;
     const res = await fetch(url);
@@ -130,29 +113,38 @@ async function fetchGalleryMetadataDocs() {
 }
 
 export async function generateGalleryShareArtifacts(distDir) {
+  const rootDir = path.resolve('.');
   const indexHtmlPath = path.join(distDir, 'index.html');
   if (!fs.existsSync(indexHtmlPath)) return;
   const baseIndexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
 
   // 1. Write /gallery/index.html (200 OK Gallery SPA entry with bespoke OG embed card)
-  const galleryHtml = buildGalleryHtmlFromIndex(baseIndexHtml, {
+  const galleryHtml = applyOgMetaTags(baseIndexHtml, {
     title: 'SNI Visual Gallery • Event Albums & Photos',
     description: 'View sacred moments, event photo albums & HD highlights at sni.org.in.',
-    url: 'https://sni.org.in/gallery/',
-    imageUrl: DEFAULT_PREVIEW_IMG,
+    url: `${SITE_ORIGIN}/gallery/`,
+    siteName: 'SNI Visual Gallery',
+    ogType: 'website',
+    image: {
+      url: DEFAULT_GALLERY_PREVIEW_IMG,
+      type: 'image/png',
+      isDefault: true,
+      width: 1200,
+      height: 630,
+    },
   });
 
   const distGalleryDir = path.join(distDir, 'gallery');
-  const rootGalleryDir = path.resolve('gallery');
+  const rootGalleryDir = path.join(rootDir, 'gallery');
   fs.mkdirSync(distGalleryDir, { recursive: true });
   fs.mkdirSync(rootGalleryDir, { recursive: true });
   fs.writeFileSync(path.join(distGalleryDir, 'index.html'), galleryHtml, 'utf8');
   fs.writeFileSync(path.join(rootGalleryDir, 'index.html'), galleryHtml, 'utf8');
 
-  // 2. Fetch lightweight photo & album metadata from Firestore to emit /g/album/* and /g/photo/*
+  // 2. Fetch photo & album metadata + image from Firestore to emit /g/album/* and /g/photo/*
   let docs = [];
   try {
-    docs = await fetchGalleryMetadataDocs();
+    docs = await fetchGalleryDocs();
   } catch (err) {
     console.warn('[gallery-share] Could not fetch Firestore metadata:', err?.message || err);
   }
@@ -160,12 +152,19 @@ export async function generateGalleryShareArtifacts(distDir) {
   const manifest = { albums: {}, photos: {}, generatedAt: new Date().toISOString() };
   const albumsMap = new Map();
 
-  // Clean existing /g directories to stay in sync
-  for (const gRoot of [path.join(distDir, 'g'), path.resolve('g')]) {
-    if (fs.existsSync(gRoot)) {
-      fs.rmSync(gRoot, { recursive: true, force: true });
+  // Clean existing /g and /og-images/photo directories to stay in sync
+  for (const dirToClean of [
+    path.join(distDir, 'g'),
+    path.join(rootDir, 'g'),
+    path.join(distDir, 'og-images', 'photo'),
+    path.join(rootDir, 'og-images', 'photo'),
+  ]) {
+    if (fs.existsSync(dirToClean)) {
+      fs.rmSync(dirToClean, { recursive: true, force: true });
     }
   }
+
+  let savedRealPhotos = 0;
 
   for (const d of docs) {
     const photoId = d.name.split('/').pop();
@@ -176,6 +175,22 @@ export async function generateGalleryShareArtifacts(distDir) {
     const albumDesc = String(fields.albumDesc?.stringValue || '').trim();
     const targetPage = String(fields.targetPage?.stringValue || 'home').trim();
     const explicitTitle = getExplicitTitle(fields);
+    const rawImageUrl =
+      fields.imageUrl?.stringValue ||
+      fields.thumbnailUrl?.stringValue ||
+      fields.url?.stringValue ||
+      '';
+
+    const safePhotoSlug = photoId.replace(/[^a-zA-Z0-9_-]/g, '');
+    const photoImage = resolveAndSaveOgImage({
+      imageUrl: rawImageUrl,
+      bucket: 'photo',
+      safeId: safePhotoSlug,
+      distDir,
+      rootDir,
+      fallbackUrl: DEFAULT_GALLERY_PREVIEW_IMG,
+    });
+    if (!photoImage.isDefault) savedRealPhotos += 1;
 
     if (albumTitle && albumId) {
       if (!albumsMap.has(albumId)) {
@@ -186,12 +201,16 @@ export async function generateGalleryShareArtifacts(distDir) {
           desc: albumDesc,
           targetPage,
           count: 0,
+          coverImage: photoImage.isDefault ? null : photoImage,
         });
       }
-      albumsMap.get(albumId).count += 1;
+      const albumEntry = albumsMap.get(albumId);
+      albumEntry.count += 1;
+      if (!albumEntry.coverImage && !photoImage.isDefault) {
+        albumEntry.coverImage = photoImage;
+      }
     }
 
-    const safePhotoSlug = photoId.replace(/[^a-zA-Z0-9_-]/g, '');
     if (safePhotoSlug) {
       manifest.photos[photoId] = safePhotoSlug;
       const pTitle = explicitTitle
@@ -209,12 +228,12 @@ export async function generateGalleryShareArtifacts(distDir) {
       const pHtml = buildRedirectSharePage({
         title: pTitle,
         description: pDesc,
-        shareUrl: `https://sni.org.in/g/photo/${safePhotoSlug}/`,
-        targetUrl: `https://sni.org.in/gallery/?${targetQuery.toString()}`,
-        imageUrl: DEFAULT_PREVIEW_IMG,
+        shareUrl: `${SITE_ORIGIN}/g/photo/${safePhotoSlug}/`,
+        targetUrl: `${SITE_ORIGIN}/gallery/?${targetQuery.toString()}`,
+        image: photoImage,
       });
 
-      for (const baseDir of [distDir, path.resolve('.')]) {
+      for (const baseDir of [distDir, rootDir]) {
         const dir = path.join(baseDir, 'g', 'photo', safePhotoSlug);
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, 'index.html'), pHtml, 'utf8');
@@ -234,15 +253,23 @@ export async function generateGalleryShareArtifacts(distDir) {
     const targetQuery = new URLSearchParams({ album: album.id });
     if (album.targetPage && album.targetPage !== 'home') targetQuery.set('page', album.targetPage);
 
+    const aImage = album.coverImage || {
+      url: DEFAULT_GALLERY_PREVIEW_IMG,
+      type: 'image/png',
+      isDefault: true,
+      width: 1200,
+      height: 630,
+    };
+
     const aHtml = buildRedirectSharePage({
       title: aTitle,
       description: aDesc,
-      shareUrl: `https://sni.org.in/g/album/${safeAlbumSlug}/`,
-      targetUrl: `https://sni.org.in/gallery/?${targetQuery.toString()}`,
-      imageUrl: DEFAULT_PREVIEW_IMG,
+      shareUrl: `${SITE_ORIGIN}/g/album/${safeAlbumSlug}/`,
+      targetUrl: `${SITE_ORIGIN}/gallery/?${targetQuery.toString()}`,
+      image: aImage,
     });
 
-    for (const baseDir of [distDir, path.resolve('.')]) {
+    for (const baseDir of [distDir, rootDir]) {
       const dir = path.join(baseDir, 'g', 'album', safeAlbumSlug);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'index.html'), aHtml, 'utf8');
@@ -252,14 +279,14 @@ export async function generateGalleryShareArtifacts(distDir) {
   const manifestJson = JSON.stringify(manifest, null, 2) + '\n';
   fs.writeFileSync(path.join(distGalleryDir, 'manifest.json'), manifestJson, 'utf8');
   fs.writeFileSync(path.join(rootGalleryDir, 'manifest.json'), manifestJson, 'utf8');
-  if (fs.existsSync(path.resolve('public'))) {
-    fs.mkdirSync(path.resolve('public', 'gallery'), { recursive: true });
-    fs.writeFileSync(path.resolve('public', 'gallery', 'manifest.json'), manifestJson, 'utf8');
+  if (fs.existsSync(path.join(rootDir, 'public'))) {
+    fs.mkdirSync(path.join(rootDir, 'public', 'gallery'), { recursive: true });
+    fs.writeFileSync(path.join(rootDir, 'public', 'gallery', 'manifest.json'), manifestJson, 'utf8');
   }
 
   console.log(
     `[gallery-share] Generated /gallery + ${Object.keys(manifest.albums).length} album pages & ${
       Object.keys(manifest.photos).length
-    } photo share pages`
+    } photo share pages (${savedRealPhotos} real OG photos)`
   );
 }
