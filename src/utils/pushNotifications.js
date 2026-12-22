@@ -102,6 +102,9 @@ export async function registerDeviceInFirestore({ user = null, fcmToken = null }
   }
 }
 
+const DEFAULT_PUBLIC_VAPID_KEY =
+  'BDH3Di8ueT0nNppVnScoIBK6fmAPxgiNYePke-vDThSOFDIxAKL8ozF77_vDMG8tIccgMsVTvb3FFUpPYF6bUWE';
+
 export async function getPublicVapidKey(overrideKey = '') {
   if (overrideKey && String(overrideKey).trim()) return String(overrideKey).trim();
   if (import.meta.env.VITE_FIREBASE_VAPID_KEY) return String(import.meta.env.VITE_FIREBASE_VAPID_KEY).trim();
@@ -114,7 +117,7 @@ export async function getPublicVapidKey(overrideKey = '') {
   } catch {
     // ignore
   }
-  return '';
+  return DEFAULT_PUBLIC_VAPID_KEY;
 }
 
 export async function requestDeviceNotificationPermission({ user = null, vapidKey = '' } = {}) {
