@@ -42,24 +42,11 @@
 
   var initialIdentity = detectStoredIdentity();
   var isAdmin = initialIdentity.isAdmin;
-  var currentUserMeta = {
-    email: initialIdentity.email,
-    displayName: initialIdentity.displayName,
-    uid: initialIdentity.uid,
-  };
   var holdUntil = 0;
   var shieldTimer = null;
-  var toastTimer = null;
   var curtainEl = null;
   var curtainTitleEl = null;
   var curtainMsgEl = null;
-  var curtainDismissBtn = null;
-  var toastEl = null;
-  var toastTextEl = null;
-  var watermarkEl = null;
-  var observedWatermarkEl = null;
-  var watermarkObserver = null;
-  var isSyncingWatermark = false;
 
   // Inject zero-latency global styles immediately
   if (!document.getElementById('sni-protection-styles')) {
@@ -77,43 +64,14 @@
       '  position: fixed;',
       '  inset: 0;',
       '  z-index: 2147483647;',
-      '  background: radial-gradient(circle at top, #12315b 0%, #071B3B 65%, #040f24 100%);',
-      '  color: #ffffff;',
-      '  flex-direction: column;',
-      '  align-items: center;',
-      '  justify-content: center;',
-      '  padding: 24px;',
-      '  text-align: center;',
-      '  font-family: Inter, system-ui, -apple-system, sans-serif;',
-      '  user-select: none;',
-      '  -webkit-user-select: none;',
-      '}',
-      'html.sni-capture-locked #sni-sync-curtain {',
-      '  display: flex !important;',
-      '}',
-      '#sni-protection-toast {',
-      '  display: none;',
-      '  position: fixed;',
-      '  bottom: 76px;',
-      '  left: 50%;',
-      '  transform: translateX(-50%);',
-      '  z-index: 2147483646;',
-      '  background: rgba(7, 27, 59, 0.96);',
-      '  color: #ffffff;',
-      '  border: 1px solid rgba(244, 185, 66, 0.55);',
-      '  border-radius: 16px;',
-      '  padding: 10px 18px;',
-      '  font-family: Inter, system-ui, -apple-system, sans-serif;',
-      '  font-size: 12px;',
-      '  font-weight: 700;',
-      '  box-shadow: 0 18px 40px rgba(0,0,0,0.45);',
-      '  align-items: center;',
-      '  gap: 8px;',
-      '  max-width: calc(100vw - 32px);',
+      '  background: #0b1220;',
       '  pointer-events: none;',
       '}',
-      '#sni-protection-toast.sni-toast-visible {',
-      '  display: flex !important;',
+      'html.sni-capture-locked #sni-sync-curtain {',
+      '  display: block !important;',
+      '}',
+      '#sni-protection-toast {',
+      '  display: none !important;',
       '}',
       'body.sni-protected-content, body.sni-protected-content * {',
       '  -webkit-user-select: none !important;',
@@ -138,36 +96,10 @@
       '  -webkit-touch-callout: none !important;',
       '}',
       '#sni-member-watermark {',
-      '  display: none;',
-      '  position: fixed !important;',
-      '  inset: 0 !important;',
-      '  width: 100vw !important;',
-      '  height: 100vh !important;',
-      '  z-index: 2147483640 !important;',
-      '  pointer-events: none !important;',
-      '  user-select: none !important;',
-      '  -webkit-user-select: none !important;',
-      '  background-repeat: repeat !important;',
-      '  background-position: 0 0 !important;',
-      '  opacity: 1 !important;',
-      '  visibility: visible !important;',
-      '  transform: translateZ(0) !important;',
-      '  will-change: transform !important;',
-      '}',
-      'html.sni-watermark-active #sni-member-watermark {',
-      '  display: block !important;',
+      '  display: none !important;',
       '}',
       '@media print {',
       '  body > * { display: none !important; visibility: hidden !important; }',
-      '  body::before {',
-      '    content: "PROHIBITED — Screenshots, Screen Recording & Printing Are Not Allowed on SNI.";',
-      '    display: block !important;',
-      '    padding: 48px 24px;',
-      '    font-size: 22px;',
-      '    font-weight: 800;',
-      '    text-align: center;',
-      '    color: #991b1b;',
-      '  }',
       '}',
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
@@ -181,191 +113,28 @@
 
       curtainEl = document.createElement('div');
       curtainEl.id = 'sni-sync-curtain';
-      curtainEl.setAttribute('role', 'alertdialog');
-      curtainEl.setAttribute('aria-live', 'assertive');
-
-      curtainEl.innerHTML =
-        '<div style="width:68px;height:68px;border-radius:18px;background:rgba(239,68,68,0.16);border:1.5px solid rgba(248,113,113,0.55);display:flex;align-items:center;justify-content:center;margin-bottom:16px;">' +
-        '  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m14.5 9.5-5 5"/><path d="m9.5 9.5 5 5"/></svg>' +
-        '</div>' +
-        '<div style="display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:rgba(239,68,68,0.18);border:1px solid rgba(248,113,113,0.45);color:#FCA5A5;font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;margin-bottom:10px;">' +
-        '  <span>PROHIBITED ACTION</span>' +
-        '</div>' +
-        '<h2 id="sni-curtain-title" style="margin:0 0 8px 0;font-size:22px;font-weight:800;line-height:1.25;color:#FFFFFF;">' +
-        '  Screenshot &amp; Screen Recording Prohibited' +
-        '</h2>' +
-        '<p id="sni-curtain-msg" style="margin:0 0 18px 0;max-width:440px;font-size:14px;line-height:1.6;color:#CBD5E1;">' +
-        '  Screen capture, screenshots, screen recording, printing, and content copying are prohibited on SNI.' +
-        '</p>' +
-        '<button type="button" id="sni-curtain-dismiss" style="padding:10px 22px;border-radius:12px;border:1px solid rgba(244,185,66,0.55);background:#F4B942;color:#071B3B;font-size:12px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;cursor:pointer;">' +
-        '  Return to Page' +
-        '</button>';
-
+      curtainEl.setAttribute('aria-hidden', 'true');
       document.body.appendChild(curtainEl);
-      curtainTitleEl = document.getElementById('sni-curtain-title');
-      curtainMsgEl = document.getElementById('sni-curtain-msg');
-      curtainDismissBtn = document.getElementById('sni-curtain-dismiss');
-      if (curtainDismissBtn) {
-        curtainDismissBtn.addEventListener('click', function () {
-          holdUntil = 0;
-          document.documentElement.classList.remove('sni-capture-locked');
-        });
-      }
     }
 
-    if (!toastEl || !document.body.contains(toastEl)) {
-      var existingToast = document.getElementById('sni-protection-toast');
-      if (existingToast) existingToast.remove();
-
-      toastEl = document.createElement('div');
-      toastEl.id = 'sni-protection-toast';
-      toastEl.setAttribute('role', 'status');
-      toastEl.innerHTML =
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>' +
-        '<span id="sni-protection-toast-text">PROHIBITED — Action Not Allowed on SNI</span>';
-      document.body.appendChild(toastEl);
-      toastTextEl = document.getElementById('sni-protection-toast-text');
-    }
+    var existingToast = document.getElementById('sni-protection-toast');
+    if (existingToast) existingToast.remove();
+    curtainTitleEl = null;
+    curtainMsgEl = null;
     return true;
-  }
-
-  function escapeSvgText(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  function getWatermarkLines() {
-    var who = currentUserMeta.email || currentUserMeta.displayName || 'GUEST VIEWER';
-    if (who.length > 34) who = who.slice(0, 31) + '...';
-    var shortUid = currentUserMeta.uid ? currentUserMeta.uid.slice(0, 6).toUpperCase() : '';
-    var today;
-    try {
-      today = new Date().toISOString().slice(0, 10);
-    } catch {
-      today = '';
-    }
-    var line1 = 'SNI PROTECTED • ' + who.toUpperCase();
-    var line2 = 'NO SCREENSHOT / RECORDING' + (today ? ' • ' + today : '') + (shortUid ? ' • #' + shortUid : '');
-    return { line1: line1, line2: line2 };
-  }
-
-  function buildWatermarkUrl() {
-    var lines = getWatermarkLines();
-    try {
-      var tileW = 340;
-      var tileH = 210;
-      var canvas = document.createElement('canvas');
-      canvas.width = tileW;
-      canvas.height = tileH;
-      var ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.save();
-        ctx.translate(tileW / 2, tileH / 2);
-        ctx.rotate((-24 * Math.PI) / 180);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-
-        ctx.font = '800 11.5px Inter, Arial, sans-serif';
-        ctx.fillStyle = 'rgba(15, 41, 74, 0.14)';
-        ctx.fillText(lines.line1, 0, -14);
-
-        ctx.font = '700 9.5px Inter, Arial, sans-serif';
-        ctx.fillStyle = 'rgba(15, 41, 74, 0.11)';
-        ctx.fillText(lines.line2, 0, 3);
-
-        ctx.font = '700 10.5px Inter, Arial, sans-serif';
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-        ctx.fillText(lines.line1, 0, 22);
-
-        ctx.restore();
-        return 'url("' + canvas.toDataURL('image/png') + '")';
-      }
-    } catch {
-      // fallback to SVG data URI
-    }
-
-    var svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="340" height="210" viewBox="0 0 340 210">' +
-      '<g transform="translate(170 105) rotate(-24)">' +
-      '<text x="0" y="-6" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="bold" fill="#0f294a" fill-opacity="0.16">' +
-      escapeSvgText(lines.line1) +
-      '</text>' +
-      '<text x="0" y="13" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="10" font-weight="bold" fill="#0f294a" fill-opacity="0.13">' +
-      escapeSvgText(lines.line2) +
-      '</text>' +
-      '</g>' +
-      '</svg>';
-    return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")';
   }
 
   function ensureWatermarkNode() {
     if (!document.body) return false;
-    isSyncingWatermark = true;
-    try {
-      if (isAdmin) {
-        document.documentElement.classList.remove('sni-watermark-active');
-        var stale = document.getElementById('sni-member-watermark');
-        if (stale) stale.remove();
-        watermarkEl = null;
-        return true;
-      }
-
-      document.documentElement.classList.add('sni-watermark-active');
-      if (!watermarkEl || !document.body.contains(watermarkEl)) {
-        var existingWm = document.getElementById('sni-member-watermark');
-        if (existingWm) existingWm.remove();
-        watermarkEl = document.createElement('div');
-        watermarkEl.id = 'sni-member-watermark';
-        watermarkEl.setAttribute('aria-hidden', 'true');
-        watermarkEl.setAttribute('data-sni-watermark', '1');
-        document.body.appendChild(watermarkEl);
-      }
-
-      watermarkEl.style.backgroundImage = buildWatermarkUrl();
-      watermarkEl.style.backgroundSize = '340px 210px';
-      watermarkEl.style.backgroundRepeat = 'repeat';
-      watermarkEl.style.pointerEvents = 'none';
-      watermarkEl.style.position = 'fixed';
-      watermarkEl.style.inset = '0';
-      watermarkEl.style.zIndex = '2147483640';
-      if (watermarkObserver && watermarkEl !== observedWatermarkEl) {
-        observedWatermarkEl = watermarkEl;
-        watermarkObserver.observe(watermarkEl, { attributes: true });
-      }
-      return true;
-    } finally {
-      isSyncingWatermark = false;
-    }
+    // Silent background protection: do not display visible watermark overlay
+    document.documentElement.classList.remove('sni-watermark-active');
+    var stale = document.getElementById('sni-member-watermark');
+    if (stale) stale.remove();
+    return true;
   }
 
   function attachWatermarkGuard() {
-    if (watermarkObserver || typeof MutationObserver !== 'function' || !document.body) return;
-    watermarkObserver = new MutationObserver(function () {
-      if (isSyncingWatermark || isAdmin) return;
-      if (
-        !document.documentElement.classList.contains('sni-watermark-active') ||
-        !watermarkEl ||
-        !document.body.contains(watermarkEl) ||
-        watermarkEl.style.display === 'none' ||
-        watermarkEl.style.visibility === 'hidden' ||
-        watermarkEl.style.opacity === '0'
-      ) {
-        ensureWatermarkNode();
-      }
-    });
-    watermarkObserver.observe(document.body, {
-      childList: true,
-      attributes: false,
-      subtree: false,
-    });
-    if (watermarkEl && watermarkEl !== observedWatermarkEl) {
-      observedWatermarkEl = watermarkEl;
-      watermarkObserver.observe(watermarkEl, { attributes: true });
-    }
+    // Silent mode: no visible watermark node to observe
   }
 
   function applyBodyProtectionClass() {
@@ -381,16 +150,8 @@
     attachWatermarkGuard();
   }
 
-  function showToast(msg) {
-    ensureOverlayNodes();
-    if (toastEl && toastTextEl) {
-      toastTextEl.textContent = msg || 'PROHIBITED — Action Not Allowed on SNI.';
-      toastEl.classList.add('sni-toast-visible');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(function () {
-        if (toastEl) toastEl.classList.remove('sni-toast-visible');
-      }, 2800);
-    }
+  function showToast() {
+    // Silent background protection: block actions without showing any toast UI
   }
 
   function engageCurtain(title, msg, holdMs) {
@@ -703,14 +464,8 @@
     setUser: function (info) {
       if (info && typeof info === 'object') {
         isAdmin = Boolean(info.isAdmin);
-        currentUserMeta = {
-          email: String(info.email || '').trim(),
-          displayName: String(info.displayName || '').trim(),
-          uid: String(info.uid || '').trim(),
-        };
       } else {
         isAdmin = false;
-        currentUserMeta = { email: '', displayName: '', uid: '' };
       }
       applyBodyProtectionClass();
       if (isAdmin && Date.now() >= holdUntil) {

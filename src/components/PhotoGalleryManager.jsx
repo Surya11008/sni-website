@@ -30,16 +30,240 @@ import {
   Link as LinkIcon,
   Loader2,
   Check,
-  Folder,
   FolderPlus,
-  FolderOpen,
   Calendar,
-  Layers,
   QrCode,
 } from 'lucide-react';
 import FullscreenPhotoLightbox from './FullscreenPhotoLightbox';
 import GalleryShareModal from './GalleryShareModal';
 import { getExplicitPhotoTitle } from '../utils/galleryHelpers';
+
+function isVideoMediaUrl(url = '') {
+  if (!url || typeof url !== 'string') return false;
+  return (
+    url.startsWith('data:video/') ||
+    url.includes('sni_type=video') ||
+    /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)(\?.*)?$/i.test(url)
+  );
+}
+
+/**
+ * Cute single-photo-sized Album Card that automatically slides through all photos
+ * inside the album with a buttery-soft 0.6s slide + crossfade transition.
+ */
+function AutoSlidingAlbumCard({
+  album,
+  index = 0,
+  isAdmin = false,
+  isTelugu = false,
+  onOpenAlbum,
+  onShareAlbum,
+  onAddToAlbum,
+  onDeleteAlbum,
+  className = '',
+}) {
+  const photos = album?.photos || [];
+  const count = photos.length;
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [prevIdx, setPrevIdx] = useState(null);
+  const [isHovered, setIsHovered] = useState(false);
+
+  const safeIdx = count > 0 ? activeIdx % count : 0;
+  const currentPhoto = photos[safeIdx];
+  const prevPhoto = prevIdx !== null && prevIdx !== safeIdx ? photos[prevIdx % count] : null;
+
+  useEffect(() => {
+    if (count <= 1) return undefined;
+    let intervalId = null;
+    const staggerMs = (index % 4) * 450;
+    const startTimer = setTimeout(() => {
+      intervalId = setInterval(() => {
+        if (document.hidden) return;
+        setActiveIdx((curr) => {
+          setPrevIdx(curr);
+          return (curr + 1) % count;
+        });
+      }, 2800);
+    }, staggerMs);
+
+    return () => {
+      clearTimeout(startTimer);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [count, index]);
+
+  // Clear previous slide layer after the 0.6s transition completes
+  useEffect(() => {
+    if (prevIdx === null) return undefined;
+    const timer = setTimeout(() => setPrevIdx(null), 650);
+    return () => clearTimeout(timer);
+  }, [prevIdx, safeIdx]);
+
+  if (!currentPhoto) return null;
+
+  const dotCount = Math.min(count, 6);
+  const activeDot = count <= 6 ? safeIdx : Math.round((safeIdx / (count - 1)) * (dotCount - 1));
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpenAlbum(album)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpenAlbum(album);
+        }
+      }}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onContextMenu={(e) => {
+        if (!isAdmin) e.preventDefault();
+      }}
+      className={`group relative aspect-[16/10] rounded-[26px] overflow-hidden bg-slate-100 border border-slate-200/80 shadow-[0_10px_30px_-14px_rgba(15,41,74,0.22)] hover:shadow-[0_20px_45px_-16px_rgba(15,41,74,0.32)] hover:-translate-y-1 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C59B27] ${className}`}
+      aria-label={`Open ${album.title} album (${count} photos)`}
+    >
+      {/* Outgoing photo (glides softly left & fades in 0.6s) */}
+      {prevPhoto && (
+        <div
+          key={`prev-${prevPhoto.id}-${safeIdx}`}
+          className="absolute inset-0 transition-all duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] -translate-x-8 opacity-0 scale-[0.985] pointer-events-none"
+        >
+          {isVideoMediaUrl(prevPhoto.imageUrl) ? (
+            <video
+              src={prevPhoto.imageUrl}
+              className="w-full h-full object-cover"
+              muted
+              playsInline
+            />
+          ) : (
+            <img
+              src={upgradeToFullHdUrl(prevPhoto.imageUrl, 1600)}
+              alt=""
+              draggable={false}
+              className="w-full h-full object-cover pointer-events-none select-none"
+            />
+          )}
+        </div>
+      )}
+
+      {/* Active photo (glides softly in from right with 0.6s curve) */}
+      <div
+        key={`curr-${currentPhoto.id}-${safeIdx}`}
+        className={`absolute inset-0 ${prevPhoto ? 'sni-slide-in-right' : ''}`}
+      >
+        {isVideoMediaUrl(currentPhoto.imageUrl) ? (
+          <video
+            src={currentPhoto.imageUrl}
+            className={`w-full h-full object-cover transition-transform duration-[2800ms] ease-out ${
+              isHovered ? 'scale-[1.06]' : 'scale-[1.02]'
+            }`}
+            muted
+            playsInline
+            autoPlay
+            loop
+          />
+        ) : (
+          <img
+            src={upgradeToFullHdUrl(currentPhoto.imageUrl, 1600)}
+            alt={getExplicitPhotoTitle(currentPhoto, isTelugu) || album.title || 'Album Photo'}
+            draggable={false}
+            className={`w-full h-full object-cover pointer-events-none select-none transition-transform duration-[2800ms] ease-out ${
+              isHovered ? 'scale-[1.06]' : 'scale-[1.015]'
+            }`}
+            loading="eager"
+          />
+        )}
+      </div>
+
+      {/* Soft warm gradient scrim for cute minimal caption readability */}
+      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-[#071B3B]/75 via-[#071B3B]/25 to-transparent pointer-events-none" />
+
+      {/* Minimal Top-Left Photo Counter Pill */}
+      <div className="absolute top-3 left-3 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/88 backdrop-blur-md text-[#0F294A] text-[11px] font-bold shadow-sm border border-white/60">
+        <ImageIcon className="w-3 h-3 text-[#9A6B16]" />
+        <span>
+          {safeIdx + 1} / {count}
+        </span>
+      </div>
+
+      {/* Admin Hover Controls */}
+      {isAdmin && (
+        <div
+          className="absolute top-3 right-3 flex items-center gap-1.5 z-20 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition duration-300"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddToAlbum(album);
+            }}
+            className="p-1.5 rounded-full bg-white/92 hover:bg-white text-[#9A6B16] shadow-md backdrop-blur-md transition hover:scale-110 cursor-pointer"
+            title="Add more photos to album"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => onDeleteAlbum(album, e)}
+            className="p-1.5 rounded-full bg-white/92 hover:bg-white text-rose-600 shadow-md backdrop-blur-md transition hover:scale-110 cursor-pointer"
+            title="Delete album"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Bottom Album Label, Cute Dots & Subtle Share Pill */}
+      <div className="absolute inset-x-0 bottom-0 z-10 px-4 pb-3.5 pt-2 flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <h3
+            className={`text-white text-sm sm:text-base font-extrabold tracking-tight drop-shadow-sm truncate ${
+              isTelugu ? 'font-telugu' : ''
+            }`}
+          >
+            {album.title}
+          </h3>
+          {count > 1 && (
+            <div className="flex items-center gap-1.5 mt-1.5">
+              {Array.from({ length: dotCount }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 rounded-full transition-all duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    i === activeDot ? 'w-5 bg-[#F4B942]' : 'w-1.5 bg-white/55'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onShareAlbum(album);
+          }}
+          className="p-1.5 rounded-full bg-white/20 hover:bg-white/35 text-white backdrop-blur-md border border-white/25 transition shrink-0 cursor-pointer"
+          title="Share Album Link & QR"
+        >
+          <QrCode className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Ultra-subtle smooth auto-slide progress line along the bottom */}
+      {count > 1 && (
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20 overflow-hidden pointer-events-none">
+          <div
+            key={`bar-${safeIdx}`}
+            className="h-full bg-gradient-to-r from-[#F4B942] via-amber-200 to-[#F4B942] sni-album-progress"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function PhotoGalleryManager({
   targetPage = 'home',
@@ -97,6 +321,7 @@ export default function PhotoGalleryManager({
 
   // Active enlarged photo view in Lightbox
   const [previewPhotoIndex, setPreviewPhotoIndex] = useState(null);
+  const [lightboxPhotosOverride, setLightboxPhotosOverride] = useState(null);
 
   // Share Link & QR Modal state
   const [shareItem, setShareItem] = useState(null);
@@ -190,17 +415,35 @@ export default function PhotoGalleryManager({
     return Object.values(map);
   }, [photos]);
 
-  // Active selected album object
-  const activeAlbum = useMemo(() => {
-    if (selectedAlbumId === 'all') return null;
-    return albums.find((a) => a.id === selectedAlbumId) || null;
-  }, [albums, selectedAlbumId]);
-
   // Filtered photos based on album selection
   const displayedPhotos = useMemo(() => {
     if (selectedAlbumId === 'all') return photos;
     return photos.filter((p) => (p.albumId || p.albumTitle) === selectedAlbumId);
   }, [photos, selectedAlbumId]);
+
+  // Standalone photos that do not belong to any event album
+  const standalonePhotos = useMemo(() => {
+    return photos.filter((p) => !p.albumTitle);
+  }, [photos]);
+
+  // Unified showcase cards: each album is ONE auto-sliding photo-sized card, followed by any standalone photos
+  const galleryCards = useMemo(() => {
+    const cards = albums.map((album) => ({
+      type: 'album',
+      id: `album_${album.id}`,
+      album,
+    }));
+    standalonePhotos.forEach((photo) => {
+      cards.push({
+        type: 'photo',
+        id: `photo_${photo.id}`,
+        photo,
+      });
+    });
+    return cards;
+  }, [albums, standalonePhotos]);
+
+  const activeLightboxPhotos = lightboxPhotosOverride || displayedPhotos;
 
   // Check slider scroll position
   const checkSliderScroll = () => {
@@ -775,147 +1018,7 @@ export default function PhotoGalleryManager({
       </div>
 
       {/* ============================================================== */}
-      {/* 2. ALBUM HEADER & ALBUMS SELECTOR                               */}
-      {/* Displays directly underneath "Featured Photos & Visual Gallery" */}
-      {/* ============================================================== */}
-
-      {/* A. DEDICATED ACTIVE ALBUM HEADER BANNER */}
-      {activeAlbum && (
-        <div className="mb-6 p-5 sm:p-6 rounded-3xl bg-white text-slate-900 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in fade-in duration-200">
-          <div className="space-y-1.5 flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-[#92400E] border border-amber-200 font-bold text-[10px] uppercase tracking-wider flex items-center gap-1">
-                <FolderOpen className="w-3 h-3 text-[#9A6B16]" />
-                <span>Event Album</span>
-              </span>
-              {activeAlbum.date && (
-                <span className="text-xs text-slate-600 flex items-center gap-1 font-semibold">
-                  <Calendar className="w-3 h-3 text-[#9A6B16]" />
-                  <span>{activeAlbum.date}</span>
-                </span>
-              )}
-              <span className="text-xs text-slate-600 font-semibold bg-slate-100 px-2.5 py-0.5 rounded-full">
-                {activeAlbum.photos.length} {activeAlbum.photos.length === 1 ? 'Photo' : 'Photos'}
-              </span>
-            </div>
-
-            <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-[#0F294A] tracking-tight font-serif truncate">
-              {activeAlbum.title}
-            </h3>
-
-            {activeAlbum.desc && (
-              <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 max-w-3xl leading-relaxed">
-                {activeAlbum.desc}
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setShareItem({ type: 'album', album: activeAlbum, targetPage })}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-200 font-bold text-xs uppercase tracking-wider transition cursor-pointer"
-              title="Share Album Link & QR Code"
-            >
-              <QrCode className="w-3.5 h-3.5 text-[#9A6B16]" />
-              <span>Link & QR</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setViewingAlbum(activeAlbum)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span>{isTelugu ? 'ఆల్బమ్ తెరవండి' : 'Open Album View'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedAlbumId('all')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs border border-slate-200 transition cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>{isTelugu ? 'అన్ని ఫొటోలు' : 'View All Photos'}</span>
-            </button>
-
-            {isAdmin && (
-              <div className="flex items-center gap-1.5 ml-1">
-                <button
-                  type="button"
-                  onClick={() => handleOpenAdd('album', activeAlbum)}
-                  className="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-[#9A6B16] border border-amber-200 transition cursor-pointer"
-                  title="Add more photos to this album"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => handleDeleteAlbum(activeAlbum, e)}
-                  className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition cursor-pointer"
-                  title="Delete Album"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* B. HORIZONTAL ALBUMS NAVIGATION TABS */}
-      <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-3 mb-6 border-b border-slate-200 text-xs">
-        <button
-          type="button"
-          onClick={() => setSelectedAlbumId('all')}
-          className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer border flex items-center gap-1.5 ${
-            selectedAlbumId === 'all'
-              ? 'bg-[#0F294A] text-white border-[#0F294A] shadow-xs'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-          }`}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          <span>{isTelugu ? `అన్ని ఫొటోలు (${photos.length})` : `All Photos (${photos.length})`}</span>
-        </button>
-
-        {albums.map((album) => {
-          const isSelected = selectedAlbumId === album.id;
-          return (
-            <button
-              key={album.id}
-              type="button"
-              onClick={() => setSelectedAlbumId(isSelected ? 'all' : album.id)}
-              className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer border flex items-center gap-1.5 ${
-                isSelected
-                  ? 'bg-[#0F294A] text-white border-[#0F294A] shadow-xs ring-2 ring-amber-400/40'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-              }`}
-            >
-              <Folder className={`w-3.5 h-3.5 ${isSelected ? 'text-[#F4B942]' : 'text-[#9A6B16]'}`} />
-              <span>{album.title}</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
-                isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
-              }`}>
-                {album.photos.length}
-              </span>
-            </button>
-          );
-        })}
-
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => handleOpenAdd('album')}
-            className="px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition cursor-pointer border border-dashed border-amber-300 bg-amber-50/70 hover:bg-amber-100/80 text-[#92400E] flex items-center gap-1.5 ml-auto"
-          >
-            <FolderPlus className="w-3.5 h-3.5 text-[#9A6B16]" />
-            <span>{isTelugu ? 'ఈవెంట్ ఆల్బమ్' : 'Create Event Album'}</span>
-          </button>
-        )}
-      </div>
-
-      {/* ============================================================== */}
-      {/* 3. ADMIN ADD / EDIT FORM MODAL                                  */}
+      {/* 2. ADMIN ADD / EDIT FORM MODAL                                  */}
       {/* ============================================================== */}
       {isFormOpen && (
         <div className="mb-10 p-6 rounded-3xl bg-white border border-[#C59B27]/40 shadow-xl animate-in fade-in duration-200">
@@ -1445,67 +1548,94 @@ export default function PhotoGalleryManager({
       )}
 
       {/* ============================================================== */}
-      {/* 4. GALLERY SHOWCASE (Slider View or Grid View)                  */}
+      {/* 4. GALLERY SHOWCASE (Auto-Sliding Album Cards)                  */}
       {/* ============================================================== */}
-      {displayedPhotos.length === 0 ? (
+      {galleryCards.length === 0 ? (
         <div className="text-center py-12 px-4 rounded-3xl bg-white border border-dashed border-slate-300 shadow-2xs">
           <ImageIcon className="w-10 h-10 text-slate-300 mx-auto mb-2" />
           <p className="text-xs text-slate-500 font-medium">
-            {selectedAlbumId !== 'all'
-              ? 'No photos in this album yet.'
-              : isAdmin
+            {isAdmin
               ? 'No photos uploaded yet for this page. Click "Event Album" or "Add Photo" to showcase photos here.'
               : 'Visual highlights will appear here soon.'}
           </p>
         </div>
       ) : viewMode === 'slider' ? (
-        /* SLIDER VIEW */
+        /* AUTO-SLIDING ALBUM CARDS SHOWCASE */
         <div className="relative group/slider">
-          {canScrollLeft && (
+          {galleryCards.length > 1 && canScrollLeft && (
             <button
               type="button"
               onClick={() => handleScrollSlider(-1)}
-              className="absolute -left-3 sm:-left-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/95 hover:bg-white text-[#071B3B] flex items-center justify-center shadow-xl border border-slate-200 transition hover:scale-110 active:scale-95 cursor-pointer"
+              className="absolute -left-2 sm:-left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#071B3B] flex items-center justify-center shadow-lg border border-slate-200/80 transition hover:scale-110 active:scale-95 cursor-pointer"
               title="Slide Left"
             >
-              <ChevronLeft className="w-6 h-6" />
+              <ChevronLeft className="w-5 h-5" />
             </button>
           )}
 
-          {canScrollRight && (
+          {galleryCards.length > 1 && canScrollRight && (
             <button
               type="button"
               onClick={() => handleScrollSlider(1)}
-              className="absolute -right-3 sm:-right-5 top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-white/95 hover:bg-white text-[#071B3B] flex items-center justify-center shadow-xl border border-slate-200 transition hover:scale-110 active:scale-95 cursor-pointer"
+              className="absolute -right-2 sm:-right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-white/95 hover:bg-white text-[#071B3B] flex items-center justify-center shadow-lg border border-slate-200/80 transition hover:scale-110 active:scale-95 cursor-pointer"
               title="Slide Right"
             >
-              <ChevronRight className="w-6 h-6" />
+              <ChevronRight className="w-5 h-5" />
             </button>
           )}
 
           <div
             ref={sliderRef}
             onScroll={checkSliderScroll}
-            className="flex items-center gap-3.5 sm:gap-4 overflow-x-auto scrollbar-none scroll-smooth pb-3 px-0.5"
+            className={`flex items-stretch gap-5 overflow-x-auto scrollbar-none scroll-smooth py-2 px-0.5 ${
+              galleryCards.length === 1 ? 'justify-center sm:justify-start' : ''
+            }`}
           >
-            {displayedPhotos.map((photo, idx) => {
+            {galleryCards.map((card, cardIdx) => {
+              const cardSizeClass =
+                galleryCards.length === 1
+                  ? 'w-full max-w-[540px]'
+                  : 'w-[86vw] sm:w-[390px] md:w-[440px] shrink-0';
+
+              if (card.type === 'album') {
+                return (
+                  <AutoSlidingAlbumCard
+                    key={card.id}
+                    album={card.album}
+                    index={cardIdx}
+                    isAdmin={isAdmin}
+                    isTelugu={isTelugu}
+                    onOpenAlbum={(album) => setViewingAlbum(album)}
+                    onShareAlbum={(album) => setShareItem({ type: 'album', album, targetPage })}
+                    onAddToAlbum={(album) => handleOpenAdd('album', album)}
+                    onDeleteAlbum={handleDeleteAlbum}
+                    className={cardSizeClass}
+                  />
+                );
+              }
+
+              const photo = card.photo;
               const explicitTitle = getExplicitPhotoTitle(photo, isTelugu);
-              const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1920);
+              const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1600);
               const isVideo = isVideoUrl(photo.imageUrl);
 
               return (
                 <div
-                  key={photo.id}
-                  onClick={() => setPreviewPhotoIndex(idx)}
+                  key={card.id}
+                  onClick={() => {
+                    const idx = standalonePhotos.findIndex((p) => p.id === photo.id);
+                    setLightboxPhotosOverride(standalonePhotos);
+                    setPreviewPhotoIndex(idx >= 0 ? idx : 0);
+                  }}
                   onContextMenu={(e) => {
                     if (!isAdmin) e.preventDefault();
                   }}
-                  className="group relative rounded-2xl overflow-hidden bg-slate-900/5 border border-slate-200/80 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer shrink-0 h-52 sm:h-64 md:h-72"
+                  className={`group relative aspect-[16/10] rounded-[26px] overflow-hidden bg-slate-100 border border-slate-200/80 shadow-[0_10px_30px_-14px_rgba(15,41,74,0.22)] hover:shadow-[0_20px_45px_-16px_rgba(15,41,74,0.32)] hover:-translate-y-1 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${cardSizeClass}`}
                 >
                   {isVideo ? (
                     <video
                       src={photo.imageUrl}
-                      className="h-full w-auto max-w-[85vw] object-cover block"
+                      className="w-full h-full object-cover block"
                       muted
                       playsInline
                     />
@@ -1514,19 +1644,18 @@ export default function PhotoGalleryManager({
                       src={fullHdSrc}
                       alt={explicitTitle || 'Gallery Photo'}
                       draggable={false}
-                      className="h-full w-auto max-w-[85vw] object-cover block group-hover:scale-[1.03] transition-transform duration-500 ease-out pointer-events-none select-none"
+                      className="w-full h-full object-cover block group-hover:scale-[1.05] transition-transform duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none select-none"
                       loading="lazy"
                     />
                   )}
 
-                  {/* Subtle Bottom-Right Share & QR Pill */}
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setShareItem({ type: 'photo', photo, targetPage });
                     }}
-                    className="absolute bottom-2.5 right-2.5 z-10 p-1.5 rounded-full bg-black/55 hover:bg-black/85 text-white shadow-md backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                    className="absolute bottom-3 right-3 z-10 p-1.5 rounded-full bg-black/50 hover:bg-black/80 text-white shadow-md backdrop-blur-md opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
                     title="Share Photo Link & QR"
                   >
                     <QrCode className="w-3.5 h-3.5" />
@@ -1534,19 +1663,19 @@ export default function PhotoGalleryManager({
 
                   {isAdmin && (
                     <div
-                      className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
+                      className="absolute top-3 right-3 flex items-center gap-1.5 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
                         onClick={(e) => handleOpenEdit(photo, e)}
-                        className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-amber-700 shadow-md backdrop-blur-xs transition hover:scale-110 cursor-pointer"
+                        className="p-1.5 rounded-full bg-white/92 hover:bg-white text-amber-700 shadow-md backdrop-blur-md transition hover:scale-110 cursor-pointer"
                         title="Edit Photo"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={(e) => handleDelete(photo.id, e)}
-                        className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-rose-600 shadow-md backdrop-blur-xs transition hover:scale-110 cursor-pointer"
+                        className="p-1.5 rounded-full bg-white/92 hover:bg-white text-rose-600 shadow-md backdrop-blur-md transition hover:scale-110 cursor-pointer"
                         title="Delete Photo"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1559,26 +1688,48 @@ export default function PhotoGalleryManager({
           </div>
         </div>
       ) : (
-        /* RESPONSIVE PURE GALLERY MASONRY GRID VIEW */
-        <div className="columns-2 sm:columns-3 md:columns-4 lg:columns-5 gap-3 sm:gap-4 space-y-3 sm:space-y-4">
-          {displayedPhotos.map((photo, idx) => {
+        /* RESPONSIVE GRID VIEW OF ALBUM & PHOTO CARDS */
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {galleryCards.map((card, cardIdx) => {
+            if (card.type === 'album') {
+              return (
+                <AutoSlidingAlbumCard
+                  key={card.id}
+                  album={card.album}
+                  index={cardIdx}
+                  isAdmin={isAdmin}
+                  isTelugu={isTelugu}
+                  onOpenAlbum={(album) => setViewingAlbum(album)}
+                  onShareAlbum={(album) => setShareItem({ type: 'album', album, targetPage })}
+                  onAddToAlbum={(album) => handleOpenAdd('album', album)}
+                  onDeleteAlbum={handleDeleteAlbum}
+                  className="w-full"
+                />
+              );
+            }
+
+            const photo = card.photo;
             const explicitTitle = getExplicitPhotoTitle(photo, isTelugu);
-            const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1920);
+            const fullHdSrc = upgradeToFullHdUrl(photo.imageUrl, 1600);
             const isVideo = isVideoUrl(photo.imageUrl);
 
             return (
               <div
-                key={photo.id}
-                onClick={() => setPreviewPhotoIndex(idx)}
+                key={card.id}
+                onClick={() => {
+                  const idx = standalonePhotos.findIndex((p) => p.id === photo.id);
+                  setLightboxPhotosOverride(standalonePhotos);
+                  setPreviewPhotoIndex(idx >= 0 ? idx : 0);
+                }}
                 onContextMenu={(e) => {
                   if (!isAdmin) e.preventDefault();
                 }}
-                className="group relative rounded-2xl overflow-hidden bg-slate-900/5 border border-slate-200/80 shadow-xs hover:shadow-xl transition-all duration-300 cursor-pointer break-inside-avoid mb-3 sm:mb-4"
+                className="group relative aspect-[16/10] rounded-[26px] overflow-hidden bg-slate-100 border border-slate-200/80 shadow-[0_10px_30px_-14px_rgba(15,41,74,0.22)] hover:shadow-[0_20px_45px_-16px_rgba(15,41,74,0.32)] hover:-translate-y-1 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
               >
                 {isVideo ? (
                   <video
                     src={photo.imageUrl}
-                    className="w-full h-auto block"
+                    className="w-full h-full object-cover block"
                     muted
                     playsInline
                   />
@@ -1587,19 +1738,18 @@ export default function PhotoGalleryManager({
                     src={fullHdSrc}
                     alt={explicitTitle || 'Gallery Photo'}
                     draggable={false}
-                    className="w-full h-auto block group-hover:scale-[1.03] transition-transform duration-500 ease-out pointer-events-none select-none"
+                    className="w-full h-full object-cover block group-hover:scale-[1.05] transition-transform duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none select-none"
                     loading="lazy"
                   />
                 )}
 
-                {/* Subtle Bottom-Right Share & QR Pill */}
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setShareItem({ type: 'photo', photo, targetPage });
                   }}
-                  className="absolute bottom-2.5 right-2.5 z-10 p-1.5 rounded-full bg-black/55 hover:bg-black/85 text-white shadow-md backdrop-blur-xs opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                  className="absolute bottom-3 right-3 z-10 p-1.5 rounded-full bg-black/50 hover:bg-black/80 text-white shadow-md backdrop-blur-md opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
                   title="Share Photo Link & QR"
                 >
                   <QrCode className="w-3.5 h-3.5" />
@@ -1607,19 +1757,19 @@ export default function PhotoGalleryManager({
 
                 {isAdmin && (
                   <div
-                    className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
+                    className="absolute top-3 right-3 flex items-center gap-1.5 z-10 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
                       onClick={(e) => handleOpenEdit(photo, e)}
-                      className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-amber-700 shadow-md backdrop-blur-xs transition hover:scale-110 cursor-pointer"
+                      className="p-1.5 rounded-full bg-white/92 hover:bg-white text-amber-700 shadow-md backdrop-blur-md transition hover:scale-110 cursor-pointer"
                       title="Edit Photo"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={(e) => handleDelete(photo.id, e)}
-                      className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-rose-600 shadow-md backdrop-blur-xs transition hover:scale-110 cursor-pointer"
+                      className="p-1.5 rounded-full bg-white/92 hover:bg-white text-rose-600 shadow-md backdrop-blur-md transition hover:scale-110 cursor-pointer"
                       title="Delete Photo"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1636,14 +1786,20 @@ export default function PhotoGalleryManager({
       {/* 5. INTERACTIVE ALBUM SHOWCASE MODAL                            */}
       {/* ============================================================== */}
       {viewingAlbum && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl w-full max-w-6xl max-h-[92vh] overflow-hidden shadow-2xl flex flex-col border border-slate-200">
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-6"
+          onClick={() => setViewingAlbum(null)}
+        >
+          <div
+            className="sni-modal-pop bg-white rounded-[28px] w-full max-w-6xl max-h-[92vh] overflow-hidden shadow-2xl flex flex-col border border-slate-200/80"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* Modal Top Header */}
-            <div className="p-4 sm:p-6 bg-slate-50 text-slate-900 flex items-center justify-between gap-3 border-b border-slate-200">
+            <div className="p-4 sm:p-6 bg-slate-50/90 text-slate-900 flex items-center justify-between gap-3 border-b border-slate-200/80">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-[#92400E] border border-amber-200 font-bold text-[10px] uppercase tracking-wider">
-                    Event Photo Album
+                    {viewingAlbum.photos.length} Photos
                   </span>
                   {viewingAlbum.date && (
                     <span className="text-xs text-slate-600 font-semibold flex items-center gap-1">
@@ -1651,9 +1807,6 @@ export default function PhotoGalleryManager({
                       <span>{viewingAlbum.date}</span>
                     </span>
                   )}
-                  <span className="text-xs text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full font-semibold">
-                    {viewingAlbum.photos.length} Photos
-                  </span>
                 </div>
                 <h3 className="text-lg sm:text-3xl font-black text-[#0F294A] font-serif truncate">
                   {viewingAlbum.title}
@@ -1678,15 +1831,13 @@ export default function PhotoGalleryManager({
                 <button
                   type="button"
                   onClick={() => {
-                    const firstIdx = displayedPhotos.findIndex(
-                      (p) => (p.albumId || p.albumTitle) === viewingAlbum.id
-                    );
-                    setPreviewPhotoIndex(firstIdx >= 0 ? firstIdx : 0);
+                    setLightboxPhotosOverride(viewingAlbum.photos);
+                    setPreviewPhotoIndex(0);
                   }}
                   className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider transition shadow-xs cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Full Screen</span>
+                  <span className="hidden sm:inline">Slide View</span>
                 </button>
                 <button
                   type="button"
@@ -1700,21 +1851,21 @@ export default function PhotoGalleryManager({
             </div>
 
             {/* Pure Photo Grid inside Album */}
-            <div className="p-3 sm:p-6 overflow-y-auto max-h-[75vh] bg-slate-50">
-              <div className="columns-2 sm:columns-3 md:columns-4 lg:columns-5 gap-3 space-y-3">
-                {viewingAlbum.photos.map((photo) => {
+            <div className="p-3 sm:p-6 overflow-y-auto max-h-[75vh] bg-slate-50/70">
+              <div className="columns-2 sm:columns-3 md:columns-4 lg:columns-5 gap-3 sm:gap-4 space-y-3 sm:space-y-4">
+                {viewingAlbum.photos.map((photo, idx) => {
                   const explicitTitle = getExplicitPhotoTitle(photo, isTelugu);
                   return (
                     <div
                       key={photo.id}
                       onClick={() => {
-                        const idx = displayedPhotos.findIndex((item) => item.id === photo.id);
-                        setPreviewPhotoIndex(idx >= 0 ? idx : 0);
+                        setLightboxPhotosOverride(viewingAlbum.photos);
+                        setPreviewPhotoIndex(idx);
                       }}
                       onContextMenu={(e) => {
                         if (!isAdmin) e.preventDefault();
                       }}
-                      className="group relative rounded-2xl overflow-hidden bg-slate-900/5 border border-slate-200/80 shadow-xs hover:shadow-lg transition cursor-pointer break-inside-avoid mb-3"
+                      className="group relative rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer break-inside-avoid mb-3 sm:mb-4"
                     >
                       {isVideoUrl(photo.imageUrl) ? (
                         <video
@@ -1728,7 +1879,7 @@ export default function PhotoGalleryManager({
                           src={upgradeToFullHdUrl(photo.imageUrl, 1920)}
                           alt={explicitTitle || 'Gallery Photo'}
                           draggable={false}
-                          className="w-full h-auto block group-hover:scale-[1.03] transition-transform duration-300 pointer-events-none select-none"
+                          className="w-full h-auto block group-hover:scale-[1.04] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none select-none"
                           loading="lazy"
                         />
                       )}
@@ -1756,10 +1907,13 @@ export default function PhotoGalleryManager({
       {/* 6. TRUE FULLSCREEN SWIPE & PINCH-ZOOM LIGHTBOX                 */}
       {/* ============================================================== */}
       <FullscreenPhotoLightbox
-        photos={displayedPhotos}
+        photos={activeLightboxPhotos}
         activeIndex={previewPhotoIndex}
         onChangeIndex={setPreviewPhotoIndex}
-        onClose={() => setPreviewPhotoIndex(null)}
+        onClose={() => {
+          setPreviewPhotoIndex(null);
+          setLightboxPhotosOverride(null);
+        }}
         onSharePhoto={(photo) => setShareItem({ type: 'photo', photo, targetPage })}
         onDownloadPhoto={handleDownloadPhoto}
         isAdmin={isAdmin}

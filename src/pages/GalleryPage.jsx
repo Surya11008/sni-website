@@ -18,7 +18,6 @@ import {
   ArrowLeft,
   Layers,
   Loader2,
-  ShieldCheck,
 } from 'lucide-react';
 
 function isVideoUrl(url = '') {
@@ -161,7 +160,7 @@ export default function GalleryPage() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] py-6 sm:py-10 px-3 sm:px-6 md:px-10 max-w-[1720px] mx-auto">
-      {/* Top Breadcrumb & Protection Badge */}
+      {/* Top Breadcrumb */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200">
         <div className="flex items-center gap-3">
           {currentUser ? (
@@ -184,11 +183,6 @@ export default function GalleryPage() {
             <ImageIcon className="w-4 h-4" />
             <span>{isTelugu ? 'దృశ్య చిత్రమాలిక' : 'SNI Visual Gallery'}</span>
           </div>
-        </div>
-
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-600">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#9A6B16]" />
-          <span>Protected Gallery View</span>
         </div>
       </div>
 

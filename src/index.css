@@ -275,3 +275,72 @@ html.sni-capture-locked #sni-sync-curtain {
     visibility: hidden !important;
   }
 }
+
+/* ===== Soft Gallery Auto-Slide & Lightbox Motion (0.6s buttery ease) ===== */
+@keyframes sniSlideInRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(42px, 0, 0) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sniSlideInLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-42px, 0, 0) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sniAlbumProgress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes sniModalPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.sni-slide-in-right {
+  animation: sniSlideInRight 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sni-slide-in-left {
+  animation: sniSlideInLeft 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sni-album-progress {
+  transform-origin: left center;
+  animation: sniAlbumProgress 2.8s linear both;
+}
+
+.sni-modal-pop {
+  animation: sniModalPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sni-slide-in-right,
+  .sni-slide-in-left,
+  .sni-album-progress,
+  .sni-modal-pop {
+    animation: none !important;
+  }
+}

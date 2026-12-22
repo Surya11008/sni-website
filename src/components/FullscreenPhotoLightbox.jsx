@@ -52,8 +52,18 @@ export default function FullscreenPhotoLightbox({
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const [isInteracting, setIsInteracting] = useState(false);
   const [trackedIndex, setTrackedIndex] = useState(activeIndex);
+  const [slideDir, setSlideDir] = useState(0); // 1 = next (from right), -1 = prev (from left)
 
   if (trackedIndex !== activeIndex) {
+    if (trackedIndex !== null && activeIndex !== null && photos.length > 1) {
+      const isWrapNext = trackedIndex === photos.length - 1 && activeIndex === 0;
+      const isWrapPrev = trackedIndex === 0 && activeIndex === photos.length - 1;
+      if (isWrapNext) setSlideDir(1);
+      else if (isWrapPrev) setSlideDir(-1);
+      else setSlideDir(activeIndex > trackedIndex ? 1 : -1);
+    } else {
+      setSlideDir(0);
+    }
     setTrackedIndex(activeIndex);
     setScale(1);
     setPan({ x: 0, y: 0 });
@@ -539,7 +549,9 @@ export default function FullscreenPhotoLightbox({
               src={upgradeToFullHdUrl(currentPhoto.imageUrl, 2560)}
               alt={explicitTitle || 'Gallery Photo'}
               draggable={false}
-              className="w-full h-full max-w-full max-h-full object-contain pointer-events-none select-none"
+              className={`w-full h-full max-w-full max-h-full object-contain pointer-events-none select-none ${
+                slideDir === 1 ? 'sni-slide-in-right' : slideDir === -1 ? 'sni-slide-in-left' : ''
+              }`}
             />
           )}
         </div>
