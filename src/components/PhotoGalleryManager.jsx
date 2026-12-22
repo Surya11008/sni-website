@@ -64,26 +64,26 @@ function AutoSlidingAlbumCard({
 }) {
   const photos = album?.photos || [];
   const count = photos.length;
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [prevIdx, setPrevIdx] = useState(null);
-  const [isHovered, setIsHovered] = useState(false);
+  // Append first photo at the end so looping last -> first glides forward seamlessly with zero rewind/flash
+  const trackPhotos = useMemo(() => (count > 1 ? [...photos, photos[0]] : photos), [photos, count]);
 
-  const safeIdx = count > 0 ? activeIdx % count : 0;
-  const currentPhoto = photos[safeIdx];
-  const prevPhoto = prevIdx !== null && prevIdx !== safeIdx ? photos[prevIdx % count] : null;
+  const [trackIndex, setTrackIndex] = useState(0);
+  const [withTransition, setWithTransition] = useState(true);
+  const [isHovered, setIsHovered] = useState(false);
+  const resetTimerRef = useRef(null);
+
+  const safeIdx = count > 0 ? trackIndex % count : 0;
 
   useEffect(() => {
     if (count <= 1) return undefined;
     let intervalId = null;
-    const staggerMs = (index % 4) * 450;
+    const staggerMs = (index % 4) * 200;
     const startTimer = setTimeout(() => {
       intervalId = setInterval(() => {
         if (document.hidden) return;
-        setActiveIdx((curr) => {
-          setPrevIdx(curr);
-          return (curr + 1) % count;
-        });
-      }, 2800);
+        setWithTransition(true);
+        setTrackIndex((curr) => (curr >= count ? count : curr + 1));
+      }, 1000);
     }, staggerMs);
 
     return () => {
@@ -92,14 +92,24 @@ function AutoSlidingAlbumCard({
     };
   }, [count, index]);
 
-  // Clear previous slide layer after the 0.6s transition completes
+  // After sliding onto the cloned first slide (index === count), silently snap back to 0 without transition
   useEffect(() => {
-    if (prevIdx === null) return undefined;
-    const timer = setTimeout(() => setPrevIdx(null), 650);
-    return () => clearTimeout(timer);
-  }, [prevIdx, safeIdx]);
+    if (count <= 1 || trackIndex !== count) return undefined;
+    resetTimerRef.current = setTimeout(() => {
+      setWithTransition(false);
+      setTrackIndex(0);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setWithTransition(true);
+        });
+      });
+    }, 660);
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    };
+  }, [trackIndex, count]);
 
-  if (!currentPhoto) return null;
+  if (count === 0) return null;
 
   const dotCount = Math.min(count, 6);
   const activeDot = count <= 6 ? safeIdx : Math.round((safeIdx / (count - 1)) * (dotCount - 1));
@@ -123,57 +133,42 @@ function AutoSlidingAlbumCard({
       className={`group relative aspect-[16/10] rounded-[26px] overflow-hidden bg-slate-100 border border-slate-200/80 shadow-[0_10px_30px_-14px_rgba(15,41,74,0.22)] hover:shadow-[0_20px_45px_-16px_rgba(15,41,74,0.32)] hover:-translate-y-1 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C59B27] ${className}`}
       aria-label={`Open ${album.title} album (${count} photos)`}
     >
-      {/* Outgoing photo (glides softly left & fades in 0.6s) */}
-      {prevPhoto && (
-        <div
-          key={`prev-${prevPhoto.id}-${safeIdx}`}
-          className="absolute inset-0 transition-all duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] -translate-x-8 opacity-0 scale-[0.985] pointer-events-none"
-        >
-          {isVideoMediaUrl(prevPhoto.imageUrl) ? (
-            <video
-              src={prevPhoto.imageUrl}
-              className="w-full h-full object-cover"
-              muted
-              playsInline
-            />
-          ) : (
-            <img
-              src={upgradeToFullHdUrl(prevPhoto.imageUrl, 1600)}
-              alt=""
-              draggable={false}
-              className="w-full h-full object-cover pointer-events-none select-none"
-            />
-          )}
-        </div>
-      )}
-
-      {/* Active photo (glides softly in from right with 0.6s curve) */}
+      {/* Seamless horizontal side-scroll track (zero flash, zero opacity blink) */}
       <div
-        key={`curr-${currentPhoto.id}-${safeIdx}`}
-        className={`absolute inset-0 ${prevPhoto ? 'sni-slide-in-right' : ''}`}
+        style={{
+          transform: `translate3d(-${trackIndex * 100}%, 0, 0)`,
+          transition: withTransition ? 'transform 0.65s cubic-bezier(0.25, 0.9, 0.3, 1)' : 'none',
+          willChange: 'transform',
+        }}
+        className="flex h-full w-full"
       >
-        {isVideoMediaUrl(currentPhoto.imageUrl) ? (
-          <video
-            src={currentPhoto.imageUrl}
-            className={`w-full h-full object-cover transition-transform duration-[2800ms] ease-out ${
-              isHovered ? 'scale-[1.06]' : 'scale-[1.02]'
-            }`}
-            muted
-            playsInline
-            autoPlay
-            loop
-          />
-        ) : (
-          <img
-            src={upgradeToFullHdUrl(currentPhoto.imageUrl, 1600)}
-            alt={getExplicitPhotoTitle(currentPhoto, isTelugu) || album.title || 'Album Photo'}
-            draggable={false}
-            className={`w-full h-full object-cover pointer-events-none select-none transition-transform duration-[2800ms] ease-out ${
-              isHovered ? 'scale-[1.06]' : 'scale-[1.015]'
-            }`}
-            loading="eager"
-          />
-        )}
+        {trackPhotos.map((photo, idx) => (
+          <div key={`${photo.id || idx}-${idx}`} className="w-full h-full shrink-0 relative overflow-hidden">
+            {isVideoMediaUrl(photo.imageUrl) ? (
+              <video
+                src={photo.imageUrl}
+                className={`w-full h-full object-cover transition-transform duration-500 ease-out ${
+                  isHovered ? 'scale-[1.04]' : 'scale-100'
+                }`}
+                muted
+                playsInline
+                autoPlay
+                loop
+              />
+            ) : (
+              <img
+                src={upgradeToFullHdUrl(photo.imageUrl, 1600)}
+                alt={idx < count ? getExplicitPhotoTitle(photo, isTelugu) || album.title || 'Album Photo' : ''}
+                draggable={false}
+                loading="eager"
+                decoding="async"
+                className={`w-full h-full object-cover pointer-events-none select-none transition-transform duration-500 ease-out ${
+                  isHovered ? 'scale-[1.04]' : 'scale-100'
+                }`}
+              />
+            )}
+          </div>
+        ))}
       </div>
 
       {/* Soft warm gradient scrim for cute minimal caption readability */}
@@ -230,7 +225,7 @@ function AutoSlidingAlbumCard({
               {Array.from({ length: dotCount }).map((_, i) => (
                 <span
                   key={i}
-                  className={`h-1.5 rounded-full transition-all duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  className={`h-1.5 rounded-full transition-all duration-500 ease-[cubic-bezier(0.25,0.9,0.3,1)] ${
                     i === activeDot ? 'w-5 bg-[#F4B942]' : 'w-1.5 bg-white/55'
                   }`}
                 />

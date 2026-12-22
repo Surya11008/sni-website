@@ -329,7 +329,7 @@ html.sni-capture-locked #sni-sync-curtain {
 
 .sni-album-progress {
   transform-origin: left center;
-  animation: sniAlbumProgress 2.8s linear both;
+  animation: sniAlbumProgress 1s linear both;
 }
 
 .sni-modal-pop {
