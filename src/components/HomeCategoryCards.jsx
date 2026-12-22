@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
-import { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon } from '../config/ecosystemApps';
+import { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon, DaysIcon, PbclIcon } from '../config/ecosystemApps';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   ArrowRight,
@@ -255,6 +255,24 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/info',
       external: true,
       icon: InfoIcon,
+      fullBleed: true,
+    },
+    {
+      slug: 'days',
+      title: 'Days',
+      desc: 'Live countdowns & countups for every moment — with photos, videos, folders and calendar at days.sni.org.in.',
+      url: '/app/days',
+      external: true,
+      icon: DaysIcon,
+      fullBleed: true,
+    },
+    {
+      slug: 'pbcl',
+      title: 'PBCL',
+      desc: 'Daily check tracker for meetings, preaching, connections, visiting, study, and Bible chapters at pbcl.sni.org.in.',
+      url: '/app/pbcl',
+      external: true,
+      icon: PbclIcon,
       fullBleed: true,
     },
   ];

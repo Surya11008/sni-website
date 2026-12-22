@@ -4,8 +4,10 @@ import CountIcon from '../components/CountIcon';
 import GameIcon from '../components/GameIcon';
 import WorshipIcon from '../components/WorshipIcon';
 import InfoIcon from '../components/InfoIcon';
+import DaysIcon from '../components/DaysIcon';
+import PbclIcon from '../components/PbclIcon';
 
-export { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon };
+export { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon, DaysIcon, PbclIcon };
 
 export const ECOSYSTEM_APPS = [
   {
@@ -97,6 +99,26 @@ export const ECOSYSTEM_APPS = [
     fullBleed: true,
     isExternalHost: true,
   },
+  {
+    slug: 'days',
+    name: 'Days',
+    iframeSrc: 'https://days.sni.org.in',
+    standaloneUrl: 'https://days.sni.org.in',
+    icon: DaysIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
+    isExternalHost: true,
+  },
+  {
+    slug: 'pbcl',
+    name: 'PBCL',
+    iframeSrc: 'https://pbcl.sni.org.in',
+    standaloneUrl: 'https://pbcl.sni.org.in',
+    icon: PbclIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
+    isExternalHost: true,
+  },
 ];
 
 // Kept for backward compatibility of existing /app/wordsearch bookmarks & free-game links
@@ -136,5 +158,7 @@ export function resolveEcosystemRoute(url = '') {
   if (normalized.includes('count.sni.org.in')) return '/app/count';
   if (normalized.includes('worship.sni.org.in')) return '/app/worship';
   if (normalized.includes('info.sni.org.in')) return '/app/info';
+  if (normalized.includes('days.sni.org.in')) return '/app/days';
+  if (normalized.includes('pbcl.sni.org.in')) return '/app/pbcl';
   return null;
 }
