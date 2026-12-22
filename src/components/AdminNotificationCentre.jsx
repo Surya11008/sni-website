@@ -5,6 +5,7 @@ import {
   addDoc,
   deleteDoc,
   doc,
+  setDoc,
   query,
   orderBy,
   limit,
@@ -90,6 +91,7 @@ export default function AdminNotificationCentre() {
   const [sendFeedback, setSendFeedback] = useState(null);
   const [enablingSelf, setEnablingSelf] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [vapidKey, setVapidKey] = useState(() => import.meta.env.VITE_FIREBASE_VAPID_KEY || '');
   const [dispatchUrl, setDispatchUrl] = useState(() => {
     try {
       return localStorage.getItem('sni_push_dispatch_url') || import.meta.env.VITE_PUSH_DISPATCH_URL || '';
@@ -157,6 +159,20 @@ export default function AdminNotificationCentre() {
         onSnapshot(hq, (snap) => {
           const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
           setHistory(rows);
+        })
+      );
+    } catch { /* ignore */ }
+
+    try {
+      unsubs.push(
+        onSnapshot(doc(db, 'app_config', 'push'), (snap) => {
+          if (snap.exists()) {
+            const data = snap.data() || {};
+            if (typeof data.vapidKey === 'string') setVapidKey(data.vapidKey);
+            if (typeof data.dispatchUrl === 'string' && data.dispatchUrl.trim()) {
+              setDispatchUrl(data.dispatchUrl);
+            }
+          }
         })
       );
     } catch { /* ignore */ }
@@ -355,12 +371,34 @@ export default function AdminNotificationCentre() {
     };
   }, [selectedItems, customTitle, customBody, customUrl]);
 
-  const handleSaveDispatchUrl = () => {
+  const handleSaveDispatchUrl = async () => {
+    const cleanUrl = dispatchUrl.trim();
+    const cleanVapid = vapidKey.trim();
     try {
-      localStorage.setItem('sni_push_dispatch_url', dispatchUrl.trim());
+      localStorage.setItem('sni_push_dispatch_url', cleanUrl);
     } catch { /* ignore */ }
-    setShowSettings(false);
-    setSendFeedback({ type: 'success', text: 'Push dispatch URL saved.' });
+    try {
+      await setDoc(
+        doc(db, 'app_config', 'push'),
+        {
+          vapidKey: cleanVapid,
+          dispatchUrl: cleanUrl,
+          updatedAt: serverTimestamp(),
+          updatedBy: currentUser?.email || 'admin',
+        },
+        { merge: true }
+      );
+      setShowSettings(false);
+      setSendFeedback({
+        type: 'success',
+        text: 'Push Settings saved! All phones will now use your free FCM Web Push config.',
+      });
+    } catch (err) {
+      setSendFeedback({
+        type: 'error',
+        text: `Failed to save Push Settings: ${err?.message || 'Unknown error'}`,
+      });
+    }
   };
 
   const handleEnableOnThisDevice = async () => {
@@ -576,10 +614,10 @@ export default function AdminNotificationCentre() {
 
         {/* Optional FCM / Web Push Dispatch Settings */}
         {showSettings && (
-          <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+          <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <span className="font-bold text-[#0F294A]">
-                Background Push Dispatch Endpoint (Optional — for closed phones via FCM/Web Push)
+                Free Background Push Settings (Cloudflare Workers Free + Firebase Spark FCM)
               </span>
               <button
                 type="button"
@@ -590,23 +628,42 @@ export default function AdminNotificationCentre() {
               </button>
             </div>
             <p className="text-slate-500 leading-relaxed">
-              Live OS & in-app notifications work immediately on all open/background tabs & installed PWAs. To wake completely force-closed phones via FCM, configure a Firebase Cloud Function or Cloudflare Worker endpoint below.
+              100% free plan: Paste your Firebase <strong>Web Push VAPID Key</strong> (public) and deployed <strong>Cloudflare Worker URL</strong> below. Saved globally for every phone &amp; PWA.
             </p>
-            <div className="flex gap-2">
-              <input
-                type="url"
-                value={dispatchUrl}
-                onChange={(e) => setDispatchUrl(e.target.value)}
-                placeholder="https://your-push-worker.example/send"
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono"
-              />
-              <button
-                type="button"
-                onClick={handleSaveDispatchUrl}
-                className="px-4 py-2 rounded-xl bg-[#0F294A] text-white font-bold cursor-pointer hover:bg-[#173B6B]"
-              >
-                Save
-              </button>
+            <div className="space-y-2">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Firebase Web Push VAPID Key (Public)
+                </label>
+                <input
+                  type="text"
+                  value={vapidKey}
+                  onChange={(e) => setVapidKey(e.target.value)}
+                  placeholder="BLx..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Cloudflare Worker Dispatch URL
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={dispatchUrl}
+                    onChange={(e) => setDispatchUrl(e.target.value)}
+                    placeholder="https://sni-push-dispatcher.your-name.workers.dev"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveDispatchUrl}
+                    className="px-4 py-2 rounded-xl bg-[#0F294A] text-white font-bold cursor-pointer hover:bg-[#173B6B] shrink-0"
+                  >
+                    Save
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         )}

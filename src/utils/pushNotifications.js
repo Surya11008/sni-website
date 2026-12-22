@@ -1,4 +1,4 @@
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase/config';
 
 const DEVICE_ID_KEY = 'sni_push_device_id';
@@ -102,6 +102,21 @@ export async function registerDeviceInFirestore({ user = null, fcmToken = null }
   }
 }
 
+export async function getPublicVapidKey(overrideKey = '') {
+  if (overrideKey && String(overrideKey).trim()) return String(overrideKey).trim();
+  if (import.meta.env.VITE_FIREBASE_VAPID_KEY) return String(import.meta.env.VITE_FIREBASE_VAPID_KEY).trim();
+  try {
+    const snap = await getDoc(doc(db, 'app_config', 'push'));
+    if (snap.exists()) {
+      const val = snap.data()?.vapidKey;
+      if (typeof val === 'string' && val.trim()) return val.trim();
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
 export async function requestDeviceNotificationPermission({ user = null, vapidKey = '' } = {}) {
   if (!isPushSupported()) {
     return { ok: false, permission: 'unsupported', reason: 'Notifications are not supported on this browser.' };
@@ -113,7 +128,7 @@ export async function requestDeviceNotificationPermission({ user = null, vapidKe
   }
 
   let fcmToken = null;
-  const resolvedVapid = vapidKey || import.meta.env.VITE_FIREBASE_VAPID_KEY || '';
+  const resolvedVapid = await getPublicVapidKey(vapidKey);
   if (permission === 'granted' && resolvedVapid) {
     try {
       const [{ getMessaging, getToken }, { app }] = await Promise.all([
