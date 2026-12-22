@@ -51,6 +51,47 @@ function isVideoMediaUrl(url = '') {
  * Cute single-photo-sized Album Card that automatically slides through all photos
  * inside the album with a buttery-soft 0.6s slide + crossfade transition.
  */
+const GALLERY_CACHE_PREFIX = 'sni_gallery_cache_v1_';
+
+function readGalleryCache(targetPage) {
+  try {
+    const raw = localStorage.getItem(GALLERY_CACHE_PREFIX + targetPage);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeGalleryCache(targetPage, items) {
+  try {
+    const lightweight = (items || [])
+      .filter((p) => p && typeof p.imageUrl === 'string' && !p.imageUrl.startsWith('data:'))
+      .slice(0, 80)
+      .map((p) => ({
+        id: p.id,
+        targetPage: p.targetPage,
+        imageUrl: p.imageUrl,
+        title: p.title || '',
+        titleEn: p.titleEn || '',
+        titleTe: p.titleTe || '',
+        caption: p.caption || '',
+        captionEn: p.captionEn || '',
+        captionTe: p.captionTe || '',
+        linkUrl: p.linkUrl || null,
+        albumId: p.albumId || null,
+        albumTitle: p.albumTitle || null,
+        albumDate: p.albumDate || null,
+        albumDesc: p.albumDesc || null,
+        createdAtMs: p.createdAt?.toMillis ? p.createdAt.toMillis() : p.createdAtMs || 0,
+      }));
+    localStorage.setItem(GALLERY_CACHE_PREFIX + targetPage, JSON.stringify(lightweight));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function AutoSlidingAlbumCard({
   album,
   index = 0,
@@ -62,7 +103,7 @@ function AutoSlidingAlbumCard({
   onDeleteAlbum,
   className = '',
 }) {
-  const photos = album?.photos || [];
+  const photos = useMemo(() => album?.photos || [], [album]);
   const count = photos.length;
   // Append first photo at the end so looping last -> first glides forward seamlessly with zero rewind/flash
   const trackPhotos = useMemo(() => (count > 1 ? [...photos, photos[0]] : photos), [photos, count]);
@@ -73,6 +114,20 @@ function AutoSlidingAlbumCard({
   const resetTimerRef = useRef(null);
 
   const safeIdx = count > 0 ? trackIndex % count : 0;
+
+  // Smart rolling preload: warm upcoming 5 photos in browser cache at fast card resolution (800px)
+  // so slide 0 loads instantly while upcoming slides are already decoded with zero flash!
+  useEffect(() => {
+    if (count === 0) return;
+    const ahead = Math.min(count, 5);
+    for (let step = 0; step < ahead; step += 1) {
+      const target = photos[(safeIdx + step) % count];
+      if (!target || isVideoMediaUrl(target.imageUrl)) continue;
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = upgradeToFullHdUrl(target.imageUrl, 800);
+    }
+  }, [safeIdx, count, photos]);
 
   useEffect(() => {
     if (count <= 1) return undefined;
@@ -142,33 +197,39 @@ function AutoSlidingAlbumCard({
         }}
         className="flex h-full w-full"
       >
-        {trackPhotos.map((photo, idx) => (
-          <div key={`${photo.id || idx}-${idx}`} className="w-full h-full shrink-0 relative overflow-hidden">
-            {isVideoMediaUrl(photo.imageUrl) ? (
-              <video
-                src={photo.imageUrl}
-                className={`w-full h-full object-cover transition-transform duration-500 ease-out ${
-                  isHovered ? 'scale-[1.04]' : 'scale-100'
-                }`}
-                muted
-                playsInline
-                autoPlay
-                loop
-              />
-            ) : (
-              <img
-                src={upgradeToFullHdUrl(photo.imageUrl, 1600)}
-                alt={idx < count ? getExplicitPhotoTitle(photo, isTelugu) || album.title || 'Album Photo' : ''}
-                draggable={false}
-                loading="eager"
-                decoding="async"
-                className={`w-full h-full object-cover pointer-events-none select-none transition-transform duration-500 ease-out ${
-                  isHovered ? 'scale-[1.04]' : 'scale-100'
-                }`}
-              />
-            )}
-          </div>
-        ))}
+        {trackPhotos.map((photo, idx) => {
+          const isImmediate = idx <= 2 || idx === trackPhotos.length - 1;
+          const isNearCurrent =
+            Math.abs(idx - trackIndex) <= 3 || (trackIndex >= count - 2 && idx <= 2);
+          return (
+            <div key={`${photo.id || idx}-${idx}`} className="w-full h-full shrink-0 relative overflow-hidden">
+              {isVideoMediaUrl(photo.imageUrl) ? (
+                <video
+                  src={photo.imageUrl}
+                  className={`w-full h-full object-cover transition-transform duration-500 ease-out ${
+                    isHovered ? 'scale-[1.04]' : 'scale-100'
+                  }`}
+                  muted
+                  playsInline
+                  autoPlay
+                  loop
+                />
+              ) : (
+                <img
+                  src={upgradeToFullHdUrl(photo.imageUrl, 800)}
+                  alt={idx < count ? getExplicitPhotoTitle(photo, isTelugu) || album.title || 'Album Photo' : ''}
+                  draggable={false}
+                  loading={isImmediate || isNearCurrent ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  decoding="async"
+                  className={`w-full h-full object-cover pointer-events-none select-none transition-transform duration-500 ease-out ${
+                    isHovered ? 'scale-[1.04]' : 'scale-100'
+                  }`}
+                />
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* Soft warm gradient scrim for cute minimal caption readability */}
@@ -272,8 +333,8 @@ export default function PhotoGalleryManager({
   const { isTelugu } = useLanguage();
   const isAdmin = isAdminAccount(currentUser, userProfile);
 
-  const [photos, setPhotos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [photos, setPhotos] = useState(() => readGalleryCache(targetPage));
+  const [loading, setLoading] = useState(() => readGalleryCache(targetPage).length === 0);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingPhoto, setEditingPhoto] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -339,11 +400,12 @@ export default function PhotoGalleryManager({
           });
           // Sort client-side by order or createdAt descending
           items.sort((a, b) => {
-            const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
-            const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+            const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : a.createdAtMs || 0;
+            const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : b.createdAtMs || 0;
             return timeB - timeA;
           });
           setPhotos(items);
+          writeGalleryCache(targetPage, items);
           setLoading(false);
 
           if (!initialDeepLinkHandledRef.current && items.length > 0 && (initialAlbumId || initialPhotoId)) {
@@ -1546,14 +1608,18 @@ export default function PhotoGalleryManager({
       {/* 4. GALLERY SHOWCASE (Auto-Sliding Album Cards)                  */}
       {/* ============================================================== */}
       {galleryCards.length === 0 ? (
-        <div className="text-center py-12 px-4 rounded-3xl bg-white border border-dashed border-slate-300 shadow-2xs">
-          <ImageIcon className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-          <p className="text-xs text-slate-500 font-medium">
-            {isAdmin
-              ? 'No photos uploaded yet for this page. Click "Event Album" or "Add Photo" to showcase photos here.'
-              : 'Visual highlights will appear here soon.'}
-          </p>
-        </div>
+        loading ? (
+          <div className="w-full max-w-[540px] aspect-[16/10] rounded-[26px] bg-slate-200/70 animate-pulse border border-slate-200/60" />
+        ) : (
+          <div className="text-center py-12 px-4 rounded-3xl bg-white border border-dashed border-slate-300 shadow-2xs">
+            <ImageIcon className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+            <p className="text-xs text-slate-500 font-medium">
+              {isAdmin
+                ? 'No photos uploaded yet for this page. Click "Event Album" or "Add Photo" to showcase photos here.'
+                : 'Visual highlights will appear here soon.'}
+            </p>
+          </div>
+        )
       ) : viewMode === 'slider' ? (
         /* AUTO-SLIDING ALBUM CARDS SHOWCASE */
         <div className="relative group/slider">
