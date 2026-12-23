@@ -12,15 +12,23 @@ import ScrollToTopButton from './components/ScrollToTopButton';
 import ContentProtectionGuard from './components/ContentProtectionGuard';
 import PushNotificationListener from './components/PushNotificationListener';
 
-// Keep Home eager for instant first paint; lazy-load all other routes for fast initial load
+// Keep Home eager for instant first paint; lazy-load all other routes and prefetch them on idle
 import Home from './pages/Home';
-const Dashboard = lazy(() => import('./pages/Dashboard'));
-const AdminPanel = lazy(() => import('./pages/AdminPanel'));
-const DynamicPage = lazy(() => import('./pages/DynamicPage'));
-const CategoryPage = lazy(() => import('./pages/CategoryPage'));
-const ContentDetailPage = lazy(() => import('./pages/ContentDetailPage'));
-const EcosystemAppPage = lazy(() => import('./pages/EcosystemAppPage'));
-const GalleryPage = lazy(() => import('./pages/GalleryPage'));
+const loadDashboard = () => import('./pages/Dashboard');
+const loadAdminPanel = () => import('./pages/AdminPanel');
+const loadDynamicPage = () => import('./pages/DynamicPage');
+const loadCategoryPage = () => import('./pages/CategoryPage');
+const loadContentDetailPage = () => import('./pages/ContentDetailPage');
+const loadEcosystemAppPage = () => import('./pages/EcosystemAppPage');
+const loadGalleryPage = () => import('./pages/GalleryPage');
+
+const Dashboard = lazy(loadDashboard);
+const AdminPanel = lazy(loadAdminPanel);
+const DynamicPage = lazy(loadDynamicPage);
+const CategoryPage = lazy(loadCategoryPage);
+const ContentDetailPage = lazy(loadContentDetailPage);
+const EcosystemAppPage = lazy(loadEcosystemAppPage);
+const GalleryPage = lazy(loadGalleryPage);
 
 function RouteLoader() {
   return (
@@ -215,6 +223,24 @@ export default function App() {
     } catch {
       // ignore
     }
+  }, []);
+
+  // Silently prefetch main route chunks on idle so clicking ANY page opens at 0ms
+  useEffect(() => {
+    const prefetchAll = () => {
+      loadDynamicPage().catch(() => {});
+      loadCategoryPage().catch(() => {});
+      loadContentDetailPage().catch(() => {});
+      loadGalleryPage().catch(() => {});
+      loadDashboard().catch(() => {});
+      loadEcosystemAppPage().catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(prefetchAll, { timeout: 1500 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(prefetchAll, 800);
+    return () => clearTimeout(t);
   }, []);
 
   // Automatically detect newly published website builds and hot-reload stale tabs/PWAs cleanly
