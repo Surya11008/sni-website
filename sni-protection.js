@@ -99,7 +99,7 @@
       '  display: none !important;',
       '}',
       '@media print {',
-      '  body > * { display: none !important; visibility: hidden !important; }',
+      '  html.sni-protected-html body > *, body.sni-protected-content > * { display: none !important; visibility: hidden !important; }',
       '}',
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
@@ -137,11 +137,21 @@
     // Silent mode: no visible watermark node to observe
   }
 
+  function clearCurtainLock() {
+    holdUntil = 0;
+    if (shieldTimer) {
+      clearTimeout(shieldTimer);
+      shieldTimer = null;
+    }
+    document.documentElement.classList.remove('sni-capture-locked');
+  }
+
   function applyBodyProtectionClass() {
     if (!document.body) return;
     if (isAdmin) {
       document.documentElement.classList.remove('sni-protected-html');
       document.body.classList.remove('sni-protected-content');
+      clearCurtainLock();
     } else {
       document.documentElement.classList.add('sni-protected-html');
       document.body.classList.add('sni-protected-content');
@@ -155,6 +165,7 @@
   }
 
   function engageCurtain(title, msg, holdMs) {
+    if (isAdmin) return;
     document.documentElement.classList.add('sni-capture-locked');
     ensureOverlayNodes();
     if (curtainTitleEl && title) curtainTitleEl.textContent = title;
@@ -198,10 +209,16 @@
     return true;
   }
 
-  // Block Screen Sharing / Browser Screen Recording APIs across the entire website for everyone
+  // Block Screen Sharing / Browser Screen Recording APIs for non-admin users & guests
   try {
     if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+      var originalGetDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(
+        navigator.mediaDevices
+      );
       navigator.mediaDevices.getDisplayMedia = function () {
+        if (isAdmin) {
+          return originalGetDisplayMedia.apply(null, arguments);
+        }
         engageCurtain(
           'PROHIBITED — Screen Recording Blocked',
           'Screen recording and screen sharing are strictly prohibited on SNI.',
@@ -279,13 +296,14 @@
     true
   );
 
-  // Explicit screenshot / screen capture / print shortcuts trigger for EVERYONE (including testing)
+  // Explicit screenshot / screen capture / print shortcuts trigger for non-admin users & guests
   function handleKeyDown(e) {
+    if (isAdmin) return;
     var key = String(e.key || '').toLowerCase();
     var code = String(e.code || '').toLowerCase();
     var hasCtrlOrMeta = e.ctrlKey || e.metaKey;
 
-    // 1. PrintScreen / SysRq -> Trigger PROHIBITED curtain for everyone
+    // 1. PrintScreen / SysRq -> Trigger PROHIBITED curtain (Users & Guests)
     if (key === 'printscreen' || code === 'printscreen' || e.keyCode === 44 || e.keyCode === 42) {
       e.preventDefault();
       e.stopPropagation();
@@ -320,7 +338,7 @@
       return;
     }
 
-    // 3. Print (Ctrl/Cmd + P) -> Trigger PROHIBITED curtain for everyone
+    // 3. Print (Ctrl/Cmd + P) -> Trigger PROHIBITED curtain (Users & Guests)
     if (hasCtrlOrMeta && key === 'p') {
       e.preventDefault();
       e.stopPropagation();
@@ -331,8 +349,6 @@
       );
       return;
     }
-
-    if (isAdmin) return;
 
     // 4. DevTools & Save/ViewSource (Users & Guests)
     if (e.key === 'F12' || (hasCtrlOrMeta && e.shiftKey && ['i', 'j', 'c'].indexOf(key) !== -1)) {
@@ -357,6 +373,7 @@
   }
 
   function handleKeyUp(e) {
+    if (isAdmin) return;
     var key = String(e.key || '').toLowerCase();
     var code = String(e.code || '').toLowerCase();
     if (key === 'printscreen' || code === 'printscreen' || e.keyCode === 44 || e.keyCode === 42) {
@@ -428,6 +445,7 @@
   window.addEventListener(
     'beforeprint',
     function (e) {
+      if (isAdmin) return;
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
       engageCurtain(
         'PROHIBITED — Printing & PDF Capture Blocked',
@@ -442,6 +460,7 @@
     var mql = window.matchMedia('print');
     if (mql && typeof mql.addEventListener === 'function') {
       mql.addEventListener('change', function (ev) {
+        if (isAdmin) return;
         if (ev.matches) {
           engageCurtain(
             'PROHIBITED — Printing & PDF Capture Blocked',
@@ -457,8 +476,8 @@
     setAdmin: function (nextAdmin) {
       isAdmin = Boolean(nextAdmin);
       applyBodyProtectionClass();
-      if (isAdmin && Date.now() >= holdUntil) {
-        document.documentElement.classList.remove('sni-capture-locked');
+      if (isAdmin) {
+        clearCurtainLock();
       }
     },
     setUser: function (info) {
@@ -468,11 +487,12 @@
         isAdmin = false;
       }
       applyBodyProtectionClass();
-      if (isAdmin && Date.now() >= holdUntil) {
-        document.documentElement.classList.remove('sni-capture-locked');
+      if (isAdmin) {
+        clearCurtainLock();
       }
     },
     triggerProhibited: function (title, msg, holdMs) {
+      if (isAdmin) return;
       engageCurtain(title, msg, holdMs || 3500);
     },
   };

@@ -54,7 +54,7 @@ if (fs.existsSync(distVersion)) {
   console.log('[postbuild] Synced dist/version.json -> version.json & public/version.json');
 }
 
-// 4. Copy static public files & downloads folder to dist if missing
+// 4. Copy static public files to dist
 const publicDir = path.resolve('public');
 if (fs.existsSync(publicDir)) {
   const publicFiles = fs.readdirSync(publicDir);
@@ -65,21 +65,7 @@ if (fs.existsSync(publicDir)) {
       fs.copyFileSync(src, dest);
     }
   }
-  const publicDownloads = path.join(publicDir, 'downloads');
-  if (fs.existsSync(publicDownloads)) {
-    const rootDownloads = path.resolve('downloads');
-    const distDownloads = path.join(distDir, 'downloads');
-    fs.mkdirSync(rootDownloads, { recursive: true });
-    fs.mkdirSync(distDownloads, { recursive: true });
-    for (const f of fs.readdirSync(publicDownloads)) {
-      const srcFile = path.join(publicDownloads, f);
-      if (fs.statSync(srcFile).isFile()) {
-        fs.copyFileSync(srcFile, path.join(rootDownloads, f));
-        fs.copyFileSync(srcFile, path.join(distDownloads, f));
-      }
-    }
-  }
-  console.log('[postbuild] Synced all public files & downloads to dist/root');
+  console.log('[postbuild] Synced all public files to dist');
 }
 
 // 5. Ensure signin.html, join.html, auth.html are synced
