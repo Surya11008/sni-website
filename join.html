@@ -1586,8 +1586,8 @@
                 signInForm.classList.remove('active');
                 authMainTitle.textContent = 'Join SNI';
                 authMainSub.textContent = 'Create your SNI account using Google or Gmail & Password';
-                if (window.location.pathname !== '/join' || window.location.search) {
-                    try { history.replaceState(null, '', '/join'); } catch(e) {}
+                if (window.location.pathname !== '/join') {
+                    try { history.replaceState(null, '', '/join' + (window.location.search || '')); } catch(e) {}
                 }
             } else {
                 tabSignInBtn.classList.add('active');
@@ -1596,8 +1596,8 @@
                 joinForm.classList.remove('active');
                 authMainTitle.textContent = 'Welcome to SNI';
                 authMainSub.textContent = 'Sign in with Google or Gmail & Password to access all SNI portals';
-                if (window.location.pathname !== '/signin' || window.location.search) {
-                    try { history.replaceState(null, '', '/signin'); } catch(e) {}
+                if (window.location.pathname !== '/signin') {
+                    try { history.replaceState(null, '', '/signin' + (window.location.search || '')); } catch(e) {}
                 }
             }
         }
@@ -1774,9 +1774,9 @@
 
             if (redirectOnSuccess) {
                 showAlert(`Welcome, ${record.displayName}! Redirecting...`, 'success');
-                setTimeout(() => redirectAfterLogin(), 600);
+                setTimeout(() => redirectAfterLogin(), 400);
             } else {
-                renderLoggedInProfile(record);
+                redirectAfterLogin();
             }
         }
 
@@ -1951,7 +1951,7 @@
                             role: isAdmin ? 'admin' : (record.role || 'MEM'),
                             status: 'approved'
                         });
-                        renderLoggedInProfile(record);
+                        redirectAfterLogin();
                     } else if (record.status === 'pending') {
                         showPendingStep(record.email, record.displayName);
                     }
