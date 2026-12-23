@@ -11,6 +11,7 @@ import {
   getDefaultReactSlashMenuItems,
 } from '@blocknote/react';
 import SniFontPickerButton from './notion/SniFontPickerButton';
+import SniFontSizePickerButton from './notion/SniFontSizePickerButton';
 import {
   BlockNoteSchema,
   filterSuggestionItems,
@@ -669,7 +670,24 @@ const createSniFontStyle = createReactStyleSpec(
   }
 );
 
-// Full BlockNote Schema supporting default Notion blocks + Multi-Column Drag + SNI Resizable Embeds/Bookmarks/Callouts/Mentions + Font Style
+// Custom inline font-size style spec (1px to 500px) with live scroll wheel preview
+const createSniFontSizeStyle = createReactStyleSpec(
+  {
+    type: 'sniFontSize',
+    propSchema: 'string',
+  },
+  {
+    render: (props) => (
+      <span
+        data-sni-font-size={props.value}
+        style={{ fontSize: props.value, lineHeight: 1.35 }}
+        ref={props.contentRef}
+      />
+    ),
+  }
+);
+
+// Full BlockNote Schema supporting default Notion blocks + Multi-Column Drag + SNI Resizable Embeds/Bookmarks/Callouts/Mentions + Font & Size Styles
 const sniSchema = withMultiColumn(
   BlockNoteSchema.create().extend({
     blockSpecs: {
@@ -682,6 +700,7 @@ const sniSchema = withMultiColumn(
     },
     styleSpecs: {
       sniFont: createSniFontStyle,
+      sniFontSize: createSniFontSizeStyle,
     },
   })
 );
@@ -1492,6 +1511,7 @@ const NotionEditor = forwardRef(function NotionEditor(
       <FormattingToolbar>
         {getFormattingToolbarItems()}
         <SniFontPickerButton />
+        <SniFontSizePickerButton />
       </FormattingToolbar>
     ),
     []
