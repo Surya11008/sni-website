@@ -1122,11 +1122,11 @@ export default function ContentDetailPage() {
             aria-hidden="true"
             className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/10 to-black/25 pointer-events-none"
           />
-          <div className="relative z-10 w-full max-w-[1200px] mx-auto flex items-center justify-center">
+          <div className="relative z-10 w-full max-w-[960px] mx-auto px-4 sm:px-6 flex items-center justify-center">
             <img
               src={article.imageUrl}
               alt={articleTitle}
-              className="w-auto max-w-full max-h-[78vh] h-auto block mx-auto shadow-2xl"
+              className="w-auto max-w-full max-h-[82vh] h-auto block mx-auto shadow-2xl"
             />
           </div>
         </div>
