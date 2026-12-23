@@ -92,7 +92,7 @@ function writeGalleryCache(targetPage, items) {
   }
 }
 
-function AutoSlidingAlbumCard({
+export function AutoSlidingAlbumCard({
   album,
   index = 0,
   isAdmin = false,

@@ -13,6 +13,7 @@ import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import FullscreenPhotoLightbox from './FullscreenPhotoLightbox';
+import { AutoSlidingAlbumCard } from './PhotoGalleryManager';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   Camera,
@@ -330,6 +331,43 @@ export default function GalleryAlbumsRoom() {
     }
   };
 
+  const handleDeleteAlbum = async (album, e) => {
+    if (e) e.stopPropagation();
+    if (!isAdmin || !album?.photos?.length) return;
+    if (
+      !window.confirm(
+        isTelugu
+          ? `"${album.title}" ఆల్బమ్‌లోని ${album.photos.length} ఫోటోలను తొలగించాలా?`
+          : `Delete "${album.title}" album (${album.photos.length} photos)?`
+      )
+    ) {
+      return;
+    }
+    try {
+      await Promise.all(
+        album.photos.map((p) => deleteDoc(doc(db, 'site_photos', p.id)))
+      );
+      if (activeAlbumId === album.id) setActiveAlbumId(null);
+    } catch (err) {
+      alert('Failed to delete album: ' + err.message);
+    }
+  };
+
+  const handleShareAlbum = async (album, e) => {
+    if (e) e.stopPropagation();
+    const shareUrl = `${window.location.origin}/gallery?album=${encodeURIComponent(album.id)}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: album.title, url: shareUrl });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(shareUrl);
+        alert(isTelugu ? 'ఆల్బమ్ లింక్ కాపీ చేయబడింది!' : 'Album link copied!');
+      }
+    } catch {
+      // ignore cancelled share
+    }
+  };
+
   const handleAddUrl = () => {
     const u = urlInput.trim();
     if (!u) return;
@@ -545,88 +583,20 @@ export default function GalleryAlbumsRoom() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {filteredAlbums.map((album) => {
-              const cover = upgradeToFullHdUrl(album.coverPhoto, 1200);
-              const secondThumb = album.photos[1]?.imageUrl;
-              const thirdThumb = album.photos[2]?.imageUrl;
-              return (
-                <div
-                  key={album.id}
-                  onClick={() => setActiveAlbumId(album.id)}
-                  className="group cursor-pointer relative"
-                >
-                  {/* Layered physical album backing cards */}
-                  <div className="absolute -inset-x-1 top-2 bottom-2 rounded-3xl bg-slate-200/80 border border-slate-300/60 rotate-[-1.5deg] group-hover:rotate-[-2.5deg] transition-transform duration-500" />
-                  <div className="absolute -inset-x-0.5 top-1 bottom-1 rounded-3xl bg-slate-100 border border-slate-200 rotate-[1deg] group-hover:rotate-[1.8deg] transition-transform duration-500" />
-
-                  <div className="relative rounded-3xl overflow-hidden bg-white border border-slate-200/90 shadow-md group-hover:shadow-2xl transition-all duration-500">
-                    {/* Album Cover Frame */}
-                    <div className="relative aspect-[16/11] bg-slate-900 overflow-hidden">
-                      {isVideoUrl(cover) ? (
-                        <video src={cover} className="w-full h-full object-cover" muted playsInline />
-                      ) : (
-                        <img
-                          src={cover}
-                          alt={album.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                        />
-                      )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-
-                      {/* Count badge */}
-                      <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[11px] font-bold flex items-center gap-1 border border-white/15">
-                        <ImageIcon className="w-3 h-3 text-amber-300" />
-                        <span>{album.photos.length}</span>
-                      </div>
-
-                      {/* Mini preview strip of next photos */}
-                      {(secondThumb || thirdThumb) && (
-                        <div className="absolute bottom-3 right-3 flex -space-x-2">
-                          {secondThumb && !isVideoUrl(secondThumb) && (
-                            <img
-                              src={secondThumb}
-                              alt=""
-                              className="w-8 h-8 rounded-lg object-cover border-2 border-white shadow-md"
-                            />
-                          )}
-                          {thirdThumb && !isVideoUrl(thirdThumb) && (
-                            <img
-                              src={thirdThumb}
-                              alt=""
-                              className="w-8 h-8 rounded-lg object-cover border-2 border-white shadow-md"
-                            />
-                          )}
-                        </div>
-                      )}
-
-                      <div className="absolute bottom-3 left-4 right-20 text-white">
-                        <h3 className="text-lg font-extrabold leading-tight line-clamp-1 drop-shadow">
-                          {album.title}
-                        </h3>
-                        {album.date && (
-                          <div className="inline-flex items-center gap-1 text-[11px] text-amber-200 mt-0.5 font-medium">
-                            <Calendar className="w-3 h-3" />
-                            <span>{album.date}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Album Footer */}
-                    <div className="px-5 py-3.5 flex items-center justify-between gap-2 bg-white">
-                      <p className="text-xs text-slate-500 truncate flex-1">
-                        {album.desc || (isTelugu ? 'ఆల్బమ్ తెరిచి అన్ని ఫోటోలు చూడండి' : 'Click to enter album room')}
-                      </p>
-                      <span className="text-xs font-extrabold text-[#0F294A] shrink-0 group-hover:translate-x-0.5 transition-transform">
-                        Open ›
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredAlbums.map((album, idx) => (
+              <AutoSlidingAlbumCard
+                key={album.id}
+                album={album}
+                index={idx}
+                isAdmin={isAdmin}
+                isTelugu={isTelugu}
+                onOpenAlbum={(a) => setActiveAlbumId(a.id)}
+                onShareAlbum={(a, e) => handleShareAlbum(a, e)}
+                onAddToAlbum={(a) => openUploadModal('album', a)}
+                onDeleteAlbum={(a, e) => handleDeleteAlbum(a, e)}
+              />
+            ))}
           </div>
         )
       ) : (
