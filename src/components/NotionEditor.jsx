@@ -745,6 +745,7 @@ const NotionEditor = forwardRef(function NotionEditor(
   const [ready, setReady] = useState(false);
   const [activePopover, setActivePopover] = useState(null); // 'image' | 'video' | 'link' | null
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolbarHidden, setToolbarHidden] = useState(false);
   const [toolNotice, setToolNotice] = useState('');
   const [linkMode, setLinkMode] = useState('bookmark'); // 'bookmark' | 'embed'
   const [inputUrl, setInputUrl] = useState('');
@@ -1592,9 +1593,29 @@ const NotionEditor = forwardRef(function NotionEditor(
           gap: 16px !important;
         }
         #${editorId} .bn-block-column {
-          flex: 1 1 0 !important;
+          flex-basis: 0;
+          flex-shrink: 1;
           min-width: 0 !important;
-          width: auto !important;
+          width: auto;
+          position: relative;
+        }
+        #${editorId} .bn-block-column + .bn-block-column::before {
+          content: '';
+          position: absolute;
+          left: -9px;
+          top: 0;
+          bottom: 0;
+          width: 3px;
+          border-radius: 999px;
+          background: transparent;
+          transition: background 0.15s ease;
+          pointer-events: none;
+        }
+        #${editorId} .bn-block-column-list:hover .bn-block-column + .bn-block-column::before {
+          background: rgba(15, 41, 74, 0.14);
+        }
+        #${editorId} .bn-block-column-list:hover .bn-block-column + .bn-block-column:hover::before {
+          background: rgba(197, 155, 39, 0.75);
         }
         #${editorId} .bn-block-column > .bn-block-group,
         #${editorId} .bn-block-column .bn-block-outer,
@@ -1607,6 +1628,9 @@ const NotionEditor = forwardRef(function NotionEditor(
           width: 100% !important;
           max-width: 100% !important;
         }
+        #${editorId} .bn-resize-handle {
+          cursor: col-resize !important;
+        }
         @media (max-width: 700px) {
           #${editorId} .bn-block-column-list {
             flex-direction: column !important;
@@ -1614,10 +1638,29 @@ const NotionEditor = forwardRef(function NotionEditor(
         }
       `}</style>
 
-      {/* Multi-Function Free-Writing Insert & Block Bar */}
+      {/* Sticky Multi-Function Free-Writing Insert & Block Bar (stays visible while scrolling long pages) */}
       {editable && (
-        <div className="mb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl bg-slate-50/90 border border-slate-200/90">
+        <div
+          className="sticky top-0 z-40 mb-3 pt-1 pb-1 bg-white/95 backdrop-blur-md"
+          style={{ position: 'sticky', top: 0, zIndex: 40 }}
+        >
+          {toolbarHidden ? (
+            <div className="flex items-center justify-end gap-2 py-1 px-1">
+              <span className="text-[10.5px] font-semibold text-slate-400 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5">
+                {wordCount} words
+              </span>
+              <button
+                type="button"
+                onClick={() => setToolbarHidden(false)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold border bg-[#0F294A] text-white border-[#0F294A] hover:opacity-95 shadow-sm transition cursor-pointer"
+                title="Show Editor Toolbar"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#F4B942]" />
+                <span>Show Toolbar</span>
+              </button>
+            </div>
+          ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2 px-3 rounded-xl bg-slate-50/95 border border-slate-200/90 shadow-sm">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
                 Insert:
@@ -1797,11 +1840,24 @@ const NotionEditor = forwardRef(function NotionEditor(
               <span className="text-[10.5px] font-semibold text-slate-500 bg-white border border-slate-200 rounded-md px-2 py-0.5">
                 {wordCount} words
               </span>
-              <span className="text-[11px] text-slate-400 hidden lg:inline">
+              <span className="text-[11px] text-slate-400 hidden xl:inline">
                 Type <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-mono text-[10px]">/</kbd> for blocks
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolbarHidden(true);
+                  setToolsOpen(false);
+                  setActivePopover(null);
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border bg-white hover:bg-slate-100 text-slate-600 border-slate-200 transition cursor-pointer"
+                title="Hide Toolbar"
+              >
+                <span>Hide</span>
+              </button>
             </div>
           </div>
+          )}
 
           {toolNotice && (
             <div className="mt-2 px-3 py-1.5 rounded-lg bg-[#0F294A] text-white text-[11.5px] font-semibold flex items-center justify-between shadow-sm">

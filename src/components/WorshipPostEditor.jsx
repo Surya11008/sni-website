@@ -682,32 +682,48 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 280px' }}>
             <button
               type="button"
               onClick={onClose}
               className="wd-btn-secondary wd-btn-sm"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}
               aria-label="Back / Close post editor"
             >
               <X size={15} />
               <span>Close</span>
             </button>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-              <ImageIcon size={17} className="wd-accent-icon" />
-              <h2
-                id="wd-post-editor-title"
-                style={{
-                  margin: 0,
-                  fontSize: '15px',
-                  fontWeight: 800,
-                  color: '#0F294A',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {initialPost ? 'Edit Post' : 'New Free-Note Page'}
-              </h2>
-            </div>
+            <input
+              id="wd-post-editor-title"
+              type="text"
+              placeholder="Untitled Page... (Enter Post Title)"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              aria-label="Post Title"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                border: '1px solid transparent',
+                outline: 'none',
+                background: '#f8fafc',
+                borderRadius: '10px',
+                padding: '7px 12px',
+                fontSize: '16px',
+                fontWeight: 800,
+                color: '#071B3B',
+                lineHeight: 1.25,
+                transition: 'border-color 0.15s, background 0.15s',
+              }}
+              onFocus={(e) => {
+                e.currentTarget.style.borderColor = '#C59B27';
+                e.currentTarget.style.background = '#ffffff';
+              }}
+              onBlur={(e) => {
+                e.currentTarget.style.borderColor = 'transparent';
+                e.currentTarget.style.background = '#f8fafc';
+              }}
+            />
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -773,37 +789,17 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
             background: '#ffffff',
           }}
         >
-          <div
-            style={{
-              width: '100%',
-              maxWidth: '100%',
-              padding: '24px clamp(16px, 4vw, 48px) 96px',
-              boxSizing: 'border-box',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-            }}
-          >
-            {/* Large Notion-Style Page Title */}
-            <input
-              type="text"
-              placeholder="Untitled Page..."
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
+            <div
               style={{
                 width: '100%',
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                fontSize: 'clamp(1.75rem, 3.2vw, 2.5rem)',
-                fontWeight: 800,
-                color: '#071B3B',
-                lineHeight: 1.2,
-                padding: '4px 0',
-                letterSpacing: '-0.02em',
+                maxWidth: '100%',
+                padding: '10px clamp(12px, 3vw, 36px) 96px',
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
               }}
-            />
+            >
 
             {/* Collapsible Cover Photo / Date / Time / Embeds Panel */}
             {showPostDetails && (

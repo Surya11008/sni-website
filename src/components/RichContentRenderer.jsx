@@ -83,122 +83,196 @@ export default function RichContentRenderer({
         if (last < val.length) frag.appendChild(doc.createTextNode(val.slice(last)));
         tn.parentNode?.replaceChild(frag, tn);
       });
-      let htmlBuffer = '';
+      const parseContainerNodes = (nodeList, keyPrefix = 'n') => {
+        const out = [];
+        let htmlBuffer = '';
 
-      const flushBuffer = (key) => {
-        if (htmlBuffer.trim()) {
-          segments.push({ type: 'html', html: htmlBuffer, key });
-          htmlBuffer = '';
-        }
-      };
+        const flush = (key) => {
+          if (htmlBuffer.trim()) {
+            out.push({ type: 'html', html: htmlBuffer, key });
+            htmlBuffer = '';
+          }
+        };
 
-      Array.from(doc.body.childNodes).forEach((node, idx) => {
-        if (node.nodeType === 1) {
-          const el = node;
-          const tag = el.tagName?.toLowerCase();
-          const trimmedText = (el.textContent || '').trim();
+        Array.from(nodeList).forEach((node, idx) => {
+          const itemKey = `${keyPrefix}-${idx}`;
+          if (node.nodeType === 1) {
+            const el = node;
+            const tag = el.tagName?.toLowerCase();
+            const trimmedText = (el.textContent || '').trim();
 
-          // 0. Custom SNI Resizable Embed / Bookmark blocks saved from NotionEditor
-          const sniEmbedType =
-            el.getAttribute('data-sni-embed') ||
-            el.querySelector?.('[data-sni-embed]')?.getAttribute('data-sni-embed');
-          if (sniEmbedType) {
-            const targetNode = el.hasAttribute('data-sni-embed')
-              ? el
-              : el.querySelector('[data-sni-embed]');
-            const rawUrl =
-              targetNode?.getAttribute('data-url') ||
-              targetNode?.querySelector('a')?.getAttribute('href') ||
-              '';
-            const customWidth = targetNode?.getAttribute('data-width') || '';
-            const align = targetNode?.getAttribute('data-align') || 'center';
-            if (rawUrl) {
-              flushBuffer(`html-${idx}`);
-              segments.push({
-                type: sniEmbedType === 'bookmark' ? 'bookmark' : 'embed',
-                url: rawUrl,
-                customWidth,
-                align,
-                key: `sni-${idx}`,
+            // 0-col. Multi-column layout container (.bn-block-column-list)
+            // Must be checked BEFORE querySelector('[data-sni-embed]') so ALL sibling columns & videos render!
+            const isColumnList =
+              el.classList?.contains('bn-block-column-list') ||
+              el.getAttribute('data-content-type') === 'columnList';
+            if (isColumnList) {
+              const colNodes = Array.from(el.children).filter(
+                (child) =>
+                  child.classList?.contains('bn-block-column') ||
+                  child.getAttribute('data-content-type') === 'column'
+              );
+              const effectiveCols = colNodes.length > 0 ? colNodes : Array.from(el.children);
+              if (effectiveCols.length > 0) {
+                flush(`html-${itemKey}`);
+                out.push({
+                  type: 'columns',
+                  key: `cols-${itemKey}`,
+                  columns: effectiveCols.map((colEl, cIdx) => {
+                    const flexGrowVal = parseFloat(colEl.style?.flexGrow || '');
+                    const dataWidthVal = parseFloat(colEl.getAttribute('data-width') || '');
+                    const weight =
+                      Number.isFinite(flexGrowVal) && flexGrowVal > 0
+                        ? flexGrowVal
+                        : Number.isFinite(dataWidthVal) && dataWidthVal > 0
+                          ? dataWidthVal
+                          : 1;
+                    return {
+                      key: `col-${itemKey}-${cIdx}`,
+                      weight,
+                      segments: parseContainerNodes(colEl.childNodes, `${itemKey}-c${cIdx}`),
+                    };
+                  }),
+                });
+                return;
+              }
+            }
+
+            // If a wrapper div contains a columnList inside (e.g. BlockNote outer wrapper), recurse into it
+            const nestedColumnList = el.querySelector?.(':scope > .bn-block-column-list');
+            if (nestedColumnList) {
+              flush(`html-${itemKey}`);
+              out.push(...parseContainerNodes([nestedColumnList], `${itemKey}-wrap`));
+              return;
+            }
+
+            // 0. Custom SNI Resizable Embed / Bookmark blocks saved from NotionEditor
+            const sniEmbedType =
+              el.getAttribute('data-sni-embed') ||
+              el.querySelector?.('[data-sni-embed]')?.getAttribute('data-sni-embed');
+            if (sniEmbedType) {
+              const allEmbeds = el.hasAttribute('data-sni-embed')
+                ? [el]
+                : Array.from(el.querySelectorAll('[data-sni-embed]'));
+              if (allEmbeds.length === 1) {
+                const targetNode = allEmbeds[0];
+                const rawUrl =
+                  targetNode?.getAttribute('data-url') ||
+                  targetNode?.querySelector('a')?.getAttribute('href') ||
+                  '';
+                const customWidth = targetNode?.getAttribute('data-width') || '';
+                const align = targetNode?.getAttribute('data-align') || 'center';
+                if (rawUrl) {
+                  flush(`html-${itemKey}`);
+                  out.push({
+                    type: sniEmbedType === 'bookmark' ? 'bookmark' : 'embed',
+                    url: rawUrl,
+                    customWidth,
+                    align,
+                    key: `sni-${itemKey}`,
+                  });
+                  return;
+                }
+              } else if (allEmbeds.length > 1) {
+                flush(`html-${itemKey}`);
+                allEmbeds.forEach((targetNode, eIdx) => {
+                  const embKind = targetNode.getAttribute('data-sni-embed') || 'embed';
+                  const rawUrl =
+                    targetNode.getAttribute('data-url') ||
+                    targetNode.querySelector('a')?.getAttribute('href') ||
+                    '';
+                  if (rawUrl) {
+                    out.push({
+                      type: embKind === 'bookmark' ? 'bookmark' : 'embed',
+                      url: rawUrl,
+                      customWidth: targetNode.getAttribute('data-width') || '',
+                      align: targetNode.getAttribute('data-align') || 'center',
+                      key: `sni-${itemKey}-${eIdx}`,
+                    });
+                  }
+                });
+                return;
+              }
+            }
+
+            // 0b. Notion Callout block
+            if (el.hasAttribute('data-sni-callout')) {
+              const icon = el.getAttribute('data-icon') || '💡';
+              const tone = el.getAttribute('data-tone') || 'slate';
+              const innerHtml = el.innerHTML || '';
+              flush(`html-${itemKey}`);
+              out.push({
+                type: 'callout',
+                icon,
+                tone,
+                html: innerHtml,
+                key: `callout-${itemKey}`,
               });
               return;
             }
-          }
 
-          // 0b. Notion Callout block
-          if (el.hasAttribute('data-sni-callout')) {
-            const icon = el.getAttribute('data-icon') || '💡';
-            const tone = el.getAttribute('data-tone') || 'slate';
-            const innerHtml = el.innerHTML || '';
-            flushBuffer(`html-${idx}`);
-            segments.push({
-              type: 'callout',
-              icon,
-              tone,
-              html: innerHtml,
-              key: `callout-${idx}`,
-            });
-            return;
-          }
+            // 1. Direct <video> or BlockNote video block container
+            const videoEl = tag === 'video' ? el : el.querySelector?.('video');
+            if (videoEl) {
+              const vSrc = videoEl.getAttribute('src') || videoEl.querySelector?.('source')?.getAttribute('src') || '';
+              if (vSrc) {
+                flush(`html-${itemKey}`);
+                out.push({ type: 'embed', url: vSrc, key: `vid-${itemKey}` });
+                return;
+              }
+            }
 
-          // 1. Direct <video> or BlockNote video block container
-          const videoEl = tag === 'video' ? el : el.querySelector?.('video');
-          if (videoEl) {
-            const vSrc = videoEl.getAttribute('src') || videoEl.querySelector?.('source')?.getAttribute('src') || '';
-            if (vSrc) {
-              flushBuffer(`html-${idx}`);
-              segments.push({ type: 'embed', url: vSrc, key: `vid-${idx}` });
+            // 1b. Direct <iframe> or container wrapping an <iframe>
+            const iframeEl = tag === 'iframe' ? el : el.querySelector?.('iframe');
+            if (iframeEl) {
+              const iSrc = iframeEl.getAttribute('src') || '';
+              if (iSrc) {
+                const rawW = parseFloat(iframeEl.getAttribute('width') || '');
+                const rawH = parseFloat(iframeEl.getAttribute('height') || '');
+                const ratio = rawW > 0 && rawH > 0 ? `${rawW} / ${rawH}` : '';
+                flush(`html-${itemKey}`);
+                out.push({ type: 'embed', url: iSrc, aspectRatio: ratio, key: `ifr-${itemKey}` });
+                return;
+              }
+            }
+
+            // 2. Explicit inline [embed](url), [video](url), or [bookmark](url) paragraph
+            const embedTokenMatch = trimmedText.match(/^\[(?:embed|video)\]\((https?:\/\/[^\s)]+)\)$/i);
+            if (embedTokenMatch) {
+              flush(`html-${itemKey}`);
+              out.push({ type: 'embed', url: embedTokenMatch[1], key: `emb-${itemKey}` });
               return;
             }
-          }
 
-          // 1b. Direct <iframe> or container wrapping an <iframe>
-          const iframeEl = tag === 'iframe' ? el : el.querySelector?.('iframe');
-          if (iframeEl) {
-            const iSrc = iframeEl.getAttribute('src') || '';
-            if (iSrc) {
-              const rawW = parseFloat(iframeEl.getAttribute('width') || '');
-              const rawH = parseFloat(iframeEl.getAttribute('height') || '');
-              const ratio = rawW > 0 && rawH > 0 ? `${rawW} / ${rawH}` : '';
-              flushBuffer(`html-${idx}`);
-              segments.push({ type: 'embed', url: iSrc, aspectRatio: ratio, key: `ifr-${idx}` });
+            const bookmarkTokenMatch = trimmedText.match(/^\[(?:bookmark|link)\]\((https?:\/\/[^\s)]+)\)$/i);
+            if (bookmarkTokenMatch) {
+              flush(`html-${itemKey}`);
+              out.push({ type: 'bookmark', url: bookmarkTokenMatch[1], key: `bmk-${itemKey}` });
               return;
             }
-          }
 
-          // 2. Explicit inline [embed](url), [video](url), or [bookmark](url) paragraph
-          const embedTokenMatch = trimmedText.match(/^\[(?:embed|video)\]\((https?:\/\/[^\s)]+)\)$/i);
-          if (embedTokenMatch) {
-            flushBuffer(`html-${idx}`);
-            segments.push({ type: 'embed', url: embedTokenMatch[1], key: `emb-${idx}` });
-            return;
-          }
+            // 3. Standalone YouTube / Vimeo URL inside its own <p>
+            if (
+              tag === 'p' &&
+              /^https?:\/\/[^\s]+$/i.test(trimmedText) &&
+              (/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=))/i.test(trimmedText) ||
+                /vimeo\.com\/\d+/i.test(trimmedText))
+            ) {
+              flush(`html-${itemKey}`);
+              out.push({ type: 'embed', url: trimmedText, key: `yt-${itemKey}` });
+              return;
+            }
 
-          const bookmarkTokenMatch = trimmedText.match(/^\[(?:bookmark|link)\]\((https?:\/\/[^\s)]+)\)$/i);
-          if (bookmarkTokenMatch) {
-            flushBuffer(`html-${idx}`);
-            segments.push({ type: 'bookmark', url: bookmarkTokenMatch[1], key: `bmk-${idx}` });
-            return;
+            htmlBuffer += el.outerHTML;
+          } else if (node.nodeType === 3 && (node.textContent || '').trim()) {
+            htmlBuffer += `<p>${node.textContent}</p>`;
           }
+        });
+        flush(`html-${keyPrefix}-end`);
+        return out;
+      };
 
-          // 3. Standalone YouTube / Vimeo URL inside its own <p>
-          if (
-            tag === 'p' &&
-            /^https?:\/\/[^\s]+$/i.test(trimmedText) &&
-            (/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=))/i.test(trimmedText) ||
-              /vimeo\.com\/\d+/i.test(trimmedText))
-          ) {
-            flushBuffer(`html-${idx}`);
-            segments.push({ type: 'embed', url: trimmedText, key: `yt-${idx}` });
-            return;
-          }
-
-          htmlBuffer += el.outerHTML;
-        } else if (node.nodeType === 3 && (node.textContent || '').trim()) {
-          htmlBuffer += `<p>${node.textContent}</p>`;
-        }
-      });
-      flushBuffer('html-end');
+      segments.push(...parseContainerNodes(doc.body.childNodes, 'root'));
     } catch {
       segments.push({ type: 'html', html: sanitizedContent, key: 'fallback' });
     }
@@ -330,67 +404,90 @@ export default function RichContentRenderer({
             }
           ` : ''}
         `}</style>
-        {segments.map((seg) => {
-          if (seg.type === 'embed') {
-            return (
-              <div key={seg.key} className="my-5">
-                <NotionEmbed
-                  url={seg.url}
-                  aspectRatio={seg.aspectRatio || ''}
-                  customWidth={seg.customWidth || ''}
-                  align={seg.align || 'center'}
-                />
-              </div>
-            );
-          }
-          if (seg.type === 'bookmark') {
-            return (
-              <div
-                key={seg.key}
-                className={`my-5 ${
-                  seg.align === 'right'
-                    ? 'ml-auto mr-0'
-                    : seg.align === 'center'
-                      ? 'mx-auto'
-                      : 'mr-auto ml-0'
-                }`}
-                style={seg.customWidth ? { width: seg.customWidth, maxWidth: '100%' } : undefined}
-              >
-                <NotionLinkPreview url={seg.url} />
-              </div>
-            );
-          }
-          if (seg.type === 'callout') {
-            const toneStyles = {
-              blue: 'bg-sky-50/90 border-sky-200 text-slate-800',
-              amber: 'bg-amber-50/90 border-amber-200 text-slate-900',
-              emerald: 'bg-emerald-50/90 border-emerald-200 text-slate-800',
-              rose: 'bg-rose-50/90 border-rose-200 text-slate-800',
-              slate: 'bg-slate-50 border-slate-200 text-slate-800',
-            };
-            return (
-              <div
-                key={seg.key}
-                className={`my-5 flex items-start gap-3.5 px-4 py-3.5 rounded-xl border ${
-                  toneStyles[seg.tone] || toneStyles.slate
-                }`}
-              >
-                <span className="text-xl leading-none select-none shrink-0 mt-0.5">{seg.icon}</span>
+        {(() => {
+          const renderSegments = (segs) =>
+            segs.map((seg) => {
+              if (seg.type === 'columns') {
+                return (
+                  <div
+                    key={seg.key}
+                    className="my-5 flex flex-col md:flex-row items-stretch gap-4 w-full"
+                    style={{ width: '100%' }}
+                  >
+                    {seg.columns.map((col) => (
+                      <div
+                        key={col.key}
+                        className="min-w-0 w-full"
+                        style={{ flex: `${col.weight} 1 0%`, minWidth: 0 }}
+                      >
+                        {renderSegments(col.segments)}
+                      </div>
+                    ))}
+                  </div>
+                );
+              }
+              if (seg.type === 'embed') {
+                return (
+                  <div key={seg.key} className="my-5">
+                    <NotionEmbed
+                      url={seg.url}
+                      aspectRatio={seg.aspectRatio || ''}
+                      customWidth={seg.customWidth || ''}
+                      align={seg.align || 'center'}
+                    />
+                  </div>
+                );
+              }
+              if (seg.type === 'bookmark') {
+                return (
+                  <div
+                    key={seg.key}
+                    className={`my-5 ${
+                      seg.align === 'right'
+                        ? 'ml-auto mr-0'
+                        : seg.align === 'center'
+                          ? 'mx-auto'
+                          : 'mr-auto ml-0'
+                    }`}
+                    style={seg.customWidth ? { width: seg.customWidth, maxWidth: '100%' } : undefined}
+                  >
+                    <NotionLinkPreview url={seg.url} />
+                  </div>
+                );
+              }
+              if (seg.type === 'callout') {
+                const toneStyles = {
+                  blue: 'bg-sky-50/90 border-sky-200 text-slate-800',
+                  amber: 'bg-amber-50/90 border-amber-200 text-slate-900',
+                  emerald: 'bg-emerald-50/90 border-emerald-200 text-slate-800',
+                  rose: 'bg-rose-50/90 border-rose-200 text-slate-800',
+                  slate: 'bg-slate-50 border-slate-200 text-slate-800',
+                };
+                return (
+                  <div
+                    key={seg.key}
+                    className={`my-5 flex items-start gap-3.5 px-4 py-3.5 rounded-xl border ${
+                      toneStyles[seg.tone] || toneStyles.slate
+                    }`}
+                  >
+                    <span className="text-xl leading-none select-none shrink-0 mt-0.5">{seg.icon}</span>
+                    <div
+                      className="rich-html-chunk flex-1 min-w-0"
+                      dangerouslySetInnerHTML={{ __html: seg.html }}
+                    />
+                  </div>
+                );
+              }
+              return (
                 <div
-                  className="rich-html-chunk flex-1 min-w-0"
+                  key={seg.key}
+                  className="rich-html-chunk"
                   dangerouslySetInnerHTML={{ __html: seg.html }}
                 />
-              </div>
-            );
-          }
-          return (
-            <div
-              key={seg.key}
-              className="rich-html-chunk"
-              dangerouslySetInnerHTML={{ __html: seg.html }}
-            />
-          );
-        })}
+              );
+            });
+          return renderSegments(segments);
+        })()}
       </div>
     );
   }
