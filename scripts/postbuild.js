@@ -124,3 +124,40 @@ await generateGalleryShareArtifacts(distDir);
 
 // 7. Generate static /content/* and /Home/<Cat>/<Page>/* OpenGraph embed pages for all posts
 await generatePostShareArtifacts(distDir);
+
+// 8. Safety sync: ensure any existing static share HTML pages always point to the current build's JS/CSS hashes
+if (fs.existsSync(distIndex)) {
+  const latestHtml = fs.readFileSync(distIndex, 'utf8');
+  const assetTags =
+    latestHtml.match(
+      /^[ \t]*(?:<script[^>]+src="\/assets\/[^"]+"[^>]*><\/script>|<link[^>]+href="\/assets\/[^"]+"[^>]*>)/gm
+    ) || [];
+  const assetBlock = assetTags.join('\n');
+  if (assetBlock.includes('/assets/index-')) {
+    let syncedPages = 0;
+    const syncShareHtmlAssets = (dir) => {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          syncShareHtmlAssets(fullPath);
+        } else if (entry.name === 'index.html') {
+          const cur = fs.readFileSync(fullPath, 'utf8');
+          if (!/\/assets\/index-/.test(cur)) continue;
+          const stripped = cur
+            .replace(/^[ \t]*<script[^>]+src="\/assets\/[^"]+"[^>]*><\/script>[ \t]*\r?\n?/gm, '')
+            .replace(/^[ \t]*<link[^>]+href="\/assets\/[^"]+"[^>]*>[ \t]*\r?\n?/gm, '');
+          const next = stripped.replace(/<\/head>/i, `${assetBlock}\n</head>`);
+          if (next !== cur) {
+            fs.writeFileSync(fullPath, next, 'utf8');
+            syncedPages += 1;
+          }
+        }
+      }
+    };
+    ['Home', 'content', 'gallery', 'g'].forEach((folder) => syncShareHtmlAssets(path.resolve(folder)));
+    if (syncedPages > 0) {
+      console.log(`[postbuild] Synced latest asset hashes into ${syncedPages} share HTML pages`);
+    }
+  }
+}
