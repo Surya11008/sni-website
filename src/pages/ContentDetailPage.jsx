@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   doc,
@@ -20,7 +20,57 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
-const WorshipPostEditorModal = lazy(() => import('../components/WorshipPostEditor'));
+let worshipEditorModulePromise = null;
+function loadWorshipEditor() {
+  if (!worshipEditorModulePromise) {
+    worshipEditorModulePromise = import('../components/WorshipPostEditor').catch((err) => {
+      worshipEditorModulePromise = null;
+      throw err;
+    });
+  }
+  return worshipEditorModulePromise;
+}
+const WorshipPostEditorModal = lazy(loadWorshipEditor);
+
+class EditorErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 text-center">
+          <p className="text-sm font-bold text-rose-700">Could not open editor</p>
+          <p className="text-xs text-slate-600 max-w-md">{this.state.error?.message || 'A newer version of the site may have deployed. Please refresh.'}</p>
+          <div className="flex items-center gap-2 mt-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-[#0F294A] text-white text-xs font-bold cursor-pointer"
+            >
+              Refresh Page
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ error: null });
+                this.props.onClose?.();
+              }}
+              className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import { NotionCover, NotionToolbar, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer, getEmbedInfo } from '../components/notion';
 import WATVSubNav from '../components/WATVSubNav';
 import { formatSlugToTitle } from '../config/portalStructure';
@@ -213,13 +263,13 @@ export default function ContentDetailPage() {
   useEffect(() => {
     if (!isAdmin) return undefined;
     const prefetch = () => {
-      import('../components/WorshipPostEditor').catch(() => {});
+      loadWorshipEditor().catch(() => {});
     };
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(prefetch, { timeout: 1500 });
+      const id = window.requestIdleCallback(prefetch, { timeout: 1200 });
       return () => window.cancelIdleCallback(id);
     }
-    const t = setTimeout(prefetch, 800);
+    const t = setTimeout(prefetch, 600);
     return () => clearTimeout(t);
   }, [isAdmin]);
 
@@ -1260,22 +1310,40 @@ export default function ContentDetailPage() {
 
         {/* WORSHIP-STYLE POST EDITOR (Matches worship.sni.org.in) */}
         {isAdmin && isEditing && (
-          <Suspense
-            fallback={
-              <div className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-[#0F294A]" />
-                <p className="text-sm font-bold text-[#0F294A]">Opening editor...</p>
-              </div>
-            }
-          >
-            <WorshipPostEditorModal
-              key={article?.id || "edit-post"}
-              open={isEditing}
-              initialPost={article}
-              onClose={() => setIsEditing(false)}
-              onSavePost={handleSaveWorshipEdit}
-            />
-          </Suspense>
+          <EditorErrorBoundary onClose={() => setIsEditing(false)}>
+            <Suspense
+              fallback={
+                <div className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 text-center">
+                  <Loader2 className="w-8 h-8 animate-spin text-[#0F294A]" />
+                  <p className="text-sm font-bold text-[#0F294A]">Opening editor...</p>
+                  <div className="flex items-center gap-2 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => window.location.reload()}
+                      className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      Refresh if slow
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-600 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              }
+            >
+              <WorshipPostEditorModal
+                key={article?.id || "edit-post"}
+                open={isEditing}
+                initialPost={article}
+                onClose={() => setIsEditing(false)}
+                onSavePost={handleSaveWorshipEdit}
+              />
+            </Suspense>
+          </EditorErrorBoundary>
         )}
         {/* Video Player (Natural aspect ratio preserved via NotionEmbed) */}
         {article.videoUrl && (
