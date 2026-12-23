@@ -222,8 +222,8 @@ export default function Home() {
 
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
-  const recentUpdates = homeRecentUpdates && homeRecentUpdates.length > 0 ? homeRecentUpdates : (pageContents || []);
-  const totalPublishedCount = (pageContents || []).length || recentUpdates.length;
+  const recentUpdates = pageContents && pageContents.length > 0 ? pageContents : (homeRecentUpdates || []);
+  const totalPublishedCount = recentUpdates.length;
 
   // Modal State
   const [isHeroModalOpen, setIsHeroModalOpen] = useState(false);

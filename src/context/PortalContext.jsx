@@ -74,18 +74,24 @@ function serializeTimestamp(ts) {
 }
 
 function buildCompactRecentUpdates(items) {
-  return items.slice(0, 8).map((it, idx) => ({
-    id: it.id,
-    title: it.title || it.titleEn || it.titleTe || '',
-    titleEn: it.titleEn || '',
-    titleTe: it.titleTe || '',
-    categorySlug: it.categorySlug || '',
-    pageSlug: it.pageSlug || '',
-    imageUrl: extractCompactImageUrl(it, idx < 4),
-    createdAt: serializeTimestamp(it.createdAt),
-    updatedAt: serializeTimestamp(it.updatedAt),
-    visible: it.visible !== false,
-  }));
+  return items.slice(0, 8).map((it, idx) => {
+    const rawImg = typeof it?.imageUrl === 'string' ? it.imageUrl.trim() : '';
+    const compactUrl = extractCompactImageUrl(it, idx < 4);
+    const hasPendingImage = !compactUrl && Boolean(rawImg || (typeof it?.content === 'string' && /<img\b/i.test(it.content)));
+    return {
+      id: it.id,
+      title: it.title || it.titleEn || it.titleTe || '',
+      titleEn: it.titleEn || '',
+      titleTe: it.titleTe || '',
+      categorySlug: it.categorySlug || '',
+      pageSlug: it.pageSlug || '',
+      imageUrl: compactUrl,
+      hasPendingImage,
+      createdAt: serializeTimestamp(it.createdAt),
+      updatedAt: serializeTimestamp(it.updatedAt),
+      visible: it.visible !== false,
+    };
+  });
 }
 
 function preloadImages(items) {
@@ -363,7 +369,8 @@ export function PortalProvider({ children }) {
           const sortedItems = sortByNewest(items);
           setPageContents(sortedItems);
           const compactRecent = buildCompactRecentUpdates(sortedItems);
-          setHomeRecentUpdates(compactRecent);
+          // Keep full untouched documents in memory so photos NEVER fall back to stock images
+          setHomeRecentUpdates(sortedItems.slice(0, 8));
           preloadImages(compactRecent);
           try {
             window.localStorage.setItem(CACHE_KEY_RECENT_UPDATES, JSON.stringify(compactRecent));

@@ -114,7 +114,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
           category: (item.pageSlug || item.categorySlug || 'Update').replace(/-/g, ' '),
           title: item.title || item.titleEn || item.titleTe || 'Sacred Update',
           date: formatPostDate(item),
-          image: extractMediaThumb(item, idx),
+          image: item.hasPendingImage && !item.imageUrl ? null : extractMediaThumb(item, idx),
           url: `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`,
         }))
       : [
@@ -123,7 +123,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
             category: (item.pageSlug || item.categorySlug || 'Update').replace(/-/g, ' '),
             title: item.title || item.titleEn || item.titleTe || 'Sacred Update',
             date: formatPostDate(item),
-            image: extractMediaThumb(item, idx),
+            image: item.hasPendingImage && !item.imageUrl ? null : extractMediaThumb(item, idx),
             url: `/Home/${item.categorySlug || 'worship'}/${item.pageSlug || 'sermons'}/${item.id}`,
           })),
           ...categories.slice(0, Math.max(0, 4 - top4Updates.length)).map((c) => ({
@@ -478,14 +478,18 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                   className="group cursor-pointer flex flex-col"
                 >
                   <div className="rounded-lg overflow-hidden aspect-[16/10] bg-slate-100 mb-3 border border-slate-100">
-                    <img
-                      key={`${card.id}-${card.image}`}
-                      src={card.image}
-                      alt={card.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      loading="eager"
-                      decoding="sync"
-                    />
+                    {card.image ? (
+                      <img
+                        key={`${card.id}-${card.image}`}
+                        src={card.image}
+                        alt={card.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loading="eager"
+                        decoding="sync"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-slate-200/80 animate-pulse" />
+                    )}
                   </div>
                   <span className="text-[11px] font-bold text-amber-700 capitalize truncate">
                     {card.category}
