@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Music,
   FileText,
@@ -136,7 +136,9 @@ export default function NotionEmbed({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [detectedRatioState, setDetectedRatioState] = useState({ url: '', ratio: '' });
+  const containerRef = useRef(null);
   const heightStorageKey = url ? `sni_embed_h_${url.slice(0, 120)}` : '';
+  const widthStorageKey = url ? `sni_embed_w_${url.slice(0, 120)}` : '';
   const [customHeight, setCustomHeight] = useState(() => {
     try {
       if (!heightStorageKey || typeof window === 'undefined') return null;
@@ -146,29 +148,55 @@ export default function NotionEmbed({
       return null;
     }
   });
-  const [isResizing, setIsResizing] = useState(false);
+  const [resizedWidth, setResizedWidth] = useState(() => {
+    try {
+      if (!widthStorageKey || typeof window === 'undefined') return null;
+      const saved = Number(window.localStorage.getItem(widthStorageKey));
+      return Number.isFinite(saved) && saved >= 240 ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [resizeMode, setResizeMode] = useState(null); // 'v' | 'h' | 'both' | null
+  const isResizing = resizeMode !== null;
   const activeHeight = customHeight || height;
 
-  const startVerticalResize = (e) => {
+  const startResize = (mode) => (e) => {
     e.preventDefault();
     e.stopPropagation();
+    const startX = e.clientX;
     const startY = e.clientY;
+    const rect = containerRef.current?.getBoundingClientRect();
+    const startW = resizedWidth || Math.round(rect?.width || 720);
     const startH = activeHeight;
-    setIsResizing(true);
+    setResizeMode(mode);
 
     const onMove = (ev) => {
-      const delta = ev.clientY - startY;
-      const nextH = Math.max(200, Math.round(startH + delta));
-      setCustomHeight(nextH);
-      try {
-        if (heightStorageKey) window.localStorage.setItem(heightStorageKey, String(nextH));
-      } catch {
-        // ignore quota errors
+      if (mode === 'v' || mode === 'both') {
+        const deltaY = ev.clientY - startY;
+        const nextH = Math.max(200, Math.round(startH + deltaY));
+        setCustomHeight(nextH);
+        try {
+          if (heightStorageKey) window.localStorage.setItem(heightStorageKey, String(nextH));
+        } catch {
+          // ignore quota errors
+        }
+      }
+      if (mode === 'h' || mode === 'both') {
+        const deltaX = ev.clientX - startX;
+        const multiplier = mode === 'h' ? 2 : 2;
+        const nextW = Math.max(240, Math.round(startW + deltaX * multiplier));
+        setResizedWidth(nextW);
+        try {
+          if (widthStorageKey) window.localStorage.setItem(widthStorageKey, String(nextW));
+        } catch {
+          // ignore quota errors
+        }
       }
     };
 
     const onUp = () => {
-      setIsResizing(false);
+      setResizeMode(null);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
@@ -178,6 +206,78 @@ export default function NotionEmbed({
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
   };
+
+  const resetEmbedSize = () => {
+    setCustomHeight(null);
+    setResizedWidth(null);
+    try {
+      if (heightStorageKey) window.localStorage.removeItem(heightStorageKey);
+      if (widthStorageKey) window.localStorage.removeItem(widthStorageKey);
+    } catch {
+      // ignore
+    }
+  };
+
+  const frameBoxStyle = isFullscreen
+    ? undefined
+    : resizedWidth
+    ? {
+        width: `${resizedWidth}px`,
+        maxWidth: 'none',
+        position: 'relative',
+        left: '50%',
+        transform: 'translateX(-50%)',
+      }
+    : sizedStyle;
+
+  const renderResizeHandles = () => (
+    <>
+      {/* Unlimited Right-Edge Horizontal Resize Handle */}
+      <div
+        onPointerDown={startResize('h')}
+        role="separator"
+        aria-orientation="vertical"
+        title="Drag right/left to resize width (unlimited)"
+        className="group absolute top-0 right-0 bottom-4 w-3.5 bg-transparent hover:bg-amber-400/20 flex items-center justify-center cursor-ew-resize select-none touch-none transition z-20"
+      >
+        <span className="h-14 w-1 rounded-full bg-slate-300/80 group-hover:bg-[#C59B27] transition" />
+      </div>
+
+      {/* Bottom Vertical + Bottom-Right Corner Resize Bar */}
+      <div className="relative flex items-center w-full h-5 bg-slate-100 border-t border-slate-200 select-none">
+        <div
+          onPointerDown={startResize('v')}
+          role="separator"
+          aria-orientation="horizontal"
+          title="Drag down/up to resize height (unlimited)"
+          className="group flex-1 h-full hover:bg-amber-50 flex items-center justify-center cursor-ns-resize touch-none transition"
+        >
+          <span className="w-14 h-1 rounded-full bg-slate-300 group-hover:bg-[#C59B27] transition" />
+          {(isResizing || customHeight || resizedWidth) && (
+            <button
+              type="button"
+              onPointerDown={(ev) => ev.stopPropagation()}
+              onClick={resetEmbedSize}
+              title="Click to reset embed size"
+              className="ml-2 px-1.5 py-0.5 rounded bg-white/90 border border-slate-200 text-[10px] font-bold text-[#0F294A] tabular-nums hover:border-[#C59B27] cursor-pointer"
+            >
+              {resizedWidth ? `${resizedWidth}w` : '100%'} × {activeHeight}h
+              {!isResizing && ' · reset'}
+            </button>
+          )}
+        </div>
+        <div
+          onPointerDown={startResize('both')}
+          role="separator"
+          aria-label="Drag corner to resize width and height"
+          title="Drag corner to resize both width & height"
+          className="group w-7 h-full flex items-center justify-center cursor-nwse-resize touch-none hover:bg-amber-100 border-l border-slate-200 transition shrink-0"
+        >
+          <span className="w-2.5 h-2.5 border-r-2 border-b-2 border-slate-400 group-hover:border-[#C59B27] rounded-br-[2px]" />
+        </div>
+      </div>
+    </>
+  );
   const detectedRatio = detectedRatioState.url === url ? detectedRatioState.ratio : '';
   const sizedStyle = customWidth ? { width: customWidth, maxWidth: '100%' } : undefined;
   const alignClass =
@@ -326,7 +426,13 @@ export default function NotionEmbed({
   // 4. PDF or Google Doc Embed
   if (info.type === 'pdf' || info.type === 'google-doc') {
     return (
-      <div style={isFullscreen ? undefined : sizedStyle} className={`my-4 rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-md ${alignClass} ${isFullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''} ${className}`}>
+      <div
+        ref={containerRef}
+        style={frameBoxStyle}
+        className={`relative my-4 rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-md ${
+          resizedWidth ? '' : alignClass
+        } ${isFullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''} ${className}`}
+      >
         {/* Frame Toolbar */}
         <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 text-slate-700 font-bold">
@@ -378,27 +484,20 @@ export default function NotionEmbed({
             allowFullScreen
           />
         </div>
-        {!isFullscreen && (
-          <div
-            onPointerDown={startVerticalResize}
-            role="separator"
-            aria-orientation="horizontal"
-            title="Drag down/up to resize height"
-            className="group h-4 w-full bg-slate-100 hover:bg-amber-50 border-t border-slate-200 flex items-center justify-center cursor-ns-resize select-none touch-none transition"
-          >
-            <span className="w-14 h-1 rounded-full bg-slate-300 group-hover:bg-[#C59B27] transition" />
-            {isResizing && (
-              <span className="ml-2 text-[10px] font-bold text-[#0F294A]">{activeHeight}px</span>
-            )}
-          </div>
-        )}
+        {!isFullscreen && renderResizeHandles()}
       </div>
     );
   }
 
   // 5. Interactive Live Website / App / Form Embed
   return (
-    <div style={isFullscreen ? undefined : sizedStyle} className={`my-4 rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-md ${alignClass} ${isFullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''} ${className}`}>
+    <div
+      ref={containerRef}
+      style={frameBoxStyle}
+      className={`relative my-4 rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-md ${
+        resizedWidth ? '' : alignClass
+      } ${isFullscreen ? 'fixed inset-4 z-50 flex flex-col' : ''} ${className}`}
+    >
       {/* Frame Toolbar */}
       <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between text-xs">
         <div className="flex items-center gap-2 text-slate-700 font-bold truncate">
@@ -462,20 +561,7 @@ export default function NotionEmbed({
           allowFullScreen
         />
       </div>
-      {!isFullscreen && (
-        <div
-          onPointerDown={startVerticalResize}
-          role="separator"
-          aria-orientation="horizontal"
-          title="Drag down/up to resize height"
-          className="group h-4 w-full bg-slate-100 hover:bg-amber-50 border-t border-slate-200 flex items-center justify-center cursor-ns-resize select-none touch-none transition"
-        >
-          <span className="w-14 h-1 rounded-full bg-slate-300 group-hover:bg-[#C59B27] transition" />
-          {isResizing && (
-            <span className="ml-2 text-[10px] font-bold text-[#0F294A]">{activeHeight}px</span>
-          )}
-        </div>
-      )}
+      {!isFullscreen && renderResizeHandles()}
     </div>
   );
 }

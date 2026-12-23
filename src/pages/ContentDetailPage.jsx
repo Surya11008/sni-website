@@ -197,6 +197,15 @@ export default function ContentDetailPage() {
 
   const isAdmin = isAdminAccount(currentUser, userProfile);
 
+  // Always scroll to top when opening a different article (e.g. from Related posts)
+  useEffect(() => {
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+  }, [contentId]);
+
   // Subscribe to article in real-time by ID (instant 0ms render from cached PortalContext first!)
   useEffect(() => {
     if (!contentId) return;
@@ -1469,7 +1478,14 @@ export default function ContentDetailPage() {
                 {relatedPosts.map((post) => (
                   <article
                     key={post.id}
-                    onClick={() => navigate(`/Home/${post.categorySlug || currentCategorySlug}/${post.pageSlug || article.pageSlug || 'sermons'}/${post.id}`)}
+                    onClick={() => {
+                      try {
+                        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                      } catch {
+                        window.scrollTo(0, 0);
+                      }
+                      navigate(`/Home/${post.categorySlug || currentCategorySlug}/${post.pageSlug || article.pageSlug || 'sermons'}/${post.id}`);
+                    }}
                     className="relative group cursor-pointer space-y-2.5 text-left"
                   >
                     {isAdmin && (
