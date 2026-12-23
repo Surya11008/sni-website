@@ -186,6 +186,10 @@ const getCachedHeroSettings = () => {
           slideInterval: Number(parsed.slideInterval) >= 500 ? Number(parsed.slideInterval) : 4500,
           slideAnimation: parsed.slideAnimation || 'fade',
           autoSlide: parsed.autoSlide !== false,
+          globalText: typeof parsed.globalText === 'string' ? parsed.globalText : '',
+          globalTextPosition: TEXT_POSITION_CLASSES[parsed.globalTextPosition]
+            ? parsed.globalTextPosition
+            : 'bottom-center',
         };
       }
     }
@@ -211,6 +215,8 @@ export default function Home() {
       slideInterval: 4500,
       slideAnimation: 'fade',
       autoSlide: true,
+      globalText: '',
+      globalTextPosition: 'bottom-center',
     };
   });
 
@@ -230,6 +236,8 @@ export default function Home() {
     slideInterval: heroSettings.slideInterval || 4500,
     slideAnimation: heroSettings.slideAnimation || 'fade',
     autoSlide: heroSettings.autoSlide !== false,
+    globalText: heroSettings.globalText || '',
+    globalTextPosition: heroSettings.globalTextPosition || 'bottom-center',
   }));
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
   const [savingHero, setSavingHero] = useState(false);
@@ -254,6 +262,10 @@ export default function Home() {
             slideInterval: Number(data.slideInterval) >= 500 ? Number(data.slideInterval) : 4500,
             slideAnimation: data.slideAnimation || 'fade',
             autoSlide: data.autoSlide !== false,
+            globalText: typeof data.globalText === 'string' ? data.globalText : '',
+            globalTextPosition: TEXT_POSITION_CLASSES[data.globalTextPosition]
+              ? data.globalTextPosition
+              : 'bottom-center',
           };
           setHeroSettings(loaded);
           if (!isHeroModalOpenRef.current) {
@@ -262,6 +274,8 @@ export default function Home() {
               slideInterval: loaded.slideInterval,
               slideAnimation: loaded.slideAnimation,
               autoSlide: loaded.autoSlide,
+              globalText: loaded.globalText,
+              globalTextPosition: loaded.globalTextPosition,
             });
           }
           setCurrentSlideIndex((prev) => (prev >= loaded.slides.length ? 0 : prev));
@@ -519,6 +533,10 @@ export default function Home() {
         slideInterval: normalizedInterval,
         slideAnimation: heroForm.slideAnimation || 'fade',
         autoSlide: heroForm.autoSlide !== false,
+        globalText: typeof heroForm.globalText === 'string' ? heroForm.globalText : '',
+        globalTextPosition: TEXT_POSITION_CLASSES[heroForm.globalTextPosition]
+          ? heroForm.globalTextPosition
+          : 'bottom-center',
         badge: '',
         title: '',
         subtitle: '',
@@ -529,6 +547,8 @@ export default function Home() {
         slideInterval: normalizedInterval,
         slideAnimation: heroForm.slideAnimation || 'fade',
         autoSlide: heroForm.autoSlide !== false,
+        globalText: payload.globalText,
+        globalTextPosition: payload.globalTextPosition,
       };
       setHeroSettings(updated);
       try {
@@ -672,16 +692,30 @@ export default function Home() {
                 </a>
               )}
 
-              {/* Optional Per-Slide Text Overlay with Customizable Position */}
-              {slide.text && slide.text.trim() && (
-                <div
-                  className={`absolute z-10 max-w-[85%] sm:max-w-xl flex flex-col pointer-events-none ${posClass}`}
-                >
-                  <div className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-2xl bg-black/50 backdrop-blur-md border border-white/15 text-white text-sm sm:text-lg lg:text-xl font-bold leading-snug shadow-xl whitespace-pre-wrap">
-                    {slide.text}
+              {/* Optional Per-Slide Text Overlay (or Shared Global Text Overlay across all slides) */}
+              {(() => {
+                const effectiveText =
+                  slide.text && slide.text.trim()
+                    ? slide.text
+                    : heroSettings.globalText && heroSettings.globalText.trim()
+                    ? heroSettings.globalText
+                    : '';
+                const effectivePosClass =
+                  slide.text && slide.text.trim()
+                    ? posClass
+                    : TEXT_POSITION_CLASSES[heroSettings.globalTextPosition] ||
+                      TEXT_POSITION_CLASSES['bottom-center'];
+                if (!effectiveText) return null;
+                return (
+                  <div
+                    className={`absolute z-10 max-w-[85%] sm:max-w-xl flex flex-col pointer-events-none ${effectivePosClass}`}
+                  >
+                    <div className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-2xl bg-black/50 backdrop-blur-md border border-white/15 text-white text-sm sm:text-lg lg:text-xl font-bold leading-snug shadow-xl whitespace-pre-wrap">
+                      {effectiveText}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </div>
           );
         })}
@@ -700,6 +734,8 @@ export default function Home() {
                   slideInterval: heroSettings.slideInterval || 4500,
                   slideAnimation: heroSettings.slideAnimation || 'fade',
                   autoSlide: heroSettings.autoSlide !== false,
+                  globalText: heroSettings.globalText || '',
+                  globalTextPosition: heroSettings.globalTextPosition || 'bottom-center',
                 });
                 setIsHeroModalOpen(true);
               }}
@@ -711,31 +747,11 @@ export default function Home() {
           </div>
         )}
 
-        {/* Hero Slideshow Controls Bar (Prev/Next + Animated Timing Progress Bars, NO Pause Button) */}
+        {/* Hero Slideshow Timing Progress Bars (Prev/Next buttons removed per user request) */}
         {heroSettings.slides.length > 1 && (
-          <div className="absolute inset-x-0 bottom-0 z-20 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-3 sm:pb-5 flex items-center justify-between gap-4">
-            {/* Left Compact Circular Arrow Controls */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handlePrevSlide}
-                aria-label="Previous slide"
-                className="w-7 h-7 rounded-full border border-white/45 bg-black/30 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleNextSlide}
-                aria-label="Next slide"
-                className="w-7 h-7 rounded-full border border-white/45 bg-black/30 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
+          <div className="absolute inset-x-0 bottom-0 z-20 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-3 sm:pb-5 flex items-center justify-end gap-4">
             {/* Bottom Carousel Timing Progress Bars */}
-            <div className="flex items-center gap-1.5 flex-wrap justify-end max-w-[72%]">
+            <div className="flex items-center gap-1.5 flex-wrap justify-end max-w-full">
               {heroSettings.slides.map((_, idx) => {
                 const isActive = idx === currentSlideIndex;
                 return (
@@ -876,6 +892,42 @@ export default function Home() {
                       ))}
                     </select>
                   </div>
+                </div>
+
+                {/* Shared Text Overlay for ALL Slides */}
+                <div className="w-full pt-2 mt-1 border-t border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <label className="text-slate-600 font-semibold text-xs whitespace-nowrap">
+                    All slides text overlay:
+                  </label>
+                  <input
+                    type="text"
+                    value={heroForm.globalText || ''}
+                    onChange={(e) =>
+                      setHeroForm({
+                        ...heroForm,
+                        globalText: e.target.value,
+                      })
+                    }
+                    placeholder="Optional shared text overlay for all slides..."
+                    className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                  />
+                  <select
+                    value={heroForm.globalTextPosition || 'bottom-center'}
+                    onChange={(e) =>
+                      setHeroForm({
+                        ...heroForm,
+                        globalTextPosition: e.target.value,
+                      })
+                    }
+                    title="Shared text position"
+                    className="p-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700"
+                  >
+                    {TEXT_POSITION_OPTIONS.map((pos) => (
+                      <option key={pos.value} value={pos.value}>
+                        {pos.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
