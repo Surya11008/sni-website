@@ -94,7 +94,13 @@ const RTDB_BASE = 'https://sni-org-in-default-rtdb.firebaseio.com';
 export default function AdminPanel() {
   const { currentUser, userProfile } = useAuth();
   const { t, isTelugu } = useLanguage();
-  const { portalStructure: orderedPortalStructure, pageOrders, subpageOrders } = usePortal();
+  const {
+    portalStructure: orderedPortalStructure,
+    pageOrders,
+    subpageOrders,
+    savePageOrder,
+    saveSubpageOrder,
+  } = usePortal();
 
   const [activeTab, setActiveTab] = useState(() => {
     try {
@@ -270,6 +276,7 @@ export default function AdminPanel() {
   const [draggedPage, setDraggedPage] = useState(null);
   const [dragOverCategory, setDragOverCategory] = useState(null);
   const [dragOverPageSlug, setDragOverPageSlug] = useState(null);
+  const [dragDropPosition, setDragDropPosition] = useState('inside'); // 'before' | 'inside' | 'after'
 
   const handleOpenAddSubPageModal = (catSlug = 'home', parentSlug = '') => {
     setNewPage({
@@ -2945,6 +2952,75 @@ export default function AdminPanel() {
   };
 
   // Unlimited recursive folder tree renderer for Grouped Portal Pages view
+  // Drag and drop: reorder up/down between siblings, move across categories, nest inside, or promote to root
+  const handleReorderPageDrop = async (
+    dragged,
+    targetCategorySlug,
+    targetPage,
+    position,
+    allCatPages = []
+  ) => {
+    if (!dragged || !dragged.pageSlug || !targetPage || !targetPage.pageSlug) return;
+    const draggedSlugLow = dragged.pageSlug.toLowerCase();
+    const targetSlugLow = targetPage.pageSlug.toLowerCase();
+    if (draggedSlugLow === targetSlugLow) return;
+
+    if (position === 'inside') {
+      await handleMovePage(dragged, targetCategorySlug, targetPage.pageSlug);
+      return;
+    }
+
+    const targetParentSlug = targetPage.parentPageSlug || null;
+    const targetParentLow = (targetParentSlug || '').toLowerCase();
+    const draggedParentLow = (dragged.parentPageSlug || '').toLowerCase();
+    const sameCategory =
+      (dragged.currentCategorySlug || '').toLowerCase() ===
+      (targetCategorySlug || '').toLowerCase();
+    const sameParent = draggedParentLow === targetParentLow;
+
+    if (targetParentLow && isDescendantPage(targetCategorySlug, targetParentLow, draggedSlugLow)) {
+      showFeedback('error', 'Cannot move a folder inside one of its own child folders.');
+      return;
+    }
+
+    try {
+      // If moving from another category or another parent/depth, update the page record first
+      if (!sameCategory || !sameParent) {
+        await handleMovePage(dragged, targetCategorySlug, targetParentSlug);
+      }
+
+      // Compute sibling list in target category + parent
+      const siblings = allCatPages
+        .filter((item) => {
+          const pLow = (item.parentPageSlug || '').toLowerCase();
+          return pLow === targetParentLow && (item.pageSlug || '').toLowerCase() !== draggedSlugLow;
+        })
+        .map((item) => item.pageSlug);
+
+      const targetIdx = siblings.findIndex((s) => (s || '').toLowerCase() === targetSlugLow);
+      const insertAt =
+        targetIdx === -1
+          ? siblings.length
+          : position === 'before'
+            ? targetIdx
+            : targetIdx + 1;
+      siblings.splice(insertAt, 0, dragged.pageSlug);
+
+      if (targetParentSlug && typeof saveSubpageOrder === 'function') {
+        await saveSubpageOrder(targetCategorySlug, targetParentSlug, siblings);
+      } else if (typeof savePageOrder === 'function') {
+        await savePageOrder(targetCategorySlug, siblings);
+      }
+
+      showFeedback(
+        'success',
+        `Reordered "${dragged.titleEn || dragged.title}" ${position} "${targetPage.titleEn || targetPage.title}"!`
+      );
+    } catch (err) {
+      showFeedback('error', 'Failed to reorder page: ' + (err?.message || err));
+    }
+  };
+
   const renderFolderTreeRows = (nodes, allCatPages, cat, depth = 0, visited = new Set()) => {
     return nodes.map((p, idx) => {
       const lowSlug = (p.pageSlug || '').toLowerCase();
@@ -2986,30 +3062,48 @@ export default function AdminPanel() {
               setDraggedPage(null);
               setDragOverCategory(null);
               setDragOverPageSlug(null);
+              setDragDropPosition('inside');
             }}
             onDragOver={(e) => {
               if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
                 e.preventDefault();
                 e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+                const pos = relY < 0.28 ? 'before' : relY > 0.72 ? 'after' : 'inside';
                 setDragOverPageSlug(p.pageSlug);
+                setDragDropPosition(pos);
               }
             }}
             onDragLeave={() => {
-              if (dragOverPageSlug === p.pageSlug) setDragOverPageSlug(null);
+              if (dragOverPageSlug === p.pageSlug) {
+                setDragOverPageSlug(null);
+                setDragDropPosition('inside');
+              }
             }}
             onDrop={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              const pos = dragOverPageSlug === p.pageSlug ? dragDropPosition : 'inside';
               if (draggedPage && draggedPage.pageSlug !== p.pageSlug) {
-                handleMovePage(draggedPage, cat.categorySlug, p.pageSlug);
+                handleReorderPageDrop(draggedPage, cat.categorySlug, p, pos, allCatPages);
               }
               setDragOverPageSlug(null);
+              setDragDropPosition('inside');
               setDraggedPage(null);
             }}
             style={{ paddingLeft: `${indentPx}px` }}
             className={`flex items-center gap-2.5 pr-4 py-2 group hover:bg-slate-50/90 transition cursor-grab active:cursor-grabbing ${
               depth > 0 ? 'border-t border-slate-50' : ''
-            } ${isBeingDraggedOver ? 'bg-amber-50 ring-inset ring-1 ring-amber-300' : ''}`}
+            } ${
+              isBeingDraggedOver && dragDropPosition === 'inside'
+                ? 'bg-amber-50 ring-inset ring-2 ring-amber-400'
+                : isBeingDraggedOver && dragDropPosition === 'before'
+                  ? 'border-t-2 border-t-amber-500 bg-amber-50/40'
+                  : isBeingDraggedOver && dragDropPosition === 'after'
+                    ? 'border-b-2 border-b-amber-500 bg-amber-50/40'
+                    : ''
+            }`}
           >
             {/* Tree connector / collapse chevron */}
             <div className="shrink-0 flex items-center gap-1">
@@ -4356,7 +4450,7 @@ export default function AdminPanel() {
                               key={cat.categorySlug}
                               className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-2xs"
                             >
-                              {/* Category Accordion Header */}
+                              {/* Category Accordion Header (also acts as a Drop Target to move/promote pages to root!) */}
                               <div
                                 onClick={() =>
                                   setCollapsedCategories((prev) => ({
@@ -4364,7 +4458,36 @@ export default function AdminPanel() {
                                     [cat.categorySlug]: !prev[cat.categorySlug],
                                   }))
                                 }
-                                className="px-4 py-3 bg-slate-50 hover:bg-slate-100/80 border-b border-slate-200 text-[#0F294A] transition flex items-center justify-between cursor-pointer"
+                                onDragOver={(e) => {
+                                  if (
+                                    draggedPage &&
+                                    (draggedPage.currentCategorySlug !== cat.categorySlug ||
+                                      Boolean(draggedPage.parentPageSlug))
+                                  ) {
+                                    e.preventDefault();
+                                    setDragOverCategory(cat.categorySlug);
+                                  }
+                                }}
+                                onDragLeave={() => {
+                                  if (dragOverCategory === cat.categorySlug) setDragOverCategory(null);
+                                }}
+                                onDrop={(e) => {
+                                  if (
+                                    draggedPage &&
+                                    (draggedPage.currentCategorySlug !== cat.categorySlug ||
+                                      Boolean(draggedPage.parentPageSlug))
+                                  ) {
+                                    e.preventDefault();
+                                    handleMovePage(draggedPage, cat.categorySlug, null);
+                                    setDragOverCategory(null);
+                                    setDraggedPage(null);
+                                  }
+                                }}
+                                className={`px-4 py-3 border-b border-slate-200 text-[#0F294A] transition flex items-center justify-between cursor-pointer ${
+                                  dragOverCategory === cat.categorySlug
+                                    ? 'bg-amber-100 ring-inset ring-2 ring-amber-500'
+                                    : 'bg-slate-50 hover:bg-slate-100/80'
+                                }`}
                               >
                                 <div className="flex items-center gap-2.5">
                                   <div className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/80 text-[#9A6B16] flex items-center justify-center font-bold text-xs shadow-2xs">
@@ -4429,29 +4552,33 @@ export default function AdminPanel() {
                               {/* Tree View Content */}
                               {!isCollapsed && (
                                 <div className="bg-white">
-                                  {/* Drag-to-category drop zone */}
-                                  {draggedPage && draggedPage.currentCategorySlug !== cat.categorySlug && (
-                                    <div
-                                      onDragOver={(e) => {
-                                        e.preventDefault();
-                                        setDragOverCategory(cat.categorySlug);
-                                      }}
-                                      onDragLeave={() => setDragOverCategory(null)}
-                                      onDrop={(e) => {
-                                        e.preventDefault();
-                                        handleMovePage(draggedPage, cat.categorySlug, null);
-                                        setDragOverCategory(null);
-                                        setDraggedPage(null);
-                                      }}
-                                      className={`mx-3 mt-3 p-2.5 rounded-xl border-2 border-dashed text-center text-xs font-bold transition flex items-center justify-center gap-2 ${
-                                        dragOverCategory === cat.categorySlug
-                                          ? 'border-amber-500 bg-amber-100 text-amber-950 scale-[1.01] shadow-md ring-2 ring-amber-300'
-                                          : 'border-amber-300/80 bg-amber-50/70 text-amber-900 hover:bg-amber-100/50'
-                                      }`}
-                                    >
-                                      <span>↳ Drop here to move &ldquo;{draggedPage.titleEn || draggedPage.title}&rdquo; to {cat.titleEn}</span>
-                                    </div>
-                                  )}
+                                  {/* Drag-to-category OR promote-subpage-to-root drop zone */}
+                                  {draggedPage &&
+                                    (draggedPage.currentCategorySlug !== cat.categorySlug ||
+                                      Boolean(draggedPage.parentPageSlug)) && (
+                                      <div
+                                        onDragOver={(e) => {
+                                          e.preventDefault();
+                                          setDragOverCategory(cat.categorySlug);
+                                        }}
+                                        onDragLeave={() => setDragOverCategory(null)}
+                                        onDrop={(e) => {
+                                          e.preventDefault();
+                                          handleMovePage(draggedPage, cat.categorySlug, null);
+                                          setDragOverCategory(null);
+                                          setDraggedPage(null);
+                                        }}
+                                        className={`mx-3 mt-3 p-2.5 rounded-xl border-2 border-dashed text-center text-xs font-bold transition flex items-center justify-center gap-2 ${
+                                          dragOverCategory === cat.categorySlug
+                                            ? 'border-amber-500 bg-amber-100 text-amber-950 scale-[1.01] shadow-md ring-2 ring-amber-300'
+                                            : 'border-amber-300/80 bg-amber-50/70 text-amber-900 hover:bg-amber-100/50'
+                                        }`}
+                                      >
+                                        <span>
+                                          ↳ Drop here to move &ldquo;{draggedPage.titleEn || draggedPage.title}&rdquo; to Main / Root of {cat.titleEn}
+                                        </span>
+                                      </div>
+                                    )}
 
                                   {rootPages.length === 0 && (
                                     <div className="px-4 py-6 text-center text-xs text-slate-400">
