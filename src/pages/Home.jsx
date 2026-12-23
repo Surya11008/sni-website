@@ -512,10 +512,46 @@ export default function Home() {
     touchEndX.current = null;
   };
 
-  // Save to Firestore & local cache
+  // Compress an oversized data:image URL so Firestore's 1 MiB document limit is never exceeded
+  const compressDataImageUrl = (dataUrl, maxDim = 1280, quality = 0.72) =>
+    new Promise((resolve) => {
+      if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          canvas.width = Math.max(1, width);
+          canvas.height = Math.max(1, height);
+          const ctx = canvas.getContext('2d', { alpha: false });
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+
+  // Save to Firestore & local cache (with auto-compression + 15s timeout guard)
   const handleSaveHero = async (e) => {
     e.preventDefault();
-    const cleanSlides = heroForm.slides
+    let cleanSlides = heroForm.slides
       .map((s) => createSlideObject(s))
       .filter(Boolean);
     if (cleanSlides.length === 0) {
@@ -525,11 +561,48 @@ export default function Home() {
     setSavingHero(true);
     try {
       const normalizedInterval = Math.max(500, Number(heroForm.slideInterval) || 4500);
-      const cleanUrls = cleanSlides.map((s) => s.url);
+      const hasDataUrls = cleanSlides.some((s) => String(s.url || '').startsWith('data:'));
+
+      // Estimate payload size; if large data:image URLs exist, compress them to fit Firestore's 1 MiB limit
+      const estimateSize = (slides) => JSON.stringify(slides).length;
+      if (hasDataUrls && estimateSize(cleanSlides) > 850000) {
+        cleanSlides = await Promise.all(
+          cleanSlides.map(async (s) =>
+            String(s.url || '').startsWith('data:image/')
+              ? { ...s, url: await compressDataImageUrl(s.url, 1200, 0.7) }
+              : s
+          )
+        );
+      }
+      if (hasDataUrls && estimateSize(cleanSlides) > 880000) {
+        cleanSlides = await Promise.all(
+          cleanSlides.map(async (s) =>
+            String(s.url || '').startsWith('data:image/')
+              ? { ...s, url: await compressDataImageUrl(s.url, 860, 0.58) }
+              : s
+          )
+        );
+      }
+
+      const finalBytes = new Blob([JSON.stringify(cleanSlides)]).size;
+      if (finalBytes > 980000) {
+        const kb = Math.round(finalBytes / 1024);
+        alert(
+          `Cannot save: total slide data is ${kb} KB (Firestore limit is ~1000 KB). ` +
+            'Connect Google Drive or paste direct image URLs for large photos/videos, or remove heavy base64 slides.'
+        );
+        return;
+      }
+
+      // Only duplicate compact http(s) URLs in legacy bgImages/bgImageUrl fields (never duplicate large data: URLs!)
+      const compactUrls = cleanSlides
+        .map((s) => s.url)
+        .filter((u) => /^https?:\/\//i.test(String(u || '')));
+
       const payload = {
         slides: cleanSlides,
-        bgImages: cleanUrls,
-        bgImageUrl: cleanUrls[0] || '',
+        bgImages: compactUrls,
+        bgImageUrl: compactUrls[0] || '',
         slideInterval: normalizedInterval,
         slideAnimation: heroForm.slideAnimation || 'fade',
         autoSlide: heroForm.autoSlide !== false,
@@ -541,7 +614,16 @@ export default function Home() {
         title: '',
         subtitle: '',
       };
-      await setDoc(doc(db, 'site_settings', 'home_hero'), payload);
+
+      const savePromise = setDoc(doc(db, 'site_settings', 'home_hero'), payload);
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(
+          () => reject(new Error('Save timed out after 15 seconds. Please check your connection or use smaller images / URLs.')),
+          15000
+        )
+      );
+      await Promise.race([savePromise, timeoutPromise]);
+
       const updated = {
         slides: cleanSlides,
         slideInterval: normalizedInterval,
@@ -560,7 +642,7 @@ export default function Home() {
       setIsHeroModalOpen(false);
     } catch (err) {
       console.error('Failed to save hero settings:', err);
-      alert('Failed to save: ' + err.message);
+      alert('Failed to save: ' + (err?.message || 'Unknown error'));
     } finally {
       setSavingHero(false);
     }
@@ -1151,7 +1233,13 @@ export default function Home() {
                   className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{savingHero ? 'Saving...' : 'Save Slideshow'}</span>
+                  <span>
+                    {uploadingCount > 0
+                      ? `Uploading (${uploadingCount})...`
+                      : savingHero
+                      ? 'Saving...'
+                      : 'Save Slideshow'}
+                  </span>
                 </button>
               </div>
             </form>
