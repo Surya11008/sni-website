@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import { cleanObjectReplacementChars } from '../utils/fontManager';
+import NotionEditor from './NotionEditor';
 
 /**
  * Exact replica of worship.sni.org.in's PostEditorModal + RichTextEditor:
@@ -505,7 +506,7 @@ export function WorshipRichTextArea({ initialHtml = '', onChange, placeholder, d
 export default function WorshipPostEditorModal({ open = true, initialPost = null, onClose, onSavePost }) {
   const defaults = getDefaultDateAndTime();
   const fileRef = useRef(null);
-  const richDomRef = useRef(null);
+  const notionEditorRef = useRef(null);
 
   const initialTitle = cleanObjectReplacementChars(
     initialPost?.title || initialPost?.titleEn || initialPost?.titleTe || ''
@@ -590,12 +591,15 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
       setError('Please enter a post title.');
       return;
     }
-    const liveHtml = richDomRef.current ? richDomRef.current.innerHTML : content;
-    const liveText = richDomRef.current ? (richDomRef.current.textContent || '').trim() : '';
-    const finalContent =
-      !liveText && richDomRef.current && !richDomRef.current.querySelector('li, img, hr, iframe')
-        ? ''
-        : cleanObjectReplacementChars((liveHtml || content || '').trim());
+    let liveHtml = content;
+    if (notionEditorRef.current?.getHTML) {
+      try {
+        liveHtml = await notionEditorRef.current.getHTML();
+      } catch {
+        liveHtml = content;
+      }
+    }
+    const finalContent = cleanObjectReplacementChars((liveHtml || content || '').trim());
 
     let finalEmbeds = embedUrls.filter((u) => /^https?:\/\//i.test(u));
     const pendingEmbed = customEmbedInput.trim();
@@ -633,7 +637,10 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
       aria-modal="true"
       aria-labelledby="wd-post-editor-title"
     >
-      <div className="wd-modal-card wd-post-editor-card">
+      <div
+        className="wd-modal-card wd-post-editor-card"
+        style={{ maxWidth: '1080px', width: '96vw' }}
+      >
         <div className="wd-modal-header">
           <div className="wd-modal-title-wrap">
             <ImageIcon size={19} className="wd-accent-icon" />
@@ -759,16 +766,29 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
           </div>
 
           <div className="wd-field-block">
-            <span className="wd-field-label">
-              Post Content (Select text to format • Links become clickable automatically)
-            </span>
-            <WorshipRichTextArea
-              key={initialPost?.id || 'new-post'}
-              domRef={richDomRef}
-              initialHtml={initialContent}
-              placeholder="Write full post content or paste links (https://...)..."
-              onChange={setContent}
-            />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+              <span className="wd-field-label">
+                Free-Note Block Page (Type <code style={{ background: '#f1f5f9', padding: '1px 5px', borderRadius: '4px', fontSize: '11px' }}>/</code> for commands • Click <strong>118+ Tools</strong> for all blocks &amp; templates)
+              </span>
+            </div>
+            <div
+              style={{
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: '16px',
+                padding: '14px 16px 28px',
+                minHeight: '420px',
+                boxShadow: 'inset 0 1px 2px rgba(15, 41, 74, 0.03)',
+              }}
+            >
+              <NotionEditor
+                key={initialPost?.id || 'new-post'}
+                ref={notionEditorRef}
+                initialContent={initialContent}
+                onChange={setContent}
+                editable={true}
+              />
+            </div>
           </div>
 
           {/* Detected Links & Embed Options */}

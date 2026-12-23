@@ -187,7 +187,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
     url: cat.targetUrl,
   }));
 
-  // Ecosystem Quick Boxes below Band 3 (WATV "Official Website ↗" row)
+  // Ecosystem Quick Boxes below Band 3 (WATV "Official Website ↗" row) with real site preview photos
   const officialApps = [
     {
       slug: 'star-galaxy',
@@ -196,6 +196,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/star-galaxy',
       external: false,
       icon: Sparkles,
+      image: 'https://star.sni.org.in/og-image.png?v=1',
+      fallbackBg: 'from-indigo-950 via-[#0F294A] to-amber-900',
     },
     {
       slug: 'exam',
@@ -204,6 +206,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/exam',
       external: false,
       icon: ExamIcon,
+      image: 'https://exam.sni.org.in/og-image.png?v=2',
+      fallbackBg: 'from-violet-600 via-purple-700 to-indigo-900',
     },
     {
       slug: 'diary',
@@ -212,6 +216,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/diary',
       external: false,
       icon: BookOpen,
+      image: CATEGORY_IMAGES['bible-truth'],
+      fallbackBg: 'from-[#071B3B] via-sky-900 to-sky-700',
     },
     {
       slug: 'videos',
@@ -220,6 +226,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/app/videos',
       external: false,
       icon: Tv,
+      image: '/Images/social-preview.png?v=2',
+      fallbackBg: 'from-[#071B3B] via-[#0F294A] to-rose-900',
     },
     {
       slug: 'count',
@@ -229,6 +237,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       external: true,
       icon: CountIcon,
       fullBleed: true,
+      fallbackBg: 'from-emerald-500 via-emerald-700 to-teal-950',
     },
     {
       slug: 'game',
@@ -238,6 +247,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       external: true,
       icon: GameIcon,
       fullBleed: true,
+      image: 'https://game.sni.org.in/Images/game-preview.png?v=1',
+      fallbackBg: 'from-blue-600 via-indigo-700 to-slate-900',
     },
     {
       slug: 'worship',
@@ -247,6 +258,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       external: true,
       icon: WorshipIcon,
       fullBleed: true,
+      image: 'https://worship.sni.org.in/og-image.png?v=2',
+      fallbackBg: 'from-amber-900 via-stone-800 to-stone-950',
     },
     {
       slug: 'info',
@@ -256,6 +269,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       external: true,
       icon: InfoIcon,
       fullBleed: true,
+      image: 'https://info.sni.org.in/og-image.png',
+      fallbackBg: 'from-blue-700 via-blue-900 to-slate-950',
     },
     {
       slug: 'days',
@@ -265,6 +280,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       external: true,
       icon: DaysIcon,
       fullBleed: true,
+      fallbackBg: 'from-cyan-500 via-sky-600 to-blue-900',
     },
     {
       slug: 'pbcl',
@@ -274,6 +290,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       external: true,
       icon: PbclIcon,
       fullBleed: true,
+      image: 'https://pbcl.sni.org.in/og-image.png',
+      fallbackBg: 'from-violet-600 via-indigo-700 to-slate-950',
     },
   ];
   const visibleOfficialApps = officialApps.filter((app) =>
@@ -551,7 +569,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
             ))}
           </div>
 
-          {/* Ecosystem Boxes ("Official Website ↗" WATV Pattern) */}
+          {/* Ecosystem Boxes ("Official Website ↗" WATV Pattern) with Site Photos */}
           {visibleOfficialApps.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5 mt-8 pt-8 border-t border-slate-200/70">
             {visibleOfficialApps.map((app) => {
@@ -562,24 +580,49 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                   href={app.url}
                   target={app.url.startsWith('http') ? '_blank' : '_self'}
                   rel={app.url.startsWith('http') ? 'noreferrer' : undefined}
-                  className="group flex flex-col justify-between p-4 rounded-xl bg-white border border-slate-200/80 hover:border-[#0F294A]/40 hover:shadow-sm transition"
+                  className="group flex flex-col rounded-xl bg-white border border-slate-200/80 hover:border-[#0F294A]/40 hover:shadow-md transition overflow-hidden"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-1 min-w-0">
-                      <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#0F294A]">
-                        {app.title}
-                      </h4>
-                      <p className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-2">
-                        {app.desc}
-                      </p>
-                    </div>
-                    <span className="w-9 h-9 rounded-lg bg-slate-100 text-[#0F294A] flex items-center justify-center shrink-0 overflow-hidden">
-                      <IconComp className={app.fullBleed ? 'w-9 h-9' : 'w-4 h-4'} />
-                    </span>
+                  {/* Site Preview Photo Banner */}
+                  <div className={`relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br ${app.fallbackBg || 'from-[#071B3B] to-[#173B6B]'} flex items-center justify-center`}>
+                    <IconComp
+                      className={
+                        app.fullBleed
+                          ? 'w-14 h-14 rounded-2xl shadow-lg group-hover:scale-105 transition-transform duration-500'
+                          : 'w-10 h-10 text-white/90 group-hover:scale-110 transition-transform duration-500'
+                      }
+                    />
+                    {app.image && (
+                      <img
+                        src={app.image}
+                        alt={`${app.title} preview`}
+                        loading="lazy"
+                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                      />
+                    )}
                   </div>
-                  <div className="mt-4 inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 group-hover:text-[#0F294A]">
-                    <span>Official Portal</span>
-                    <ExternalLink className="w-3 h-3" />
+
+                  {/* Card Info */}
+                  <div className="flex flex-col flex-1 justify-between p-4">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="space-y-1 min-w-0">
+                        <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#0F294A] line-clamp-1">
+                          {app.title}
+                        </h4>
+                        <p className="text-[11.5px] text-slate-500 leading-relaxed line-clamp-2">
+                          {app.desc}
+                        </p>
+                      </div>
+                      <span className="w-8 h-8 rounded-lg bg-slate-100 text-[#0F294A] flex items-center justify-center shrink-0 overflow-hidden">
+                        <IconComp className={app.fullBleed ? 'w-8 h-8' : 'w-4 h-4'} />
+                      </span>
+                    </div>
+                    <div className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 group-hover:text-[#0F294A]">
+                      <span>Official Portal</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </div>
                   </div>
                 </a>
               );

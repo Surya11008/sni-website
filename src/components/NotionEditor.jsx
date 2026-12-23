@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import NotionEmbed from './notion/NotionEmbed';
 import NotionLinkPreview from './notion/NotionLinkPreview';
+import BlockToolsPalette from './notion/BlockToolsPalette';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 
@@ -733,10 +734,13 @@ const NotionEditor = forwardRef(function NotionEditor(
 ) {
   const [ready, setReady] = useState(false);
   const [activePopover, setActivePopover] = useState(null); // 'image' | 'video' | 'link' | null
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolNotice, setToolNotice] = useState('');
   const [linkMode, setLinkMode] = useState('bookmark'); // 'bookmark' | 'embed'
   const [inputUrl, setInputUrl] = useState('');
   const [isEmptyCanvas, setIsEmptyCanvas] = useState(false);
   const [dismissedTemplates, setDismissedTemplates] = useState(false);
+  const [wordCount, setWordCount] = useState(0);
 
   // Floating Notion-style "Paste as" menu state when pasting URLs
   const [pasteMenu, setPasteMenu] = useState(null);
@@ -772,10 +776,52 @@ const NotionEditor = forwardRef(function NotionEditor(
     }
   }, [activeFont]);
 
+  const showToolNotice = useCallback((msg) => {
+    setToolNotice(msg);
+    window.clearTimeout(window.__sniToolNoticeTimer);
+    window.__sniToolNoticeTimer = window.setTimeout(() => setToolNotice(''), 3200);
+  }, []);
+
+  const extractPlainTextFromBlocks = useCallback((blocks = []) => {
+    const walk = (arr) =>
+      arr
+        .map((b) => {
+          let text = '';
+          if (Array.isArray(b.content)) {
+            text = b.content
+              .map((c) => (c.type === 'text' ? c.text || '' : c.type === 'link' ? (c.content || []).map((x) => x.text || '').join('') : ''))
+              .join('');
+          } else if (b.content?.type === 'tableContent' && Array.isArray(b.content.rows)) {
+            text = b.content.rows
+              .map((r) =>
+                (r.cells || [])
+                  .map((cell) =>
+                    Array.isArray(cell)
+                      ? cell.map((p) => (typeof p === 'string' ? p : p?.text || '')).join('')
+                      : ''
+                  )
+                  .join(' | ')
+              )
+              .join('\n');
+          }
+          const childText = Array.isArray(b.children) && b.children.length ? '\n' + walk(b.children) : '';
+          return text + childText;
+        })
+        .join('\n');
+    return walk(blocks).trim();
+  }, []);
+
   const syncHtmlOutput = useCallback(async (ed) => {
     const targetEd = ed || editorRef.current;
     if (!targetEd) return;
-    setIsEmptyCanvas(isEditorDocEmpty(targetEd.topLevelBlocks));
+    const topBlocks = targetEd.topLevelBlocks || [];
+    setIsEmptyCanvas(isEditorDocEmpty(topBlocks));
+    try {
+      const plain = extractPlainTextFromBlocks(topBlocks);
+      setWordCount(plain ? plain.split(/\s+/).filter(Boolean).length : 0);
+    } catch {
+      // ignore
+    }
     if (!onChange) return;
     try {
       const html = await targetEd.blocksToHTMLLossy(targetEd.topLevelBlocks);
@@ -870,11 +916,220 @@ const NotionEditor = forwardRef(function NotionEditor(
     });
   }, [insertBlockAtCursor, insertImage]);
 
-  useImperativeHandle(ref, () => ({
-    insertImage,
-    insertVideo,
-    insertEmbed,
-  }), [insertImage, insertVideo, insertEmbed]);
+  const insertBlocksAtCursor = useCallback(
+    (blocksArr) => {
+      const ed = editorRef.current;
+      if (!ed || !Array.isArray(blocksArr) || blocksArr.length === 0) return;
+      try {
+        setDismissedTemplates(true);
+        const curBlock = ed.getTextCursorPosition()?.block || ed.topLevelBlocks[ed.topLevelBlocks.length - 1];
+        if (!curBlock) {
+          ed.insertBlocks(blocksArr, ed.topLevelBlocks[0], 'after');
+        } else if (
+          curBlock.type === 'paragraph' &&
+          (!curBlock.content || curBlock.content.length === 0)
+        ) {
+          ed.replaceBlocks([curBlock], blocksArr);
+        } else {
+          ed.insertBlocks(blocksArr, curBlock, 'after');
+        }
+        ed.focus();
+        syncHtmlOutput(ed);
+      } catch (e) {
+        console.warn('insertBlocksAtCursor error:', e);
+      }
+    },
+    [syncHtmlOutput]
+  );
+
+  const handleSelectTool = useCallback(
+    async (tool) => {
+      const ed = editorRef.current;
+      if (!ed || !tool) return;
+      try {
+        if (tool.kind === 'popover') {
+          setToolsOpen(false);
+          if (tool.payload === 'image') {
+            setActivePopover('image');
+          } else if (tool.payload === 'video') {
+            setActivePopover('video');
+          } else if (tool.payload === 'link-bookmark') {
+            setLinkMode('bookmark');
+            setActivePopover('link');
+          } else {
+            setLinkMode('embed');
+            setActivePopover('link');
+          }
+          setInputUrl('');
+          return;
+        }
+
+        if (tool.kind === 'style') {
+          const { type, key, value } = tool.payload || {};
+          if (type === 'toggle') {
+            ed.toggleStyles({ [key]: true });
+          } else if (type === 'set') {
+            ed.addStyles({ [key]: value });
+          }
+          ed.focus();
+          showToolNotice(`Applied: ${tool.title}`);
+          return;
+        }
+
+        if (tool.kind === 'block') {
+          const blk = typeof tool.payload === 'function' ? tool.payload() : tool.payload;
+          insertBlocksAtCursor([blk]);
+          setToolsOpen(false);
+          showToolNotice(`Inserted: ${tool.title}`);
+          return;
+        }
+
+        if (tool.kind === 'blocks') {
+          const blks = typeof tool.payload === 'function' ? tool.payload() : tool.payload;
+          insertBlocksAtCursor(Array.isArray(blks) ? blks : [blks]);
+          setToolsOpen(false);
+          showToolNotice(`Inserted: ${tool.title}`);
+          return;
+        }
+
+        if (tool.kind === 'utility') {
+          const action = tool.payload;
+          const topBlocks = ed.topLevelBlocks || [];
+
+          if (action === 'stats') {
+            const plain = extractPlainTextFromBlocks(topBlocks);
+            const words = plain ? plain.split(/\s+/).filter(Boolean).length : 0;
+            const chars = plain.length;
+            const mins = Math.max(1, Math.ceil(words / 200));
+            showToolNotice(`📊 ${words} words · ${chars} chars · ${topBlocks.length} blocks · ~${mins} min read`);
+            return;
+          }
+
+          if (action === 'uppercase' || action === 'lowercase' || action === 'titlecase') {
+            const cur = ed.getTextCursorPosition()?.block;
+            if (!cur || !Array.isArray(cur.content)) return;
+            const transform = (s) =>
+              action === 'uppercase'
+                ? s.toUpperCase()
+                : action === 'lowercase'
+                  ? s.toLowerCase()
+                  : s.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+            const nextContent = cur.content.map((c) =>
+              c.type === 'text' ? { ...c, text: transform(c.text || '') } : c
+            );
+            ed.updateBlock(cur, { content: nextContent });
+            syncHtmlOutput(ed);
+            showToolNotice(`Updated text case: ${tool.title}`);
+            return;
+          }
+
+          if (action === 'removeEmpty') {
+            const empties = topBlocks.filter(
+              (b) =>
+                b.type === 'paragraph' &&
+                (!b.children || b.children.length === 0) &&
+                (!b.content || b.content.length === 0 || b.content.every((c) => c.type === 'text' && !(c.text || '').trim()))
+            );
+            if (empties.length > 0 && empties.length < topBlocks.length) {
+              ed.removeBlocks(empties);
+              syncHtmlOutput(ed);
+              showToolNotice(`Removed ${empties.length} empty block(s)`);
+            } else {
+              showToolNotice('No extra empty blocks found');
+            }
+            return;
+          }
+
+          if (action === 'sortLists') {
+            const listTypes = new Set(['bulletListItem', 'checkListItem', 'numberedListItem']);
+            const cur = ed.getTextCursorPosition()?.block;
+            if (!cur || !listTypes.has(cur.type)) {
+              showToolNotice('Place cursor inside a bullet/todo list first');
+              return;
+            }
+            const group = topBlocks.filter((b) => b.type === cur.type);
+            if (group.length < 2) {
+              showToolNotice('Add at least 2 list items to sort');
+              return;
+            }
+            const textOf = (b) =>
+              Array.isArray(b.content) ? b.content.map((c) => c.text || '').join('').toLowerCase() : '';
+            const sorted = [...group].sort((a, b) => textOf(a).localeCompare(textOf(b)));
+            ed.replaceBlocks(
+              group,
+              sorted.map((b) => ({ type: b.type, props: b.props, content: b.content }))
+            );
+            syncHtmlOutput(ed);
+            showToolNotice(`Sorted ${group.length} list items A–Z`);
+            return;
+          }
+
+          if (action === 'copyPlainText') {
+            const plain = extractPlainTextFromBlocks(topBlocks);
+            await navigator.clipboard?.writeText(plain);
+            showToolNotice('Copied plain text to clipboard');
+            return;
+          }
+
+          if (action === 'copyMarkdown') {
+            const md = await ed.blocksToMarkdownLossy(topBlocks);
+            await navigator.clipboard?.writeText(md);
+            showToolNotice('Copied Markdown to clipboard');
+            return;
+          }
+
+          if (action === 'downloadHtml') {
+            const html = await ed.blocksToHTMLLossy(topBlocks);
+            const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `sni-note-${new Date().toISOString().slice(0, 10)}.html`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToolNotice('Downloaded HTML note');
+            return;
+          }
+
+          if (action === 'downloadMarkdown') {
+            const md = await ed.blocksToMarkdownLossy(topBlocks);
+            const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `sni-note-${new Date().toISOString().slice(0, 10)}.md`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToolNotice('Downloaded Markdown note');
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Tool execution error:', e);
+        showToolNotice('Could not run tool here. Try clicking inside the note first.');
+      }
+    },
+    [extractPlainTextFromBlocks, insertBlocksAtCursor, showToolNotice, syncHtmlOutput]
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertImage,
+      insertVideo,
+      insertEmbed,
+      openTools: () => setToolsOpen(true),
+      runTool: handleSelectTool,
+      getHTML: async () => {
+        const ed = editorRef.current;
+        if (!ed) return '';
+        if (isEditorDocEmpty(ed.topLevelBlocks)) return '';
+        const html = await ed.blocksToHTMLLossy(ed.topLevelBlocks);
+        return cleanObjectReplacementChars(html || '');
+      },
+    }),
+    [insertImage, insertVideo, insertEmbed, handleSelectTool]
+  );
 
   // Apply chosen option from Notion "Paste as" popover
   const handleApplyPasteChoice = useCallback((choice) => {
@@ -1416,12 +1671,55 @@ const NotionEditor = forwardRef(function NotionEditor(
                 <Minus className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden lg:inline">Divider</span>
               </button>
+
+              <div className="w-px h-4 bg-slate-200 mx-0.5" />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePopover(null);
+                  setToolsOpen((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-extrabold border transition cursor-pointer shadow-xs ${
+                  toolsOpen
+                    ? 'bg-[#C59B27] text-[#071B3B] border-[#C59B27]'
+                    : 'bg-gradient-to-r from-[#0F294A] to-[#173B6B] text-white border-[#0F294A] hover:opacity-95'
+                }`}
+                title="Open 118+ Free-Note Block Tools"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>118+ Tools</span>
+              </button>
             </div>
 
-            <span className="text-[11px] text-slate-400 hidden lg:inline">
-              Type <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-mono text-[10px]">/</kbd> for blocks · Paste URL for options
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10.5px] font-semibold text-slate-500 bg-white border border-slate-200 rounded-md px-2 py-0.5">
+                {wordCount} words
+              </span>
+              <span className="text-[11px] text-slate-400 hidden lg:inline">
+                Type <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-mono text-[10px]">/</kbd> for blocks
+              </span>
+            </div>
           </div>
+
+          {toolNotice && (
+            <div className="mt-2 px-3 py-1.5 rounded-lg bg-[#0F294A] text-white text-[11.5px] font-semibold flex items-center justify-between shadow-sm">
+              <span>{toolNotice}</span>
+              <button
+                type="button"
+                onClick={() => setToolNotice('')}
+                className="text-white/70 hover:text-white cursor-pointer ml-2"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <BlockToolsPalette
+            open={toolsOpen}
+            onClose={() => setToolsOpen(false)}
+            onSelectTool={handleSelectTool}
+          />
 
           {/* Inline Insert Popover Panel */}
           {activePopover && (
