@@ -16,7 +16,66 @@ const CACHE_KEY_CUSTOM_PAGES = 'sni_portal_custom_pages_v1';
 const CACHE_KEY_NAV_ORDER = 'sni_portal_nav_order_v1';
 const CACHE_KEY_SUBNAV_ORDER = 'sni_portal_subnav_order_v1';
 const CACHE_KEY_PAGE_CONTENTS = 'sni_portal_page_contents_v1';
+const CACHE_KEY_RECENT_UPDATES = 'sni_home_recent_updates_v1';
 const CACHE_KEY_ANNOUNCEMENTS = 'sni_portal_announcements_v1';
+
+function toMillis(ts) {
+  if (!ts) return 0;
+  if (typeof ts?.toMillis === 'function') return ts.toMillis();
+  if (typeof ts?.seconds === 'number') return ts.seconds * 1000 + Math.floor((ts.nanoseconds || 0) / 1e6);
+  if (typeof ts === 'number') return ts;
+  if (typeof ts === 'string') {
+    const parsed = Date.parse(ts);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
+}
+
+function sortByNewest(items) {
+  return [...items].sort((a, b) => {
+    const tA = toMillis(a.createdAt) || toMillis(a.updatedAt);
+    const tB = toMillis(b.createdAt) || toMillis(b.updatedAt);
+    return tB - tA;
+  });
+}
+
+function extractCompactImageUrl(item) {
+  const raw = item?.imageUrl;
+  if (typeof raw === 'string' && raw.trim() && !(raw.startsWith('data:') && raw.length > 4000)) {
+    return raw.trim();
+  }
+  const html = item?.content || item?.contentEn || '';
+  if (typeof html === 'string' && html) {
+    const ytMatch = html.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=))([\w-]{11})/);
+    if (ytMatch) return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
+    const imgMatch = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+    if (imgMatch && !(imgMatch[1].startsWith('data:') && imgMatch[1].length > 4000)) {
+      return imgMatch[1];
+    }
+  }
+  return '';
+}
+
+function serializeTimestamp(ts) {
+  const ms = toMillis(ts);
+  if (!ms) return null;
+  return { seconds: Math.floor(ms / 1000), nanoseconds: (ms % 1000) * 1e6 };
+}
+
+function buildCompactRecentUpdates(items) {
+  return items.slice(0, 8).map((it) => ({
+    id: it.id,
+    title: it.title || it.titleEn || it.titleTe || '',
+    titleEn: it.titleEn || '',
+    titleTe: it.titleTe || '',
+    categorySlug: it.categorySlug || '',
+    pageSlug: it.pageSlug || '',
+    imageUrl: extractCompactImageUrl(it),
+    createdAt: serializeTimestamp(it.createdAt),
+    updatedAt: serializeTimestamp(it.updatedAt),
+    visible: it.visible !== false,
+  }));
+}
 
 function readJsonCache(key, fallback) {
   try {
@@ -145,7 +204,11 @@ export function PortalProvider({ children }) {
     const mergedRaw = validPages.length > 0 ? mergePortalStructure(validPages) : DEFAULT_PORTAL_STRUCTURE;
     const ordered = buildOrderedStructure(mergedRaw, catOrder, pgOrders, validSubOrders);
     const cachedContents = readJsonCache(CACHE_KEY_PAGE_CONTENTS, []);
-    const validContents = Array.isArray(cachedContents) ? cachedContents : [];
+    const validContents = Array.isArray(cachedContents) ? sortByNewest(cachedContents) : [];
+    const cachedRecent = readJsonCache(CACHE_KEY_RECENT_UPDATES, []);
+    const validRecent = Array.isArray(cachedRecent) && cachedRecent.length > 0
+      ? sortByNewest(cachedRecent)
+      : buildCompactRecentUpdates(validContents);
     const cachedAnnouncements = readJsonCache(CACHE_KEY_ANNOUNCEMENTS, []);
     const validAnnouncements = Array.isArray(cachedAnnouncements) ? cachedAnnouncements : [];
     return {
@@ -156,6 +219,7 @@ export function PortalProvider({ children }) {
       pageOrders: pgOrders,
       subpageOrders: validSubOrders,
       pageContents: validContents,
+      homeRecentUpdates: validRecent,
       announcements: validAnnouncements,
     };
   });
@@ -164,7 +228,10 @@ export function PortalProvider({ children }) {
   const [portalStructure, setPortalStructure] = useState(initialCache.portalStructure);
   const [customPages, setCustomPages] = useState(initialCache.customPages);
   const [pageContents, setPageContents] = useState(initialCache.pageContents);
-  const [pageContentsLoading, setPageContentsLoading] = useState(initialCache.pageContents.length === 0);
+  const [homeRecentUpdates, setHomeRecentUpdates] = useState(initialCache.homeRecentUpdates);
+  const [pageContentsLoading, setPageContentsLoading] = useState(
+    initialCache.pageContents.length === 0 && initialCache.homeRecentUpdates.length === 0
+  );
   const [announcements, setAnnouncements] = useState(initialCache.announcements);
   const [announcementsLoading, setAnnouncementsLoading] = useState(initialCache.announcements.length === 0);
   const [loading, setLoading] = useState(initialCache.customPages.length === 0);
@@ -270,30 +337,30 @@ export function PortalProvider({ children }) {
         (snapshot) => {
           const items = [];
           snapshot.forEach((d) => items.push({ id: d.id, ...d.data() }));
-          items.sort((a, b) => {
-            const tA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds || 0);
-            const tB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds || 0);
-            return tB - tA;
-          });
-          setPageContents(items);
+          const sortedItems = sortByNewest(items);
+          setPageContents(sortedItems);
+          const compactRecent = buildCompactRecentUpdates(sortedItems);
+          setHomeRecentUpdates(compactRecent);
+          writeJsonCache(CACHE_KEY_RECENT_UPDATES, compactRecent);
           try {
             // Keep compact cacheable snapshot (strip huge inline base64 strings if any)
-            const compact = items.slice(0, 250).map((it) => {
+            const compact = sortedItems.slice(0, 250).map((it) => {
               const safe = { ...it };
               if (typeof safe.imageUrl === 'string' && safe.imageUrl.length > 50000 && safe.imageUrl.startsWith('data:')) {
                 safe.imageUrl = '';
               }
-              if (safe.createdAt?.seconds) {
-                safe.createdAt = { seconds: safe.createdAt.seconds, nanoseconds: safe.createdAt.nanoseconds || 0 };
-              }
-              if (safe.updatedAt?.seconds) {
-                safe.updatedAt = { seconds: safe.updatedAt.seconds, nanoseconds: safe.updatedAt.nanoseconds || 0 };
-              }
+              if (safe.createdAt) safe.createdAt = serializeTimestamp(safe.createdAt);
+              if (safe.updatedAt) safe.updatedAt = serializeTimestamp(safe.updatedAt);
               return safe;
             });
-            writeJsonCache(CACHE_KEY_PAGE_CONTENTS, compact);
+            window.localStorage.setItem(CACHE_KEY_PAGE_CONTENTS, JSON.stringify(compact));
           } catch {
-            // ignore cache write issues
+            // Prevent a stuck stale cache from flashing old items on refresh
+            try {
+              window.localStorage.removeItem(CACHE_KEY_PAGE_CONTENTS);
+            } catch {
+              // ignore
+            }
           }
           setPageContentsLoading(false);
         },
@@ -512,6 +579,7 @@ export function PortalProvider({ children }) {
         portalStructure,
         customPages,
         pageContents,
+        homeRecentUpdates,
         pageContentsLoading,
         announcements,
         announcementsLoading,

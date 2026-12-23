@@ -63,7 +63,7 @@ function formatPostDate(post) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCount = 0 }) {
+export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCount = 0, recentLoading = false }) {
   const { portalStructure } = usePortal();
   const { isCategoryPermitted, isPagePermitted, isServicePermitted } = useAuth();
   const { isTelugu } = useLanguage();
@@ -461,29 +461,39 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
 
         {/* 4 Equal Photo Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {recentCards.map((card) => (
-            <div
-              key={card.id}
-              onClick={() => navigate(card.url)}
-              className="group cursor-pointer flex flex-col"
-            >
-              <div className="rounded-lg overflow-hidden aspect-[16/10] bg-slate-100 mb-3 border border-slate-100">
-                <img
-                  src={card.image}
-                  alt={card.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  loading="lazy"
-                />
-              </div>
-              <span className="text-[11px] font-bold text-amber-700 capitalize truncate">
-                {card.category}
-              </span>
-              <h3 className="text-[15px] font-bold text-slate-900 leading-snug mt-0.5 line-clamp-2 group-hover:text-[#0F294A] transition-colors">
-                {card.title}
-              </h3>
-              <span className="text-[11px] text-slate-400 mt-1.5">{card.date}</span>
-            </div>
-          ))}
+          {recentLoading && recentUpdates.length === 0
+            ? [0, 1, 2, 3].map((i) => (
+                <div key={`skeleton-${i}`} className="flex flex-col animate-pulse">
+                  <div className="rounded-lg aspect-[16/10] bg-slate-200/80 mb-3" />
+                  <div className="h-3 w-20 bg-slate-200/80 rounded mb-2" />
+                  <div className="h-4 w-full bg-slate-200/80 rounded mb-1" />
+                  <div className="h-4 w-2/3 bg-slate-200/80 rounded mb-2" />
+                  <div className="h-3 w-24 bg-slate-100 rounded" />
+                </div>
+              ))
+            : recentCards.map((card) => (
+                <div
+                  key={card.id}
+                  onClick={() => navigate(card.url)}
+                  className="group cursor-pointer flex flex-col"
+                >
+                  <div className="rounded-lg overflow-hidden aspect-[16/10] bg-slate-100 mb-3 border border-slate-100">
+                    <img
+                      src={card.image}
+                      alt={card.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      loading="lazy"
+                    />
+                  </div>
+                  <span className="text-[11px] font-bold text-amber-700 capitalize truncate">
+                    {card.category}
+                  </span>
+                  <h3 className="text-[15px] font-bold text-slate-900 leading-snug mt-0.5 line-clamp-2 group-hover:text-[#0F294A] transition-colors">
+                    {card.title}
+                  </h3>
+                  <span className="text-[11px] text-slate-400 mt-1.5">{card.date}</span>
+                </div>
+              ))}
         </div>
       </section>
 

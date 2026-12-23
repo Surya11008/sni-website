@@ -48,7 +48,7 @@ export default function NewUpdatesHub({ isAdmin = false }) {
   const { isTelugu } = useLanguage();
   const navigate = useNavigate();
 
-  const [filterKind, setFilterKind] = useState('all'); // all | today | week | post | event | schedule | announcement | page
+  const [filterKind, setFilterKind] = useState('post'); // all | today | week | post | event | schedule | announcement | page
   const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState('grid');
 

@@ -202,7 +202,7 @@ const getCachedHeroSettings = () => {
 export default function Home() {
   const { currentUser, userProfile } = useAuth();
   const { isTelugu } = useLanguage();
-  const { pageContents } = usePortal();
+  const { pageContents, homeRecentUpdates, pageContentsLoading } = usePortal();
 
   const isAdmin = isAdminAccount(currentUser, userProfile);
 
@@ -222,8 +222,8 @@ export default function Home() {
 
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
-  const recentUpdates = pageContents || [];
-  const totalPublishedCount = recentUpdates.length;
+  const recentUpdates = homeRecentUpdates && homeRecentUpdates.length > 0 ? homeRecentUpdates : (pageContents || []);
+  const totalPublishedCount = (pageContents || []).length || recentUpdates.length;
 
   // Modal State
   const [isHeroModalOpen, setIsHeroModalOpen] = useState(false);
@@ -873,6 +873,7 @@ export default function Home() {
       <HomeCategoryCards
         recentUpdates={recentUpdates}
         totalPublishedCount={totalPublishedCount}
+        recentLoading={pageContentsLoading}
       />
 
       {/* ============================================================== */}
