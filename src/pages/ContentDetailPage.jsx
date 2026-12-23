@@ -1109,18 +1109,30 @@ export default function ContentDetailPage() {
         activePageSlug={article?.pageSlug || paramPageSlug}
       />
 
-      {/* 2. Clean Photo Header + Title, Views & Date Below Photo (Full HD Clarity, No Overlay) */}
-      <div className="w-full max-w-[960px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
-        {article.imageUrl && (
-          <div className="w-fit max-w-full mx-auto rounded-2xl overflow-hidden border border-slate-200/90 shadow-md bg-white">
+      {/* 2. Full-Width Blur-Fill Photo Header + Title, Views & Date Below Photo (Full HD Clarity, No Overlay) */}
+      {article.imageUrl && (
+        <div className="relative w-full overflow-hidden bg-slate-900">
+          <img
+            src={article.imageUrl}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-85 pointer-events-none select-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/10 to-black/25 pointer-events-none"
+          />
+          <div className="relative z-10 w-full max-w-[1200px] mx-auto flex items-center justify-center">
             <img
               src={article.imageUrl}
               alt={articleTitle}
-              className="w-auto max-w-full max-h-[82vh] h-auto block mx-auto"
+              className="w-auto max-w-full max-h-[78vh] h-auto block mx-auto shadow-2xl"
             />
           </div>
-        )}
+        </div>
+      )}
 
+      <div className="w-full max-w-[960px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">
         <div className="flex flex-col items-center text-center px-2">
           <span className="text-xs sm:text-sm font-bold uppercase tracking-widest text-[#C59B27] mb-2">
             {subPageTitle || article.pageSlug || 'Sermons'}

@@ -16,6 +16,8 @@ import SniFontSizePickerButton from './notion/SniFontSizePickerButton';
 import SniColorPickerButton from './notion/SniColorPickerButton';
 import {
   BlockNoteSchema,
+  COLORS_DEFAULT,
+  createStyleSpec,
   filterSuggestionItems,
   insertOrUpdateBlockForSlashMenu,
 } from '@blocknote/core';
@@ -722,6 +724,81 @@ const createSniBgColorStyle = createReactStyleSpec(
   }
 );
 
+// Override BlockNote's built-in textColor & backgroundColor specs so hex/rgb colors
+// (from SniColorPickerButton, Google Docs paste, or saved posts) always render inline
+// inside the editor and survive save/reload cycles instead of falling back to black text.
+const customTextColorStyle = createStyleSpec(
+  {
+    type: 'textColor',
+    propSchema: 'string',
+  },
+  {
+    render: (value) => {
+      const dom = document.createElement('span');
+      if (value && value !== 'default') {
+        dom.setAttribute('data-text-color', value);
+        dom.style.color = COLORS_DEFAULT?.[value]?.text || value;
+      }
+      return { dom, contentDOM: dom };
+    },
+    toExternalHTML: (value) => {
+      const dom = document.createElement('span');
+      if (value && value !== 'default') {
+        dom.setAttribute('data-text-color', value);
+        dom.style.color = COLORS_DEFAULT?.[value]?.text || value;
+      }
+      return { dom, contentDOM: dom };
+    },
+    parse: (element) => {
+      if (element.tagName === 'SPAN') {
+        const attrColor =
+          element.getAttribute('data-sni-text-color') || element.getAttribute('data-text-color');
+        if (attrColor && attrColor !== 'default') return attrColor;
+        if (element.style.color) return element.style.color;
+      }
+      return undefined;
+    },
+  }
+);
+
+const customBgColorStyle = createStyleSpec(
+  {
+    type: 'backgroundColor',
+    propSchema: 'string',
+  },
+  {
+    render: (value) => {
+      const dom = document.createElement('span');
+      if (value && value !== 'default') {
+        dom.setAttribute('data-background-color', value);
+        dom.style.backgroundColor = COLORS_DEFAULT?.[value]?.background || value;
+        dom.style.borderRadius = '3px';
+        dom.style.padding = '0 2px';
+      }
+      return { dom, contentDOM: dom };
+    },
+    toExternalHTML: (value) => {
+      const dom = document.createElement('span');
+      if (value && value !== 'default') {
+        dom.setAttribute('data-background-color', value);
+        dom.style.backgroundColor = COLORS_DEFAULT?.[value]?.background || value;
+        dom.style.borderRadius = '3px';
+        dom.style.padding = '0 2px';
+      }
+      return { dom, contentDOM: dom };
+    },
+    parse: (element) => {
+      if (element.tagName === 'SPAN') {
+        const attrBg =
+          element.getAttribute('data-sni-bg-color') || element.getAttribute('data-background-color');
+        if (attrBg && attrBg !== 'default') return attrBg;
+        if (element.style.backgroundColor) return element.style.backgroundColor;
+      }
+      return undefined;
+    },
+  }
+);
+
 // Full BlockNote Schema supporting default Notion blocks + Multi-Column Drag + SNI Resizable Embeds/Bookmarks/Callouts/Mentions + Font, Size & Color Styles
 const sniSchema = withMultiColumn(
   BlockNoteSchema.create().extend({
@@ -734,6 +811,8 @@ const sniSchema = withMultiColumn(
       sniMention: createSniMention,
     },
     styleSpecs: {
+      textColor: customTextColorStyle,
+      backgroundColor: customBgColorStyle,
       sniFont: createSniFontStyle,
       sniFontSize: createSniFontSizeStyle,
       sniTextColor: createSniTextColorStyle,

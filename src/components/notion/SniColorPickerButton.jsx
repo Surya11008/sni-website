@@ -52,8 +52,16 @@ export default function SniColorPickerButton() {
     if (!editor) return;
     try {
       const styles = editor.getActiveStyles?.() || {};
-      setActiveTextColor(styles.sniTextColor || '');
-      setActiveBgColor(styles.sniBgColor || '');
+      const nextText =
+        (styles.textColor && styles.textColor !== 'default' ? styles.textColor : '') ||
+        styles.sniTextColor ||
+        '';
+      const nextBg =
+        (styles.backgroundColor && styles.backgroundColor !== 'default' ? styles.backgroundColor : '') ||
+        styles.sniBgColor ||
+        '';
+      setActiveTextColor(nextText);
+      setActiveBgColor(nextBg);
     } catch {
       // ignore
     }
@@ -110,24 +118,25 @@ export default function SniColorPickerButton() {
     if (!editor) return;
     try {
       editor.focus();
+      const styles = editor.getActiveStyles?.() || {};
       if (mode === 'text') {
         if (!hex) {
-          const cur = editor.getActiveStyles?.()?.sniTextColor;
-          if (cur) editor.removeStyles({ sniTextColor: cur });
-          editor.removeStyles?.({ textColor: editor.getActiveStyles?.()?.textColor || 'default' });
+          if (styles.sniTextColor) editor.removeStyles({ sniTextColor: styles.sniTextColor });
+          if (styles.textColor) editor.removeStyles({ textColor: styles.textColor });
           setActiveTextColor('');
         } else {
-          editor.addStyles({ sniTextColor: hex });
+          if (styles.sniTextColor) editor.removeStyles({ sniTextColor: styles.sniTextColor });
+          editor.addStyles({ textColor: hex });
           setActiveTextColor(hex);
         }
       } else {
         if (!hex) {
-          const cur = editor.getActiveStyles?.()?.sniBgColor;
-          if (cur) editor.removeStyles({ sniBgColor: cur });
-          editor.removeStyles?.({ backgroundColor: editor.getActiveStyles?.()?.backgroundColor || 'default' });
+          if (styles.sniBgColor) editor.removeStyles({ sniBgColor: styles.sniBgColor });
+          if (styles.backgroundColor) editor.removeStyles({ backgroundColor: styles.backgroundColor });
           setActiveBgColor('');
         } else {
-          editor.addStyles({ sniBgColor: hex });
+          if (styles.sniBgColor) editor.removeStyles({ sniBgColor: styles.sniBgColor });
+          editor.addStyles({ backgroundColor: hex });
           setActiveBgColor(hex);
         }
       }
