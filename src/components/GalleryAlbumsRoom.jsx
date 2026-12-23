@@ -378,109 +378,73 @@ export default function GalleryAlbumsRoom() {
   return (
     <div className="space-y-8 pb-16">
       {/* ============================================================== */}
-      {/* 1. IMMERSIVE PHOTO EXHIBITION ROOM HEADER                      */}
+      {/* 1. COMPACT TOOLBAR (no bulky banner — straight to photos!)      */}
       {/* ============================================================== */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#050C18] via-[#0B1C36] to-[#132C54] text-white shadow-2xl border border-white/10">
-        {/* Soft ambient spotlight halos */}
-        <div className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-amber-400/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-sky-400/15 blur-3xl" />
-
-        <div className="relative z-10 px-6 sm:px-10 py-8 sm:py-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-amber-300 text-[11px] font-bold uppercase tracking-widest backdrop-blur-sm">
-              <Camera className="w-3.5 h-3.5" />
-              <span>{isTelugu ? 'ఫోటో ఆల్బమ్స్ రూమ్' : 'Photo Albums Room'}</span>
-              <Sparkles className="w-3 h-3" />
+      <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
+        <div className="flex items-center gap-2 min-w-0">
+          {activeAlbum ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveAlbumId(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{isTelugu ? 'ఆల్బమ్స్' : 'Albums'}</span>
+              </button>
+              <h1 className="text-base sm:text-lg font-extrabold text-[#0F294A] truncate">
+                {activeAlbum.title}
+              </h1>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">
+                {activeAlbum.photos?.length || 0}
+              </span>
+            </>
+          ) : (
+            <div className="flex items-center gap-2 text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 font-bold text-[#0F294A]">
+                <FolderOpen className="w-3.5 h-3.5 text-[#C59B27]" />
+                {albums.length} {isTelugu ? 'ఆల్బమ్స్' : 'Albums'}
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-100 font-bold text-[#0F294A]">
+                <ImageIcon className="w-3.5 h-3.5 text-sky-600" />
+                {photos.length} {isTelugu ? 'ఫోటోలు' : 'Photos'}
+              </span>
             </div>
+          )}
+        </div>
 
-            {activeAlbum ? (
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveAlbumId(null)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-200 hover:text-white transition cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>{isTelugu ? 'అన్ని ఆల్బమ్స్‌కి తిరిగి వెళ్ళండి' : 'Back to All Albums'}</span>
-                </button>
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-                  {activeAlbum.title}
-                </h1>
-                {activeAlbum.desc && (
-                  <p className="text-sm text-slate-300 leading-relaxed max-w-xl">
-                    {activeAlbum.desc}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <>
-                <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight leading-tight">
-                  {isTelugu ? 'SNI ఫోటో గ్యాలరీ జోన్' : 'SNI Gallery & Albums Zone'}
-                </h1>
-                <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                  {isTelugu
-                    ? 'విశేష ఆరాధనలు, సదస్సులు మరియు సంఘ జ్ఞాపకాలన్నీ ఒక ప్రత్యేక ఫోటో ఆల్బమ్స్ గదిలో అందంగా అమర్చబడి ఉన్నాయి.'
-                    : 'Step inside our curated exhibition room of worship gatherings, special events, and cherished fellowship memories.'}
-                </p>
-              </>
-            )}
-
-            {/* Room Stats Pills */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <div className="px-3.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 text-xs flex items-center gap-2">
-                <FolderOpen className="w-3.5 h-3.5 text-amber-300" />
-                <span className="font-extrabold">{albums.length}</span>
-                <span className="text-slate-300">{isTelugu ? 'ఆల్బమ్స్' : 'Albums'}</span>
-              </div>
-              <div className="px-3.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 text-xs flex items-center gap-2">
-                <ImageIcon className="w-3.5 h-3.5 text-sky-300" />
-                <span className="font-extrabold">{photos.length}</span>
-                <span className="text-slate-300">{isTelugu ? 'ఫోటోలు' : 'Photos'}</span>
-              </div>
-              {videoItems.length > 0 && (
-                <div className="px-3.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 text-xs flex items-center gap-2">
-                  <Video className="w-3.5 h-3.5 text-rose-300" />
-                  <span className="font-extrabold">{videoItems.length}</span>
-                  <span className="text-slate-300">{isTelugu ? 'వీడియోలు' : 'Videos'}</span>
-                </div>
-              )}
-            </div>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+          <div className="relative flex-1 sm:flex-none sm:w-52">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={isTelugu ? 'వెతకండి...' : 'Search...'}
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-800 placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#0F294A]/15"
+            />
           </div>
 
-          {/* Search & Admin Actions */}
-          <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 w-full lg:w-auto">
-            <div className="relative w-full sm:w-64 lg:w-72">
-              <Search className="w-4 h-4 text-slate-300 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={isTelugu ? 'ఆల్బమ్ లేదా ఫోటో వెతకండి...' : 'Search albums or photos...'}
-                className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/10 border border-white/20 text-white placeholder:text-slate-300/80 text-xs focus:outline-none focus:ring-2 focus:ring-amber-300/50 backdrop-blur-sm"
-              />
-            </div>
-
-            {isAdmin && (
-              <div className="flex items-center gap-2 justify-end">
-                <button
-                  type="button"
-                  onClick={() => openUploadModal('album', activeAlbum)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#F4B942] hover:bg-amber-300 text-[#071B3B] font-extrabold text-xs shadow-lg transition cursor-pointer"
-                >
-                  <FolderPlus className="w-4 h-4" />
-                  <span>{activeAlbum ? (isTelugu ? 'ఈ ఆల్బమ్‌లో జోడించు' : 'Add to Album') : (isTelugu ? 'కొత్త ఆల్బమ్' : 'New Album')}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openUploadModal('single')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/20 font-bold text-xs transition cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{isTelugu ? 'ఫోటోలు' : 'Upload'}</span>
-                </button>
-              </div>
-            )}
-          </div>
+          {isAdmin && (
+            <>
+              <button
+                type="button"
+                onClick={() => openUploadModal('album', activeAlbum)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4B942] hover:bg-amber-300 text-[#071B3B] font-extrabold text-xs shadow-xs transition cursor-pointer shrink-0"
+              >
+                <FolderPlus className="w-3.5 h-3.5" />
+                <span>{activeAlbum ? (isTelugu ? 'జోడించు' : 'Add Photos') : (isTelugu ? 'కొత్త ఆల్బమ్' : 'New Album')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openUploadModal('single')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs shadow-xs transition cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{isTelugu ? 'అప్‌లోడ్' : 'Upload'}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 
