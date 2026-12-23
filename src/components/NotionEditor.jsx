@@ -8,6 +8,7 @@ import {
   FormattingToolbarController,
   FormattingToolbar,
   getFormattingToolbarItems,
+  TextAlignButton,
   getDefaultReactSlashMenuItems,
 } from '@blocknote/react';
 import SniFontPickerButton from './notion/SniFontPickerButton';
@@ -1506,16 +1507,23 @@ const NotionEditor = forwardRef(function NotionEditor(
     return () => document.removeEventListener('selectionchange', onSelChange);
   }, [editable, editorId]);
 
-  const renderFormattingToolbar = useCallback(
-    () => (
+  const renderFormattingToolbar = useCallback(() => {
+    const items = getFormattingToolbarItems();
+    const rightIdx = items.findIndex((el) => el?.key === 'textAlignRightButton');
+    const justifyBtn = <TextAlignButton textAlignment="justify" key="textAlignJustifyButton" />;
+    if (rightIdx >= 0) {
+      items.splice(rightIdx + 1, 0, justifyBtn);
+    } else {
+      items.push(justifyBtn);
+    }
+    return (
       <FormattingToolbar>
-        {getFormattingToolbarItems()}
+        {items}
         <SniFontPickerButton />
         <SniFontSizePickerButton />
       </FormattingToolbar>
-    ),
-    []
-  );
+    );
+  }, []);
 
   // Export HTML & track empty state for template helper
   const handleChange = async () => {
@@ -1686,6 +1694,7 @@ const NotionEditor = forwardRef(function NotionEditor(
         #${editorId} .ProseMirror [data-background-color="purple"] { background-color: #eae4f2 !important; }
         #${editorId} .ProseMirror [data-background-color="pink"] { background-color: #f4dfeb !important; }
 
+        #${editorId} .ProseMirror [data-text-alignment="justify"] { text-align: justify; }
         #${editorId} .ProseMirror [data-sni-font] {
           /* let inline font-family from SniFontPickerButton always win */
         }
