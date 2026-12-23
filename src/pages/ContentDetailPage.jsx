@@ -180,6 +180,18 @@ export default function ContentDetailPage() {
   const adjustZoom = (delta) => setTextZoom((z) => clampZoom(z + delta));
   const resetZoom = () => setTextZoom(1);
 
+  // Sync with floating + / - buttons stacked above the ScrollToTop button
+  useEffect(() => {
+    const onZoomDelta = (ev) => {
+      const delta = Number(ev?.detail);
+      if (Number.isFinite(delta) && delta !== 0) {
+        setTextZoom((z) => clampZoom(z + delta));
+      }
+    };
+    window.addEventListener('sni-text-zoom-delta', onZoomDelta);
+    return () => window.removeEventListener('sni-text-zoom-delta', onZoomDelta);
+  }, []);
+
   // Notion Editor states for Edit mode
   const [icon, setIcon] = useState('📖');
   const [fontFamily, setFontFamily] = useState('Inter');
@@ -1307,6 +1319,7 @@ export default function ContentDetailPage() {
         {/* 4. Reading Article Body */}
         <article
           ref={articleRef}
+          data-sni-article-body="true"
           className="pt-2 text-[#1f1b16] touch-pan-y"
         >
           <RichContentRenderer

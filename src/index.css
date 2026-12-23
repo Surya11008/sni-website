@@ -84,7 +84,7 @@ iframe, video, embed, object {
 [data-content-editable-leaf],
 .notion-editor-wrapper,
 .notion-editor-wrapper p,
-.notion-editor-wrapper span,
+.notion-editor-wrapper span:not([data-sni-font]),
 .notion-editor-wrapper div,
 .notion-editor-wrapper h1,
 .notion-editor-wrapper h2,

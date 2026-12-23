@@ -3,9 +3,14 @@ import {
   useCreateBlockNote,
   createReactBlockSpec,
   createReactInlineContentSpec,
+  createReactStyleSpec,
   SuggestionMenuController,
+  FormattingToolbarController,
+  FormattingToolbar,
+  getFormattingToolbarItems,
   getDefaultReactSlashMenuItems,
 } from '@blocknote/react';
+import SniFontPickerButton from './notion/SniFontPickerButton';
 import {
   BlockNoteSchema,
   filterSuggestionItems,
@@ -647,7 +652,24 @@ const createSniMention = createReactInlineContentSpec(
   }
 );
 
-// Full BlockNote Schema supporting default Notion blocks + Multi-Column Drag + SNI Resizable Embeds/Bookmarks/Callouts/Mentions
+// Custom inline font-family style spec so users can apply any of the 43 Telugu + 30 English fonts to selected text
+const createSniFontStyle = createReactStyleSpec(
+  {
+    type: 'sniFont',
+    propSchema: 'string',
+  },
+  {
+    render: (props) => (
+      <span
+        data-sni-font={props.value}
+        style={{ fontFamily: `'${props.value}', sans-serif` }}
+        ref={props.contentRef}
+      />
+    ),
+  }
+);
+
+// Full BlockNote Schema supporting default Notion blocks + Multi-Column Drag + SNI Resizable Embeds/Bookmarks/Callouts/Mentions + Font Style
 const sniSchema = withMultiColumn(
   BlockNoteSchema.create().extend({
     blockSpecs: {
@@ -657,6 +679,9 @@ const sniSchema = withMultiColumn(
     },
     inlineContentSpecs: {
       sniMention: createSniMention,
+    },
+    styleSpecs: {
+      sniFont: createSniFontStyle,
     },
   })
 );
@@ -2327,8 +2352,17 @@ const NotionEditor = forwardRef(function NotionEditor(
           editable={editable && !dragSelectMode}
           onChange={handleChange}
           slashMenu={false}
+          formattingToolbar={false}
           theme="light"
         >
+          <FormattingToolbarController
+            formattingToolbar={() => (
+              <FormattingToolbar>
+                {getFormattingToolbarItems()}
+                <SniFontPickerButton />
+              </FormattingToolbar>
+            )}
+          />
           <SuggestionMenuController
             triggerCharacter="/"
             getItems={async (query) =>
