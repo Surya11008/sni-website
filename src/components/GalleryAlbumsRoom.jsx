@@ -694,12 +694,19 @@ export default function GalleryAlbumsRoom() {
       {lightboxIndex !== null && displayedMedia[lightboxIndex] && (
         <FullscreenPhotoLightbox
           photos={displayedMedia}
-          currentIndex={lightboxIndex}
+          activeIndex={lightboxIndex}
           onClose={() => setLightboxIndex(null)}
-          onSelectIndex={(idx) => setLightboxIndex(idx)}
+          onChangeIndex={(idx) => setLightboxIndex(idx)}
           isAdmin={isAdmin}
           isTelugu={isTelugu}
-          onDeletePhoto={isAdmin ? (p, e) => handleDeletePhoto(p.id, e) : undefined}
+          onSharePhoto={(p) => {
+            const url = `${window.location.origin}/gallery?photo=${encodeURIComponent(p.id)}`;
+            if (navigator.share) {
+              navigator.share({ title: p.title || p.albumTitle || 'SNI Photo', url }).catch(() => {});
+            } else if (navigator.clipboard) {
+              navigator.clipboard.writeText(url).catch(() => {});
+            }
+          }}
         />
       )}
 

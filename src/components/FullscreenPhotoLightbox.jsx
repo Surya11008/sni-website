@@ -11,6 +11,7 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
+  RotateCw,
 } from 'lucide-react';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
 import { getExplicitPhotoTitle } from '../utils/galleryHelpers';
@@ -48,6 +49,7 @@ export default function FullscreenPhotoLightbox({
   isTelugu = false,
 }) {
   const [scale, setScale] = useState(1);
+  const [rotation, setRotation] = useState(0);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const [isInteracting, setIsInteracting] = useState(false);
@@ -66,6 +68,7 @@ export default function FullscreenPhotoLightbox({
     }
     setTrackedIndex(activeIndex);
     setScale(1);
+    setRotation(0);
     setPan({ x: 0, y: 0 });
     setDragOffsetX(0);
     setIsInteracting(false);
@@ -445,6 +448,23 @@ export default function FullscreenPhotoLightbox({
               >
                 <ZoomIn className="w-4 h-4" />
               </button>
+              <span className="w-px h-4 bg-white/20 mx-0.5" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => setRotation((r) => (r - 90) % 360)}
+                className="p-1.5 rounded-full text-white hover:bg-white/15 transition cursor-pointer"
+                title="Rotate left"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setRotation((r) => (r + 90) % 360)}
+                className="p-1.5 rounded-full text-white hover:bg-white/15 transition cursor-pointer"
+                title="Rotate right"
+              >
+                <RotateCw className="w-4 h-4" />
+              </button>
             </div>
           )}
 
@@ -526,8 +546,8 @@ export default function FullscreenPhotoLightbox({
       >
         <div
           style={{
-            transform: `translate3d(${pan.x + dragOffsetX}px, ${pan.y}px, 0) scale(${scale})`,
-            transition: isInteracting ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transform: `translate3d(${pan.x + dragOffsetX}px, ${pan.y}px, 0) scale(${scale}) rotate(${rotation}deg)`,
+            transition: isInteracting ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
             willChange: 'transform',
           }}
           className="w-full h-full flex items-center justify-center"
