@@ -1595,15 +1595,40 @@ const NotionEditor = forwardRef(function NotionEditor(
           font-family: '${activeFont}', sans-serif !important;
         }
 
-        #${editorId} .ProseMirror .bn-block-content[data-content-type="paragraph"] .bn-inline-content,
-        #${editorId} .ProseMirror p,
-        #${editorId} .ProseMirror li {
-          color: #050b14 !important;
+        #${editorId} .ProseMirror .bn-block-content[data-content-type="paragraph"]:not([data-text-color]) .bn-inline-content,
+        #${editorId} .ProseMirror p:not([data-text-color]),
+        #${editorId} .ProseMirror li:not([data-text-color]) {
+          color: #050b14;
           font-weight: 500;
-          font-size: ${activeFontSize} !important;
+          font-size: ${activeFontSize};
           -webkit-font-smoothing: antialiased;
           -moz-osx-font-smoothing: grayscale;
           text-rendering: optimizeLegibility;
+        }
+
+        /* Always show exact BlockNote text colors & background highlights inside editor */
+        #${editorId} .ProseMirror [data-text-color="gray"] { color: #787774 !important; }
+        #${editorId} .ProseMirror [data-text-color="brown"] { color: #9f6b53 !important; }
+        #${editorId} .ProseMirror [data-text-color="red"] { color: #d44c47 !important; }
+        #${editorId} .ProseMirror [data-text-color="orange"] { color: #d9730d !important; }
+        #${editorId} .ProseMirror [data-text-color="yellow"] { color: #cb912f !important; }
+        #${editorId} .ProseMirror [data-text-color="green"] { color: #448361 !important; }
+        #${editorId} .ProseMirror [data-text-color="blue"] { color: #337ea9 !important; }
+        #${editorId} .ProseMirror [data-text-color="purple"] { color: #9065b0 !important; }
+        #${editorId} .ProseMirror [data-text-color="pink"] { color: #c14c8a !important; }
+
+        #${editorId} .ProseMirror [data-background-color="gray"] { background-color: #ebeced !important; }
+        #${editorId} .ProseMirror [data-background-color="brown"] { background-color: #e9e5e3 !important; }
+        #${editorId} .ProseMirror [data-background-color="red"] { background-color: #fbe4e4 !important; }
+        #${editorId} .ProseMirror [data-background-color="orange"] { background-color: #faebdd !important; }
+        #${editorId} .ProseMirror [data-background-color="yellow"] { background-color: #fbf3db !important; }
+        #${editorId} .ProseMirror [data-background-color="green"] { background-color: #ddedea !important; }
+        #${editorId} .ProseMirror [data-background-color="blue"] { background-color: #ddebf1 !important; }
+        #${editorId} .ProseMirror [data-background-color="purple"] { background-color: #eae4f2 !important; }
+        #${editorId} .ProseMirror [data-background-color="pink"] { background-color: #f4dfeb !important; }
+
+        #${editorId} .ProseMirror [data-sni-font] {
+          /* let inline font-family from SniFontPickerButton always win */
         }
 
         #${editorId} .ProseMirror h1 { font-size: calc(${activeFontSize} * 1.95) !important; font-weight: 800; color: #071B3B; }
