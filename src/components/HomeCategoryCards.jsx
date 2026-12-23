@@ -490,27 +490,8 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       {/* ================================================================ */}
       {/* 2. FEATURED PORTAL HIGHLIGHTS + OFFICIAL ECOSYSTEM STRIP         */}
       {/* ================================================================ */}
-      <section className="bg-slate-50/70 border-y border-slate-100 py-14">
+      <section className="bg-slate-50/70 border-y border-slate-100 py-10">
         <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
-            <div className="space-y-1.5">
-              <span className="text-xs font-bold text-slate-500">
-                {isTelugu ? 'పోర్టల్ విభాగాలు' : 'Portal Directory'}
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 leading-tight max-w-2xl">
-                {isTelugu
-                  ? 'SNI విభాగాలు, ఆరాధన మరియు సత్య బోధనల సమాచారం'
-                  : 'Delivering sacred worship resources and structured truth across every SNI section'}
-              </h2>
-            </div>
-            <Link
-              to="/category/worship"
-              className="text-xs font-bold text-slate-600 hover:text-[#0F294A] shrink-0"
-            >
-              More ›
-            </Link>
-          </div>
-
           {/* Ecosystem Boxes ("Official Website ↗" WATV Pattern) with Site Photos */}
           {visibleOfficialApps.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">

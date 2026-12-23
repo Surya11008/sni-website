@@ -202,6 +202,8 @@ export default function AdminPanel() {
   const [usersList, setUsersList] = useState([]);
   const [userSearchTerm, setUserSearchTerm] = useState('');
   const [userStatusFilter, setUserStatusFilter] = useState('all'); // 'all', 'pending', 'approved'
+  const [userRoleFilter, setUserRoleFilter] = useState('all');
+  const [userSortBy, setUserSortBy] = useState('newest'); // 'newest' | 'oldest' | 'name_asc' | 'name_desc' | 'role' | 'status'
   const [showPendingPopup, setShowPendingPopup] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -2647,18 +2649,66 @@ export default function AdminPanel() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingUsersCount]);
-  const filteredUsers = usersList.filter((u) => {
-    const matchesSearch =
-      (u.email || '').toLowerCase().includes(userSearchTerm.toLowerCase()) ||
-      (u.displayName || '').toLowerCase().includes(userSearchTerm.toLowerCase()) ||
-      (u.id || '').toLowerCase().includes(userSearchTerm.toLowerCase()) ||
-      (u.phone || '').toLowerCase().includes(userSearchTerm.toLowerCase());
+  const parseUserTimestamp = (val) => {
+    if (!val) return 0;
+    if (typeof val?.toDate === 'function') {
+      const d = val.toDate();
+      return d instanceof Date && !Number.isNaN(d.getTime()) ? d.getTime() : 0;
+    }
+    if (typeof val?.seconds === 'number') return val.seconds * 1000;
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+    const d = new Date(val);
+    return !Number.isNaN(d.getTime()) ? d.getTime() : 0;
+  };
 
-    if (userStatusFilter === 'pending') return matchesSearch && isUserPending(u);
-    if (userStatusFilter === 'unverified') return matchesSearch && isUserUnverified(u);
-    if (userStatusFilter === 'approved') return matchesSearch && isUserApproved(u);
-    return matchesSearch;
-  });
+  const getUserJoinedMs = (u) =>
+    parseUserTimestamp(u?.createdAt || u?.joinedAt || u?.registeredAt || u?.metadata?.creationTime || u?.updatedAt);
+
+  const formatUserDateTime = (ms) => {
+    if (!ms) return { date: '—', time: '' };
+    const d = new Date(ms);
+    return {
+      date: d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      time: d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+    };
+  };
+
+  const filteredUsers = usersList
+    .filter((u) => {
+      const q = userSearchTerm.trim().toLowerCase();
+      const matchesSearch =
+        !q ||
+        (u.email || '').toLowerCase().includes(q) ||
+        (u.displayName || '').toLowerCase().includes(q) ||
+        (u.id || '').toLowerCase().includes(q) ||
+        (u.phone || '').toLowerCase().includes(q) ||
+        (u.role || '').toLowerCase().includes(q);
+
+      if (!matchesSearch) return false;
+      if (userStatusFilter === 'pending' && !isUserPending(u)) return false;
+      if (userStatusFilter === 'unverified' && !isUserUnverified(u)) return false;
+      if (userStatusFilter === 'approved' && !isUserApproved(u)) return false;
+      if (userRoleFilter !== 'all' && (u.role || '').toLowerCase() !== userRoleFilter.toLowerCase()) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (userSortBy === 'oldest') return getUserJoinedMs(a) - getUserJoinedMs(b);
+      if (userSortBy === 'name_asc') {
+        return (a.displayName || a.email || '').localeCompare(b.displayName || b.email || '');
+      }
+      if (userSortBy === 'name_desc') {
+        return (b.displayName || b.email || '').localeCompare(a.displayName || a.email || '');
+      }
+      if (userSortBy === 'role') {
+        return (a.role || '').localeCompare(b.role || '');
+      }
+      if (userSortBy === 'status') {
+        const rank = (u) => (isUserPending(u) ? 0 : isUserApproved(u) ? 1 : 2);
+        return rank(a) - rank(b);
+      }
+      // default: newest joined first
+      return getUserJoinedMs(b) - getUserJoinedMs(a);
+    });
 
   // Filtered contents
   const filteredContents = contentsList.filter((item) => {
@@ -3519,17 +3569,43 @@ export default function AdminPanel() {
                 )}
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={userSearchTerm}
                     onChange={(e) => setUserSearchTerm(e.target.value)}
-                    placeholder="Search users..."
-                    className="pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs w-48 sm:w-64 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                    placeholder="Search name, email, phone, ID..."
+                    className="pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs w-48 sm:w-56 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                   />
                 </div>
+                <select
+                  value={userRoleFilter}
+                  onChange={(e) => setUserRoleFilter(e.target.value)}
+                  aria-label="Filter by role"
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer"
+                >
+                  <option value="all">All Roles</option>
+                  {rolesList.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.nameEn || r.name || r.id}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={userSortBy}
+                  onChange={(e) => setUserSortBy(e.target.value)}
+                  aria-label="Sort users"
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500/20 cursor-pointer"
+                >
+                  <option value="newest">Sort: Newest Joined</option>
+                  <option value="oldest">Sort: Oldest Joined</option>
+                  <option value="name_asc">Sort: Name (A → Z)</option>
+                  <option value="name_desc">Sort: Name (Z → A)</option>
+                  <option value="role">Sort: Role</option>
+                  <option value="status">Sort: Status</option>
+                </select>
               </div>
             </div>
 
@@ -3557,11 +3633,24 @@ export default function AdminPanel() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-slate-600 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
                     <tr>
-                      <th className="py-3 px-5">Full Name & ID</th>
+                      <th
+                        onClick={() => setUserSortBy((s) => (s === 'name_asc' ? 'name_desc' : 'name_asc'))}
+                        className="py-3 px-5 cursor-pointer hover:text-[#0F294A] select-none"
+                        title="Click to sort by name"
+                      >
+                        Full Name & ID {userSortBy === 'name_asc' ? '↑' : userSortBy === 'name_desc' ? '↓' : ''}
+                      </th>
                       <th className="py-3 px-4">Contact (Email / Phone)</th>
+                      <th
+                        onClick={() => setUserSortBy((s) => (s === 'newest' ? 'oldest' : 'newest'))}
+                        className="py-3 px-4 cursor-pointer hover:text-[#0F294A] select-none whitespace-nowrap"
+                        title="Click to sort by joined date"
+                      >
+                        Joined Date & Time {userSortBy === 'newest' ? '↓' : userSortBy === 'oldest' ? '↑' : ''}
+                      </th>
                       <th className="py-3 px-4">Approval Status</th>
                       <th className="py-3 px-4">Ministerial Role</th>
-                        <th className="py-3 px-4">Password</th>
+                      <th className="py-3 px-4">Password</th>
                       <th className="py-3 px-4">Temp Pass (123456 - 3h)</th>
                       <th className="py-3 px-5 text-right">Actions</th>
                     </tr>
@@ -3569,7 +3658,7 @@ export default function AdminPanel() {
                   <tbody className="divide-y divide-slate-100">
                     {filteredUsers.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-8 text-center text-slate-400 font-medium">
+                        <td colSpan={8} className="py-8 text-center text-slate-400 font-medium">
                           No users found matching current filter.
                         </td>
                       </tr>
@@ -3580,6 +3669,9 @@ export default function AdminPanel() {
                         const isRevoked = u.status === 'revoked';
                         const isRejected = u.status === 'rejected';
                         const isPending = isUserPending(u);
+                        const joinedInfo = formatUserDateTime(getUserJoinedMs(u));
+                        const lastLoginMs = parseUserTimestamp(u.lastLoginAt || u.lastSignInAt || u.metadata?.lastSignInTime);
+                        const lastLoginInfo = lastLoginMs ? formatUserDateTime(lastLoginMs) : null;
 
                         const isTempPassActive =
                           u.tempPassword === '123456' &&
@@ -3637,6 +3729,28 @@ export default function AdminPanel() {
                                   </span>
                                 )}
                               </div>
+                            </td>
+
+                            {/* Joined Date, Time & Extra Account Details */}
+                            <td className="py-4 px-4 whitespace-nowrap">
+                              <div className="font-bold text-slate-800 text-[11px]">
+                                {joinedInfo.date}
+                              </div>
+                              {joinedInfo.time && (
+                                <div className="text-[10.5px] text-slate-500 font-mono">
+                                  {joinedInfo.time}
+                                </div>
+                              )}
+                              {lastLoginInfo && (
+                                <div className="text-[9.5px] text-slate-400 mt-0.5" title="Last sign-in">
+                                  Last: {lastLoginInfo.date} {lastLoginInfo.time}
+                                </div>
+                              )}
+                              {u.authProvider && (
+                                <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold uppercase">
+                                  {u.authProvider}
+                                </span>
+                              )}
                             </td>
 
                             {/* Approval Status */}
