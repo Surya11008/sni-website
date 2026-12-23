@@ -12,6 +12,89 @@ import {
 
 const PortalContext = createContext(null);
 
+const CACHE_KEY_CUSTOM_PAGES = 'sni_portal_custom_pages_v1';
+const CACHE_KEY_NAV_ORDER = 'sni_portal_nav_order_v1';
+const CACHE_KEY_SUBNAV_ORDER = 'sni_portal_subnav_order_v1';
+
+function readJsonCache(key, fallback) {
+  try {
+    if (typeof window === 'undefined') return fallback;
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJsonCache(key, value) {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore quota/private mode errors
+  }
+}
+
+function buildOrderedStructure(raw, categoryOrder = [], pageOrders = {}, subpageOrders = {}) {
+  const findSavedSub = (catSlug, pSlug) => {
+    const targetKey = `${(catSlug || '').toLowerCase()}__${(pSlug || '').toLowerCase()}`;
+    if (!subpageOrders || typeof subpageOrders !== 'object') return null;
+    for (const [k, v] of Object.entries(subpageOrders)) {
+      if (k.toLowerCase() === targetKey && Array.isArray(v) && v.length > 0) return v;
+    }
+    if (subpageOrders.subpageOrders && typeof subpageOrders.subpageOrders === 'object') {
+      for (const [k, v] of Object.entries(subpageOrders.subpageOrders)) {
+        if (k.toLowerCase() === targetKey && Array.isArray(v) && v.length > 0) return v;
+      }
+    }
+    return null;
+  };
+
+  let structured = [...raw];
+  if (categoryOrder.length > 0) {
+    structured = applyOrdering(structured, categoryOrder, 'categorySlug');
+  }
+  return structured.map((cat) => {
+    const catSlug = cat.categorySlug;
+    const allPages = cat.pages || [];
+    const rootPages = allPages.filter((p) => !p.parentPageSlug);
+    const childPages = allPages.filter((p) => p.parentPageSlug);
+
+    const savedPageOrder = pageOrders[catSlug] || pageOrders[(catSlug || '').toLowerCase()];
+    const orderedRoots =
+      savedPageOrder && Array.isArray(savedPageOrder) && savedPageOrder.length > 0
+        ? applyOrdering(rootPages, savedPageOrder, 'pageSlug')
+        : rootPages;
+
+    const orderedChildren = [];
+    allPages.forEach((parent) => {
+      const directChildren = childPages.filter(
+        (c) => (c.parentPageSlug || '').toLowerCase() === parent.pageSlug.toLowerCase()
+      );
+      if (directChildren.length > 0) {
+        const savedSub = findSavedSub(catSlug, parent.pageSlug);
+        const orderedSub =
+          savedSub && Array.isArray(savedSub) && savedSub.length > 0
+            ? applyOrdering(directChildren, savedSub, 'pageSlug')
+            : directChildren;
+        orderedSub.forEach((c) => {
+          if (!orderedChildren.some((x) => x.pageSlug === c.pageSlug)) {
+            orderedChildren.push(c);
+          }
+        });
+      }
+    });
+    childPages.forEach((c) => {
+      if (!orderedChildren.some((x) => x.pageSlug === c.pageSlug)) {
+        orderedChildren.push(c);
+      }
+    });
+    return { ...cat, pages: [...orderedRoots, ...orderedChildren] };
+  });
+}
+
 /**
  * Utility to apply saved slug ordering to an array of objects
  */
@@ -48,19 +131,40 @@ export function applyOrdering(items = [], savedSlugs = [], slugKey = 'pageSlug')
 }
 
 export function PortalProvider({ children }) {
-  const [rawStructure, setRawStructure] = useState(DEFAULT_PORTAL_STRUCTURE);
-  const [portalStructure, setPortalStructure] = useState(DEFAULT_PORTAL_STRUCTURE);
-  const [customPages, setCustomPages] = useState([]);
+  // Synchronously hydrate custom pages & saved orders from localStorage (0ms instant load!)
+  const [initialCache] = useState(() => {
+    const cachedPages = readJsonCache(CACHE_KEY_CUSTOM_PAGES, []);
+    const validPages = Array.isArray(cachedPages) ? cachedPages : [];
+    const cachedNav = readJsonCache(CACHE_KEY_NAV_ORDER, {});
+    const catOrder = Array.isArray(cachedNav?.categoryOrder) ? cachedNav.categoryOrder : [];
+    const pgOrders = cachedNav?.pageOrders && typeof cachedNav.pageOrders === 'object' ? cachedNav.pageOrders : {};
+    const subOrders = readJsonCache(CACHE_KEY_SUBNAV_ORDER, {});
+    const validSubOrders = subOrders && typeof subOrders === 'object' ? subOrders : {};
+    const mergedRaw = validPages.length > 0 ? mergePortalStructure(validPages) : DEFAULT_PORTAL_STRUCTURE;
+    const ordered = buildOrderedStructure(mergedRaw, catOrder, pgOrders, validSubOrders);
+    return {
+      customPages: validPages,
+      rawStructure: mergedRaw,
+      portalStructure: ordered,
+      categoryOrder: catOrder,
+      pageOrders: pgOrders,
+      subpageOrders: validSubOrders,
+    };
+  });
+
+  const [rawStructure, setRawStructure] = useState(initialCache.rawStructure);
+  const [portalStructure, setPortalStructure] = useState(initialCache.portalStructure);
+  const [customPages, setCustomPages] = useState(initialCache.customPages);
   const [pageContents, setPageContents] = useState([]);
   const [pageContentsLoading, setPageContentsLoading] = useState(true);
   const [announcements, setAnnouncements] = useState([]);
   const [announcementsLoading, setAnnouncementsLoading] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialCache.customPages.length === 0);
 
   // Category and page order states
-  const [categoryOrder, setCategoryOrder] = useState([]);
-  const [pageOrders, setPageOrders] = useState({});
-  const [subpageOrders, setSubpageOrders] = useState({});
+  const [categoryOrder, setCategoryOrder] = useState(initialCache.categoryOrder);
+  const [pageOrders, setPageOrders] = useState(initialCache.pageOrders);
+  const [subpageOrders, setSubpageOrders] = useState(initialCache.subpageOrders);
 
   // 1. Listen to portal_order/nav_order in real-time
   useEffect(() => {
@@ -70,12 +174,19 @@ export function PortalProvider({ children }) {
         (snapshot) => {
           if (snapshot.exists()) {
             const data = snapshot.data();
+            const nextCatOrder = Array.isArray(data.categoryOrder) ? data.categoryOrder : [];
+            const nextPageOrders =
+              data.pageOrders && typeof data.pageOrders === 'object' ? data.pageOrders : {};
             if (Array.isArray(data.categoryOrder)) {
-              setCategoryOrder(data.categoryOrder);
+              setCategoryOrder(nextCatOrder);
             }
             if (data.pageOrders && typeof data.pageOrders === 'object') {
-              setPageOrders(data.pageOrders);
+              setPageOrders(nextPageOrders);
             }
+            writeJsonCache(CACHE_KEY_NAV_ORDER, {
+              categoryOrder: nextCatOrder,
+              pageOrders: nextPageOrders,
+            });
           }
         },
         (err) => {
@@ -96,11 +207,12 @@ export function PortalProvider({ children }) {
         (snapshot) => {
           if (snapshot.exists()) {
             const data = snapshot.data();
-            if (data.subpageOrders && typeof data.subpageOrders === 'object') {
-              setSubpageOrders(data.subpageOrders);
-            } else {
-              setSubpageOrders(data);
-            }
+            const nextSub =
+              data.subpageOrders && typeof data.subpageOrders === 'object'
+                ? data.subpageOrders
+                : data;
+            setSubpageOrders(nextSub);
+            writeJsonCache(CACHE_KEY_SUBNAV_ORDER, nextSub);
           }
         },
         (err) => {
@@ -125,6 +237,7 @@ export function PortalProvider({ children }) {
           });
           setCustomPages(pages);
           setRawStructure(mergePortalStructure(pages));
+          writeJsonCache(CACHE_KEY_CUSTOM_PAGES, pages);
           setLoading(false);
         },
         (error) => {
