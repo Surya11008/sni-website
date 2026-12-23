@@ -752,6 +752,10 @@ const NotionEditor = forwardRef(function NotionEditor(
   const [isEmptyCanvas, setIsEmptyCanvas] = useState(false);
   const [dismissedTemplates, setDismissedTemplates] = useState(false);
   const [wordCount, setWordCount] = useState(0);
+  const [dragSelectMode, setDragSelectMode] = useState(false);
+  const [selectedBlockIds, setSelectedBlockIds] = useState([]);
+  const [marqueeRect, setMarqueeRect] = useState(null);
+  const marqueeStartRef = useRef(null);
 
   // Floating Notion-style "Paste as" menu state when pasting URLs
   const [pasteMenu, setPasteMenu] = useState(null);
@@ -1631,6 +1635,17 @@ const NotionEditor = forwardRef(function NotionEditor(
         #${editorId} .bn-resize-handle {
           cursor: col-resize !important;
         }
+        #${editorId} .ProseMirror,
+        #${editorId} .ProseMirror * {
+          -webkit-user-select: text !important;
+          user-select: text !important;
+          -webkit-touch-callout: default !important;
+        }
+        #${editorId} .sni-selected-block {
+          background: rgba(59, 130, 246, 0.12) !important;
+          outline: 1.5px solid rgba(59, 130, 246, 0.55) !important;
+          border-radius: 8px !important;
+        }
         @media (max-width: 700px) {
           #${editorId} .bn-block-column-list {
             flex-direction: column !important;
@@ -1842,6 +1857,29 @@ const NotionEditor = forwardRef(function NotionEditor(
                 <button
                   type="button"
                   onClick={() => {
+                    const next = !dragSelectMode;
+                    setDragSelectMode(next);
+                    if (!next) {
+                      setSelectedBlockIds([]);
+                      containerRef.current
+                        ?.querySelectorAll('.sni-selected-block')
+                        .forEach((el) => el.classList.remove('sni-selected-block'));
+                    } else {
+                      showToolNotice('Drag across page (mouse or finger) to select blocks');
+                    }
+                  }}
+                  className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer transition ${
+                    dragSelectMode
+                      ? 'bg-sky-600 text-white shadow-xs'
+                      : 'hover:bg-slate-100 text-slate-700'
+                  }`}
+                  title="Drag Select Multiple Blocks (Mouse or Touch)"
+                >
+                  {dragSelectMode ? '✓ Drag Select' : 'Drag Select'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     try {
                       const pmEl = containerRef.current?.querySelector('.ProseMirror');
                       if (pmEl) {
@@ -1860,7 +1898,7 @@ const NotionEditor = forwardRef(function NotionEditor(
                   className="px-1.5 py-0.5 rounded hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer transition"
                   title="Select All Blocks"
                 >
-                  Select
+                  All
                 </button>
                 <button
                   type="button"
@@ -2202,21 +2240,103 @@ const NotionEditor = forwardRef(function NotionEditor(
         </div>
       )}
 
-      {/* BlockNote Free-Writing Surface with Custom Resizable Blocks & Slash Menu */}
-      <BlockNoteView
-        editor={editor}
-        editable={editable}
-        onChange={handleChange}
-        slashMenu={false}
-        theme="light"
-      >
-        <SuggestionMenuController
-          triggerCharacter="/"
-          getItems={async (query) =>
-            filterSuggestionItems(getCustomSlashMenuItems(editor), query)
+      {/* BlockNote Free-Writing Surface with Custom Resizable Blocks, Slash Menu & Mouse/Touch Drag-Select */}
+      <div
+        className={`relative ${dragSelectMode ? 'touch-none select-none cursor-crosshair' : ''}`}
+        onPointerDown={(e) => {
+          if (!editable) return;
+          const wrapRect = e.currentTarget.getBoundingClientRect();
+          const clickedOnText = Boolean(
+            e.target?.closest?.('[contenteditable="true"] p, [contenteditable="true"] h1, [contenteditable="true"] h2, [contenteditable="true"] h3, [contenteditable="true"] li, input, textarea, button, a')
+          );
+          if (!dragSelectMode && clickedOnText) return;
+          if (!dragSelectMode && e.pointerType === 'touch') return;
+          if (dragSelectMode) {
+            e.preventDefault();
           }
-        />
-      </BlockNoteView>
+          const startX = e.clientX - wrapRect.left;
+          const startY = e.clientY - wrapRect.top;
+          marqueeStartRef.current = { startX, startY, clientStartX: e.clientX, clientStartY: e.clientY };
+          setMarqueeRect({ left: startX, top: startY, width: 0, height: 0 });
+        }}
+        onPointerMove={(e) => {
+          const st = marqueeStartRef.current;
+          if (!st) return;
+          const wrapRect = e.currentTarget.getBoundingClientRect();
+          const curX = e.clientX - wrapRect.left;
+          const curY = e.clientY - wrapRect.top;
+          const left = Math.min(st.startX, curX);
+          const top = Math.min(st.startY, curY);
+          const width = Math.abs(curX - st.startX);
+          const height = Math.abs(curY - st.startY);
+          setMarqueeRect({ left, top, width, height });
+
+          const boxLeft = Math.min(st.clientStartX, e.clientX);
+          const boxRight = Math.max(st.clientStartX, e.clientX);
+          const boxTop = Math.min(st.clientStartY, e.clientY);
+          const boxBottom = Math.max(st.clientStartY, e.clientY);
+
+          const matchedIds = [];
+          const blockEls = e.currentTarget.querySelectorAll('.bn-block-outer[data-id]');
+          blockEls.forEach((bEl) => {
+            const r = bEl.getBoundingClientRect();
+            const overlaps =
+              r.right >= boxLeft && r.left <= boxRight && r.bottom >= boxTop && r.top <= boxBottom;
+            if (overlaps) {
+              bEl.classList.add('sni-selected-block');
+              const id = bEl.getAttribute('data-id');
+              if (id) matchedIds.push(id);
+            } else {
+              bEl.classList.remove('sni-selected-block');
+            }
+          });
+          setSelectedBlockIds(matchedIds);
+        }}
+        onPointerUp={() => {
+          if (!marqueeStartRef.current) return;
+          marqueeStartRef.current = null;
+          setMarqueeRect(null);
+          if (selectedBlockIds.length > 0) {
+            showToolNotice(`Selected ${selectedBlockIds.length} block(s) — use Copy, Duplicate, ↑, ↓, or Delete`);
+          }
+        }}
+        onPointerCancel={() => {
+          marqueeStartRef.current = null;
+          setMarqueeRect(null);
+        }}
+      >
+        {marqueeRect && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              left: `${marqueeRect.left}px`,
+              top: `${marqueeRect.top}px`,
+              width: `${marqueeRect.width}px`,
+              height: `${marqueeRect.height}px`,
+              background: 'rgba(59, 130, 246, 0.14)',
+              border: '1.5px solid rgba(37, 99, 235, 0.75)',
+              borderRadius: '6px',
+              pointerEvents: 'none',
+              zIndex: 50,
+            }}
+          />
+        )}
+        <BlockNoteView
+          editor={editor}
+          editable={editable && !dragSelectMode}
+          onChange={handleChange}
+          slashMenu={false}
+          theme="light"
+        >
+          <SuggestionMenuController
+            triggerCharacter="/"
+            getItems={async (query) =>
+              filterSuggestionItems(getCustomSlashMenuItems(editor), query)
+            }
+          />
+        </BlockNoteView>
+      </div>
 
       {/* Notion Empty-Page Starter Suggestions */}
       {editable && isEmptyCanvas && !dismissedTemplates && (
