@@ -1834,6 +1834,175 @@ const NotionEditor = forwardRef(function NotionEditor(
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>118+ Tools</span>
               </button>
+
+              <div className="w-px h-4 bg-slate-200 mx-0.5 hidden sm:block" />
+
+              {/* Block Actions: Select All, Move Up/Down, Copy, Duplicate, Delete */}
+              <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1 py-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      const pmEl = containerRef.current?.querySelector('.ProseMirror');
+                      if (pmEl) {
+                        pmEl.focus();
+                        const sel = window.getSelection();
+                        const range = document.createRange();
+                        range.selectNodeContents(pmEl);
+                        sel?.removeAllRanges();
+                        sel?.addRange(range);
+                        showToolNotice('Selected all blocks');
+                      }
+                    } catch (e) {
+                      console.warn('Select all error:', e);
+                    }
+                  }}
+                  className="px-1.5 py-0.5 rounded hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer transition"
+                  title="Select All Blocks"
+                >
+                  Select
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      const ed = editorRef.current;
+                      const pos = ed?.getTextCursorPosition();
+                      const cur = pos?.block;
+                      const prev = pos?.prevBlock;
+                      if (!ed || !cur || !prev) {
+                        showToolNotice('Already at the top');
+                        return;
+                      }
+                      const clone = {
+                        type: cur.type,
+                        props: cur.props,
+                        content: cur.content,
+                        children: cur.children,
+                      };
+                      ed.removeBlocks([cur]);
+                      ed.insertBlocks([clone], prev, 'before');
+                      ed.focus();
+                      syncHtmlOutput(ed);
+                      showToolNotice('Moved block up');
+                    } catch (e) {
+                      console.warn('Move up error:', e);
+                    }
+                  }}
+                  className="px-1.5 py-0.5 rounded hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer transition"
+                  title="Move Block Up"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      const ed = editorRef.current;
+                      const pos = ed?.getTextCursorPosition();
+                      const cur = pos?.block;
+                      const next = pos?.nextBlock;
+                      if (!ed || !cur || !next) {
+                        showToolNotice('Already at the bottom');
+                        return;
+                      }
+                      const clone = {
+                        type: cur.type,
+                        props: cur.props,
+                        content: cur.content,
+                        children: cur.children,
+                      };
+                      ed.removeBlocks([cur]);
+                      ed.insertBlocks([clone], next, 'after');
+                      ed.focus();
+                      syncHtmlOutput(ed);
+                      showToolNotice('Moved block down');
+                    } catch (e) {
+                      console.warn('Move down error:', e);
+                    }
+                  }}
+                  className="px-1.5 py-0.5 rounded hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer transition"
+                  title="Move Block Down"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const ed = editorRef.current;
+                      if (!ed) return;
+                      const selText = window.getSelection?.()?.toString()?.trim();
+                      if (selText) {
+                        await navigator.clipboard?.writeText(selText);
+                        showToolNotice('Copied selection');
+                        return;
+                      }
+                      const cur = ed.getTextCursorPosition()?.block;
+                      if (!cur) return;
+                      const md = await ed.blocksToMarkdownLossy([cur]);
+                      await navigator.clipboard?.writeText(md || extractPlainTextFromBlocks([cur]));
+                      showToolNotice('Copied current block');
+                    } catch (e) {
+                      console.warn('Copy block error:', e);
+                    }
+                  }}
+                  className="px-1.5 py-0.5 rounded hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer transition"
+                  title="Copy Selected Text or Current Block"
+                >
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      const ed = editorRef.current;
+                      const cur = ed?.getTextCursorPosition()?.block;
+                      if (!ed || !cur) return;
+                      const stripIds = (blk) => ({
+                        type: blk.type,
+                        props: blk.props ? { ...blk.props } : undefined,
+                        content: blk.content,
+                        children: Array.isArray(blk.children) ? blk.children.map(stripIds) : undefined,
+                      });
+                      ed.insertBlocks([stripIds(cur)], cur, 'after');
+                      ed.focus();
+                      syncHtmlOutput(ed);
+                      showToolNotice('Duplicated block');
+                    } catch (e) {
+                      console.warn('Duplicate block error:', e);
+                    }
+                  }}
+                  className="px-1.5 py-0.5 rounded hover:bg-amber-50 text-[11px] font-bold text-[#0F294A] cursor-pointer transition"
+                  title="Duplicate Current Block"
+                >
+                  Duplicate
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      const ed = editorRef.current;
+                      const cur = ed?.getTextCursorPosition()?.block;
+                      if (!ed || !cur) return;
+                      if (ed.topLevelBlocks.length <= 1 && (!cur.children || cur.children.length === 0)) {
+                        ed.updateBlock(cur, { type: 'paragraph', content: '' });
+                      } else {
+                        ed.removeBlocks([cur]);
+                      }
+                      ed.focus();
+                      syncHtmlOutput(ed);
+                      showToolNotice('Deleted block');
+                    } catch (e) {
+                      console.warn('Delete block error:', e);
+                    }
+                  }}
+                  className="px-1.5 py-0.5 rounded hover:bg-rose-50 text-[11px] font-bold text-rose-600 cursor-pointer transition"
+                  title="Delete Current Block"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center gap-2">
