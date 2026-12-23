@@ -212,7 +212,7 @@ export default function SniFontPickerButton() {
     } catch (err) {
       console.warn('Could not apply font style:', err);
     }
-    setOpen(false);
+    // Keep popup open so user can easily compare/try multiple fonts and switch Telugu/English tabs!
   };
 
   const resetFont = () => {
@@ -227,7 +227,6 @@ export default function SniFontPickerButton() {
     } catch {
       // ignore
     }
-    setOpen(false);
   };
 
   const popup = open && typeof document !== 'undefined'
@@ -244,13 +243,23 @@ export default function SniFontPickerButton() {
           }}
           className="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
         >
           {/* Tabs + Close */}
           <div className="flex items-center justify-between gap-1 px-2.5 pt-2.5 pb-2 border-b border-slate-100 bg-slate-50 shrink-0">
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setTab('telugu')}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTab('telugu');
+                }}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                   tab === 'telugu'
                     ? 'bg-[#0F294A] text-[#F4B942]'
@@ -261,7 +270,15 @@ export default function SniFontPickerButton() {
               </button>
               <button
                 type="button"
-                onClick={() => setTab('english')}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTab('english');
+                }}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                   tab === 'english'
                     ? 'bg-[#0F294A] text-[#F4B942]'
@@ -273,6 +290,10 @@ export default function SniFontPickerButton() {
             </div>
             <button
               type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
               onClick={() => setOpen(false)}
               className="p-1 text-slate-400 hover:text-slate-700 rounded-md cursor-pointer"
               aria-label="Close font menu"
@@ -355,6 +376,32 @@ export default function SniFontPickerButton() {
                 </button>
               );
             })}
+          </div>
+          {/* Footer */}
+          <div className="px-2.5 py-2 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onClick={resetFont}
+              className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-200 cursor-pointer"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onClick={() => setOpen(false)}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#0F294A] text-[#F4B942] text-[11px] font-bold cursor-pointer"
+            >
+              <Check className="w-3 h-3" />
+              <span>Done</span>
+            </button>
           </div>
         </div>,
         document.body
