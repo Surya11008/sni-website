@@ -21,7 +21,7 @@ import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import GalleryAlbumsRoom from '../components/GalleryAlbumsRoom';
-import { NotionCover, NotionToolbar, NotionEditor, NotionEmpty, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer } from '../components/notion';
+import { NotionCover, NotionToolbar, NotionEmpty, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer } from '../components/notion';
 import AllEmojisPicker from '../components/common/AllEmojisPicker';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';

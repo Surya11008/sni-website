@@ -16,17 +16,25 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return;
-          if (id.includes('@blocknote') || id.includes('@tiptap') || id.includes('prosemirror')) {
-            return 'blocknote-vendor';
+          if (
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/scheduler/') ||
+            id.includes('/node_modules/react-router/') ||
+            id.includes('/node_modules/react-router-dom/') ||
+            id.includes('\\node_modules\\react\\') ||
+            id.includes('\\node_modules\\react-dom\\') ||
+            id.includes('\\node_modules\\scheduler\\') ||
+            id.includes('\\node_modules\\react-router\\') ||
+            id.includes('\\node_modules\\react-router-dom\\')
+          ) {
+            return 'react-vendor';
           }
           if (id.includes('firebase') || id.includes('@firebase')) {
             return 'firebase-vendor';
           }
           if (id.includes('lucide-react')) {
             return 'icons-vendor';
-          }
-          if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) {
-            return 'react-vendor';
           }
         },
       },
