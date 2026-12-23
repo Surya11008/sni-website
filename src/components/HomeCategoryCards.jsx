@@ -525,7 +525,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                   className="group flex flex-col rounded-xl bg-white border border-slate-200/80 hover:border-[#0F294A]/40 hover:shadow-md transition overflow-hidden"
                 >
                   {/* Site Preview Photo Banner */}
-                  <div className={`relative aspect-[16/10] w-full overflow-hidden bg-gradient-to-br ${app.fallbackBg || 'from-[#071B3B] to-[#173B6B]'} flex items-center justify-center`}>
+                  <div className={`relative aspect-[1200/630] w-full overflow-hidden bg-gradient-to-br ${app.fallbackBg || 'from-[#071B3B] to-[#173B6B]'} flex items-center justify-center`}>
                     <IconComp
                       className={
                         app.fullBleed
@@ -538,7 +538,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                         src={app.image}
                         alt={`${app.title} preview`}
                         loading="lazy"
-                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        className="absolute inset-0 w-full h-full object-contain group-hover:scale-105 transition-transform duration-500"
                         onError={(e) => {
                           e.currentTarget.style.display = 'none';
                         }}
