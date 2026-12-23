@@ -11,6 +11,14 @@ import {
   filterSuggestionItems,
   insertOrUpdateBlockForSlashMenu,
 } from '@blocknote/core';
+import { en } from '@blocknote/core/locales';
+import {
+  withMultiColumn,
+  multiColumnDropCursor,
+  getMultiColumnSlashMenuItems,
+  insertColumnList,
+  locales as multiColumnLocales,
+} from '@blocknote/xl-multi-column';
 import { BlockNoteView } from '@blocknote/mantine';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/mantine/style.css';
@@ -639,17 +647,19 @@ const createSniMention = createReactInlineContentSpec(
   }
 );
 
-// Full BlockNote Schema supporting default Notion blocks + SNI Resizable Embeds/Bookmarks/Callouts/Mentions
-const sniSchema = BlockNoteSchema.create().extend({
-  blockSpecs: {
-    sniEmbed: createSniEmbed(),
-    sniBookmark: createSniBookmark(),
-    sniCallout: createSniCallout(),
-  },
-  inlineContentSpecs: {
-    sniMention: createSniMention,
-  },
-});
+// Full BlockNote Schema supporting default Notion blocks + Multi-Column Drag + SNI Resizable Embeds/Bookmarks/Callouts/Mentions
+const sniSchema = withMultiColumn(
+  BlockNoteSchema.create().extend({
+    blockSpecs: {
+      sniEmbed: createSniEmbed(),
+      sniBookmark: createSniBookmark(),
+      sniCallout: createSniCallout(),
+    },
+    inlineContentSpecs: {
+      sniMention: createSniMention,
+    },
+  })
+);
 
 const STARTER_TEMPLATES = [
   {
@@ -756,9 +766,14 @@ const NotionEditor = forwardRef(function NotionEditor(
   const activeFont = contentFontFamily || fontFamily || 'Inter';
   const activeFontSize = contentFontSize || '16px';
 
-  // Initialize BlockNote with our extended Notion schema
+  // Initialize BlockNote with our extended Notion schema + Side-by-side Multi-Column drag
   const editor = useCreateBlockNote({
     schema: sniSchema,
+    dropCursor: multiColumnDropCursor,
+    dictionary: {
+      ...en,
+      multi_column: multiColumnLocales.en,
+    },
     domAttributes: {
       editor: {
         class: 'notion-blocknote-editor',
@@ -1495,7 +1510,14 @@ const NotionEditor = forwardRef(function NotionEditor(
         },
       },
     ];
-    return [...defaultItems, ...customItems];
+    const multiColItems = (() => {
+      try {
+        return getMultiColumnSlashMenuItems(ed) || [];
+      } catch {
+        return [];
+      }
+    })();
+    return [...defaultItems, ...multiColItems, ...customItems];
   }, []);
 
   const pasteMenuOptions = pasteMenu
@@ -1549,6 +1571,47 @@ const NotionEditor = forwardRef(function NotionEditor(
         #${editorId} .ProseMirror h1 { font-size: calc(${activeFontSize} * 1.95) !important; font-weight: 800; color: #071B3B; }
         #${editorId} .ProseMirror h2 { font-size: calc(${activeFontSize} * 1.45) !important; font-weight: 800; color: #071B3B; }
         #${editorId} .ProseMirror h3 { font-size: calc(${activeFontSize} * 1.2) !important; font-weight: 700; color: #071B3B; }
+
+        /* Full-width responsive surface & side-by-side multi-column support */
+        #${editorId},
+        #${editorId} .bn-container,
+        #${editorId} .bn-editor,
+        #${editorId} .ProseMirror {
+          width: 100% !important;
+          max-width: 100% !important;
+          padding-left: 16px !important;
+          padding-right: 16px !important;
+          box-sizing: border-box !important;
+        }
+        #${editorId} .bn-block-column-list {
+          display: flex !important;
+          flex-direction: row !important;
+          align-items: flex-start !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          gap: 16px !important;
+        }
+        #${editorId} .bn-block-column {
+          flex: 1 1 0 !important;
+          min-width: 0 !important;
+          width: auto !important;
+        }
+        #${editorId} .bn-block-column > .bn-block-group,
+        #${editorId} .bn-block-column .bn-block-outer,
+        #${editorId} .bn-block-column .bn-block-content {
+          width: 100% !important;
+          max-width: 100% !important;
+          box-sizing: border-box !important;
+        }
+        #${editorId} .bn-block-outer:has(> .bn-block-column-list) {
+          width: 100% !important;
+          max-width: 100% !important;
+        }
+        @media (max-width: 700px) {
+          #${editorId} .bn-block-column-list {
+            flex-direction: column !important;
+          }
+        }
       `}</style>
 
       {/* Multi-Function Free-Writing Insert & Block Bar */}
@@ -1670,6 +1733,44 @@ const NotionEditor = forwardRef(function NotionEditor(
               >
                 <Minus className="w-3.5 h-3.5 text-slate-500" />
                 <span className="hidden lg:inline">Divider</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    setDismissedTemplates(true);
+                    insertColumnList(editor, 2);
+                    editor.focus();
+                    showToolNotice('Inserted 2 side-by-side columns (drag any block edge to split!)');
+                  } catch (e) {
+                    console.warn('2-col insert error:', e);
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white hover:bg-slate-100 text-slate-700 border-slate-200 transition cursor-pointer"
+                title="Insert 2 Side-by-Side Columns"
+              >
+                <span className="font-mono text-[11px] text-[#0F294A]">◫</span>
+                <span className="hidden sm:inline">2 Cols</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    setDismissedTemplates(true);
+                    insertColumnList(editor, 3);
+                    editor.focus();
+                    showToolNotice('Inserted 3 side-by-side columns');
+                  } catch (e) {
+                    console.warn('3-col insert error:', e);
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border bg-white hover:bg-slate-100 text-slate-700 border-slate-200 transition cursor-pointer"
+                title="Insert 3 Side-by-Side Columns"
+              >
+                <span className="font-mono text-[11px] text-[#0F294A]">⫼</span>
+                <span className="hidden md:inline">3 Cols</span>
               </button>
 
               <div className="w-px h-4 bg-slate-200 mx-0.5" />

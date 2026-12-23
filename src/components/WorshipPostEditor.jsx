@@ -535,6 +535,16 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
   const [uploadingImage, setUploadingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [showPostDetails, setShowPostDetails] = useState(Boolean(initialPost?.imageUrl));
+
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -632,46 +642,182 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
 
   const modal = (
     <div
-      className="wd-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="wd-post-editor-title"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 250,
+        width: '100vw',
+        height: '100vh',
+        background: '#ffffff',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
     >
-      <div
-        className="wd-modal-card wd-post-editor-card"
-        style={{ maxWidth: '1080px', width: '96vw' }}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          width: '100%',
+          height: '100%',
+          overflow: 'hidden',
+        }}
       >
-        <div className="wd-modal-header">
-          <div className="wd-modal-title-wrap">
-            <ImageIcon size={19} className="wd-accent-icon" />
-            <h2 id="wd-post-editor-title">
-              {initialPost ? 'Edit Post' : 'Create New Post'}
-            </h2>
+        {/* Sticky Full-Screen Minimal Top Bar */}
+        <header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            padding: '10px 20px',
+            borderBottom: '1px solid #e2e8f0',
+            background: '#ffffff',
+            flexShrink: 0,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="wd-btn-secondary wd-btn-sm"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              aria-label="Back / Close post editor"
+            >
+              <X size={15} />
+              <span>Close</span>
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+              <ImageIcon size={17} className="wd-accent-icon" />
+              <h2
+                id="wd-post-editor-title"
+                style={{
+                  margin: 0,
+                  fontSize: '15px',
+                  fontWeight: 800,
+                  color: '#0F294A',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {initialPost ? 'Edit Post' : 'New Free-Note Page'}
+              </h2>
+            </div>
           </div>
-          <button
-            type="button"
-            className="wd-icon-btn"
-            onClick={onClose}
-            aria-label="Close post editor"
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="wd-btn-secondary wd-btn-sm"
+              onClick={() => setShowPostDetails((v) => !v)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                borderColor: showPostDetails ? '#C59B27' : undefined,
+                background: showPostDetails ? '#fffbeb' : undefined,
+              }}
+            >
+              {showPostDetails ? 'Hide Photo & Details' : 'Photo & Details'}
+            </button>
+            <button
+              type="button"
+              className="wd-visibility-toggle"
+              onClick={() => setVisible((v) => !v)}
+              style={{
+                padding: '6px 12px',
+                fontSize: '12px',
+                borderRadius: '10px',
+              }}
+              title="Toggle Public / Hidden visibility"
+            >
+              {visible ? (
+                <>
+                  <Eye size={14} /> Public
+                </>
+              ) : (
+                <>
+                  <EyeOff size={14} /> Hidden
+                </>
+              )}
+            </button>
+            <button
+              type="submit"
+              className="wd-btn-primary"
+              disabled={saving || uploadingImage}
+              style={{ padding: '7px 18px', fontSize: '13px' }}
+            >
+              {saving ? 'Publishing...' : initialPost ? 'Update Post' : 'Publish Post'}
+            </button>
+          </div>
+        </header>
+
+        {error && (
+          <div style={{ padding: '8px 20px 0', flexShrink: 0 }}>
+            <div className="wd-status-banner wd-status-banner--error">{error}</div>
+          </div>
+        )}
+
+        {/* Full-Width Scrollable Free-Note Writing Surface */}
+        <div
+          style={{
+            flex: 1,
+            width: '100%',
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            background: '#ffffff',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '100%',
+              padding: '24px clamp(16px, 4vw, 48px) 96px',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+            }}
           >
-            <X size={18} />
-          </button>
-        </div>
-
-        {error && <div className="wd-status-banner wd-status-banner--error">{error}</div>}
-
-        <form onSubmit={handleSubmit} noValidate className="wd-modal-form">
-          <label className="wd-field-block">
-            <span className="wd-field-label">Post Title</span>
+            {/* Large Notion-Style Page Title */}
             <input
               type="text"
-              className="wd-field-input wd-field-input--wide-title"
-              placeholder="Enter post title"
+              placeholder="Untitled Page..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
+              style={{
+                width: '100%',
+                border: 'none',
+                outline: 'none',
+                background: 'transparent',
+                fontSize: 'clamp(1.75rem, 3.2vw, 2.5rem)',
+                fontWeight: 800,
+                color: '#071B3B',
+                lineHeight: 1.2,
+                padding: '4px 0',
+                letterSpacing: '-0.02em',
+              }}
             />
-          </label>
+
+            {/* Collapsible Cover Photo / Date / Time / Embeds Panel */}
+            {showPostDetails && (
+              <div
+                style={{
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '14px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '14px',
+                }}
+              >
 
           <div className="wd-field-block">
             <span className="wd-field-label">
@@ -765,22 +911,11 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
             </div>
           </div>
 
-          <div className="wd-field-block">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-              <span className="wd-field-label">
-                Free-Note Block Page (Type <code style={{ background: '#f1f5f9', padding: '1px 5px', borderRadius: '4px', fontSize: '11px' }}>/</code> for commands • Click <strong>118+ Tools</strong> for all blocks &amp; templates)
-              </span>
             </div>
-            <div
-              style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '16px',
-                padding: '14px 16px 28px',
-                minHeight: '420px',
-                boxShadow: 'inset 0 1px 2px rgba(15, 41, 74, 0.03)',
-              }}
-            >
+            )}
+
+            {/* Full-Width Free-Note Block Page Editor */}
+            <div style={{ width: '100%', minHeight: '68vh' }}>
               <NotionEditor
                 key={initialPost?.id || 'new-post'}
                 ref={notionEditorRef}
@@ -789,10 +924,9 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
                 editable={true}
               />
             </div>
-          </div>
 
-          {/* Detected Links & Embed Options */}
-          <div className="wd-embed-panel">
+            {detectedLinks.length > 0 || extraManualEmbeds.length > 0 ? (
+              <div className="wd-embed-panel" style={{ marginTop: '16px' }}>
             <div className="wd-embed-head">
               <span className="wd-field-label wd-icon-label">
                 <Code2 size={14} /> Embed Links Option
@@ -866,24 +1000,13 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
                 ))}
               </div>
             )}
-          </div>
+            </div>
+            ) : null}
 
-          {error && <div className="wd-status-banner wd-status-banner--error">{error}</div>}
-
-          <div className="wd-modal-actions">
-            <button type="button" className="wd-btn-secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="wd-btn-primary"
-              disabled={saving || uploadingImage}
-            >
-              {saving ? 'Publishing...' : initialPost ? 'Update Post' : 'Publish Post'}
-            </button>
+            {error && <div className="wd-status-banner wd-status-banner--error">{error}</div>}
           </div>
-        </form>
-      </div>
+        </div>
+      </form>
     </div>
   );
 
