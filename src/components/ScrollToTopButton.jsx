@@ -37,8 +37,10 @@ export default function ScrollToTopButton() {
     });
   };
 
-  const triggerZoom = (delta) => {
-    window.dispatchEvent(new CustomEvent('sni-text-zoom-delta', { detail: delta }));
+  const triggerZoom = (dir) => {
+    const isPhone = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const step = isPhone ? 0.05 : 0.1;
+    window.dispatchEvent(new CustomEvent('sni-text-zoom-delta', { detail: dir * step }));
   };
 
   if (!isVisible && !isArticlePage) return null;
@@ -49,7 +51,7 @@ export default function ScrollToTopButton() {
       {isArticlePage && (
         <button
           type="button"
-          onClick={() => triggerZoom(0.1)}
+          onClick={() => triggerZoom(1)}
           className="w-11 h-11 rounded-full bg-white/95 hover:bg-[#0F294A] text-[#0F294A] hover:text-white border border-slate-200 hover:border-[#0F294A] shadow-lg backdrop-blur-md transition-all duration-200 hover:scale-110 cursor-pointer flex items-center justify-center"
           title="Increase text size (+)"
           aria-label="Increase text size"
@@ -62,7 +64,7 @@ export default function ScrollToTopButton() {
       {isArticlePage && (
         <button
           type="button"
-          onClick={() => triggerZoom(-0.1)}
+          onClick={() => triggerZoom(-1)}
           className="w-11 h-11 rounded-full bg-white/95 hover:bg-[#0F294A] text-[#0F294A] hover:text-white border border-slate-200 hover:border-[#0F294A] shadow-lg backdrop-blur-md transition-all duration-200 hover:scale-110 cursor-pointer flex items-center justify-center"
           title="Decrease text size (-)"
           aria-label="Decrease text size"

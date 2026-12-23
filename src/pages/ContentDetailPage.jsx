@@ -938,28 +938,30 @@ export default function ContentDetailPage() {
           el.dataset.sniBaseFs = String(fs);
           el.dataset.sniOrigFs = el.style.fontSize || '';
         }
-        const rawLh = cs.lineHeight;
-        if (rawLh && rawLh.endsWith('px')) {
-          const lhPx = parseFloat(rawLh);
-          if (Number.isFinite(lhPx) && lhPx > 0) {
-            el.dataset.sniBaseLh = String(lhPx);
-            el.dataset.sniOrigLh = el.style.lineHeight || '';
-          }
+        if (el.dataset.sniOrigLh === undefined) {
+          el.dataset.sniOrigLh = el.style.lineHeight || '';
         }
       }
 
       const baseFs = parseFloat(el.dataset.sniBaseFs || '');
-      const baseLh = parseFloat(el.dataset.sniBaseLh || '');
+      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 768;
 
       if (Math.abs(textZoom - 1) < 0.005) {
         if (el.dataset.sniOrigFs !== undefined) el.style.fontSize = el.dataset.sniOrigFs;
         if (el.dataset.sniOrigLh !== undefined) el.style.lineHeight = el.dataset.sniOrigLh;
       } else {
         if (Number.isFinite(baseFs) && baseFs > 0) {
-          el.style.fontSize = `${Math.max(8, baseFs * textZoom).toFixed(2)}px`;
+          // On narrow phone screens, keep text scaling crisp and prevent excessive blow-up
+          const maxPx = isNarrow ? 34 : 72;
+          const nextPx = Math.min(maxPx, Math.max(8, baseFs * textZoom));
+          el.style.fontSize = `${nextPx.toFixed(2)}px`;
         }
-        if (Number.isFinite(baseLh) && baseLh > 0) {
-          el.style.lineHeight = `${Math.max(10, baseLh * textZoom).toFixed(2)}px`;
+        // Use clean unitless line-height (never multiply computed px across nested elements)
+        const isHeading = /^H[1-6]$/.test(el.tagName);
+        if (isHeading) {
+          el.style.lineHeight = '1.25';
+        } else {
+          el.style.lineHeight = isNarrow ? (textZoom > 1.15 ? '1.35' : '1.45') : textZoom > 1.2 ? '1.42' : '1.58';
         }
       }
     };
@@ -1413,6 +1415,7 @@ export default function ContentDetailPage() {
           ref={articleRef}
           data-sni-article-body="true"
           className="pt-2 text-[#1f1b16] touch-pan-y"
+          style={{ WebkitTextSizeAdjust: '100%', textSizeAdjust: '100%' }}
         >
           <RichContentRenderer
             content={articleDesc}
