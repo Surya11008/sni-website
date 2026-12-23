@@ -12,6 +12,12 @@ import { ECOSYSTEM_APPS } from '../config/ecosystemApps';
 import PortalIcon from './PortalIcon';
 import InstallAppModal, { usePwaInstall } from './InstallAppModal';
 const TeluguFontModal = lazy(() => import('./TeluguFontModal'));
+const LoaderStyleModal = lazy(() => import('./LoaderStyleModal'));
+import {
+  getSavedLoaderId,
+  setSavedLoaderId,
+  getLoaderById,
+} from '../utils/loaderStyles';
 import {
   getSavedTeluguFontPref,
   getTeluguFontById,
@@ -32,6 +38,7 @@ import {
   Lock,
   KeyRound,
   Type,
+  Sparkles,
   CheckCircle2,
   AlertCircle,
   Search,
@@ -211,6 +218,39 @@ export default function Navbar() {
         });
       } catch (err) {
         console.warn('Could not sync teluguFontPref to Firestore:', err);
+      }
+    }
+  };
+
+  // Loading Animation Style Preference (50 styles — User Account Settings)
+  const [loaderModalOpen, setLoaderModalOpen] = useState(false);
+  const [loaderStyleId, setLoaderStyleId] = useState(() => getSavedLoaderId());
+
+  useEffect(() => {
+    if (userProfile?.loaderStyleId) {
+      setLoaderStyleId(userProfile.loaderStyleId);
+      setSavedLoaderId(userProfile.loaderStyleId);
+    }
+  }, [userProfile?.loaderStyleId]);
+
+  useEffect(() => {
+    const onChanged = (ev) => {
+      if (ev?.detail) setLoaderStyleId(ev.detail);
+    };
+    window.addEventListener('sni-loader-style-changed', onChanged);
+    return () => window.removeEventListener('sni-loader-style-changed', onChanged);
+  }, []);
+
+  const handleSaveLoaderStyle = async (nextId) => {
+    const valid = setSavedLoaderId(nextId);
+    setLoaderStyleId(valid);
+    if (currentUser?.uid) {
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid), {
+          loaderStyleId: valid,
+        });
+      } catch (err) {
+        console.warn('Could not sync loaderStyleId to Firestore:', err);
       }
     }
   };
@@ -904,6 +944,22 @@ export default function Navbar() {
                         <button
                           onClick={() => {
                             setUserMenuOpen(false);
+                            setLoaderModalOpen(true);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-lg transition text-left cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Sparkles className="w-4 h-4 text-[#C59B27] shrink-0" />
+                            <span className="truncate">Loading Style</span>
+                          </span>
+                          <span className="text-[10px] font-bold text-[#0F294A] bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded truncate max-w-[92px]">
+                            {getLoaderById(loaderStyleId).name}
+                          </span>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setUserMenuOpen(false);
                             setPasswordModalOpen(true);
                           }}
                           className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-lg transition text-left cursor-pointer"
@@ -1399,6 +1455,16 @@ export default function Navbar() {
             selectedFontId={teluguFontPref.fontId}
             selectedStyleId={teluguFontPref.styleId}
             onSelectSave={handleSaveTeluguFontPref}
+          />
+        </Suspense>
+      )}
+      {loaderModalOpen && (
+        <Suspense fallback={null}>
+          <LoaderStyleModal
+            open={loaderModalOpen}
+            onClose={() => setLoaderModalOpen(false)}
+            selectedLoaderId={loaderStyleId}
+            onSelectSave={handleSaveLoaderStyle}
           />
         </Suspense>
       )}

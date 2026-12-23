@@ -73,6 +73,7 @@ class EditorErrorBoundary extends React.Component {
 }
 import { NotionCover, NotionToolbar, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer, getEmbedInfo } from '../components/notion';
 import WATVSubNav from '../components/WATVSubNav';
+import SniLoader from '../components/SniLoader';
 import useAutoHideOnScroll from '../hooks/useAutoHideOnScroll';
 import { formatSlugToTitle } from '../config/portalStructure';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
@@ -1027,8 +1028,7 @@ export default function ContentDetailPage() {
   if (loading) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-500">
-        <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />
-        <p className="text-xs uppercase tracking-wider font-semibold">Loading content page...</p>
+        <SniLoader label="Loading content page..." size="lg" />
       </div>
     );
   }
@@ -1319,8 +1319,7 @@ export default function ContentDetailPage() {
             <Suspense
               fallback={
                 <div className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 text-center">
-                  <Loader2 className="w-8 h-8 animate-spin text-[#0F294A]" />
-                  <p className="text-sm font-bold text-[#0F294A]">Opening editor...</p>
+                  <SniLoader label="Opening editor..." size="lg" />
                   <div className="flex items-center gap-2 mt-1">
                     <button
                       type="button"

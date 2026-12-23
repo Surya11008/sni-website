@@ -9,6 +9,7 @@ import Footer from './components/Footer';
 import InstallPopupBanner from './components/InstallPopupBanner';
 import ProtectedRoute from './components/ProtectedRoute';
 import ScrollToTopButton from './components/ScrollToTopButton';
+import SniLoader from './components/SniLoader';
 import ContentProtectionGuard from './components/ContentProtectionGuard';
 import PushNotificationListener from './components/PushNotificationListener';
 
@@ -33,7 +34,7 @@ const GalleryPage = lazy(loadGalleryPage);
 function RouteLoader() {
   return (
     <div className="min-h-[50vh] flex items-center justify-center p-6">
-      <div className="w-7 h-7 border-[3px] border-amber-400 border-t-[#0F294A] rounded-full animate-spin" />
+      <SniLoader size="lg" />
     </div>
   );
 }
@@ -45,10 +46,7 @@ function RedirectToAuthSignIn() {
 
   return (
     <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-600">
-      <div className="w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin mb-3"></div>
-      <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-        Opening Sign In page...
-      </p>
+      <SniLoader label="Opening Sign In page..." size="lg" />
     </div>
   );
 }
