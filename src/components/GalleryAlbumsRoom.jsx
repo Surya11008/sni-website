@@ -44,13 +44,28 @@ const isVideoUrl = (url = '') => {
   );
 };
 
+const GALLERY_ROOM_CACHE_KEY = 'sni_gallery_room_photos_v1';
+
+function readGalleryRoomCache() {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(GALLERY_ROOM_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function GalleryAlbumsRoom() {
   const { currentUser, userProfile } = useAuth();
   const { isTelugu } = useLanguage();
   const isAdmin = isAdminAccount(currentUser, userProfile);
 
-  const [photos, setPhotos] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [initialPhotos] = useState(() => readGalleryRoomCache());
+  const [photos, setPhotos] = useState(initialPhotos);
+  const [loading, setLoading] = useState(initialPhotos.length === 0);
 
   // Room Navigation & Filters
   const [activeAlbumId, setActiveAlbumId] = useState(null); // null = Hall overview
@@ -94,6 +109,18 @@ export default function GalleryAlbumsRoom() {
           return tB - tA;
         });
         setPhotos(items);
+        try {
+          const compact = items
+            .filter((p) => !(typeof p.imageUrl === 'string' && p.imageUrl.startsWith('data:') && p.imageUrl.length > 50000))
+            .slice(0, 300)
+            .map((p) => ({
+              ...p,
+              createdAtMs: p.createdAt?.toMillis ? p.createdAt.toMillis() : p.createdAtMs || 0,
+            }));
+          window.localStorage.setItem(GALLERY_ROOM_CACHE_KEY, JSON.stringify(compact));
+        } catch {
+          // ignore quota errors
+        }
         setLoading(false);
       },
       (err) => {

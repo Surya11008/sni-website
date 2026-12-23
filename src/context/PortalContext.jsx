@@ -15,6 +15,8 @@ const PortalContext = createContext(null);
 const CACHE_KEY_CUSTOM_PAGES = 'sni_portal_custom_pages_v1';
 const CACHE_KEY_NAV_ORDER = 'sni_portal_nav_order_v1';
 const CACHE_KEY_SUBNAV_ORDER = 'sni_portal_subnav_order_v1';
+const CACHE_KEY_PAGE_CONTENTS = 'sni_portal_page_contents_v1';
+const CACHE_KEY_ANNOUNCEMENTS = 'sni_portal_announcements_v1';
 
 function readJsonCache(key, fallback) {
   try {
@@ -142,6 +144,10 @@ export function PortalProvider({ children }) {
     const validSubOrders = subOrders && typeof subOrders === 'object' ? subOrders : {};
     const mergedRaw = validPages.length > 0 ? mergePortalStructure(validPages) : DEFAULT_PORTAL_STRUCTURE;
     const ordered = buildOrderedStructure(mergedRaw, catOrder, pgOrders, validSubOrders);
+    const cachedContents = readJsonCache(CACHE_KEY_PAGE_CONTENTS, []);
+    const validContents = Array.isArray(cachedContents) ? cachedContents : [];
+    const cachedAnnouncements = readJsonCache(CACHE_KEY_ANNOUNCEMENTS, []);
+    const validAnnouncements = Array.isArray(cachedAnnouncements) ? cachedAnnouncements : [];
     return {
       customPages: validPages,
       rawStructure: mergedRaw,
@@ -149,16 +155,18 @@ export function PortalProvider({ children }) {
       categoryOrder: catOrder,
       pageOrders: pgOrders,
       subpageOrders: validSubOrders,
+      pageContents: validContents,
+      announcements: validAnnouncements,
     };
   });
 
   const [rawStructure, setRawStructure] = useState(initialCache.rawStructure);
   const [portalStructure, setPortalStructure] = useState(initialCache.portalStructure);
   const [customPages, setCustomPages] = useState(initialCache.customPages);
-  const [pageContents, setPageContents] = useState([]);
-  const [pageContentsLoading, setPageContentsLoading] = useState(true);
-  const [announcements, setAnnouncements] = useState([]);
-  const [announcementsLoading, setAnnouncementsLoading] = useState(true);
+  const [pageContents, setPageContents] = useState(initialCache.pageContents);
+  const [pageContentsLoading, setPageContentsLoading] = useState(initialCache.pageContents.length === 0);
+  const [announcements, setAnnouncements] = useState(initialCache.announcements);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(initialCache.announcements.length === 0);
   const [loading, setLoading] = useState(initialCache.customPages.length === 0);
 
   // Category and page order states
@@ -268,6 +276,25 @@ export function PortalProvider({ children }) {
             return tB - tA;
           });
           setPageContents(items);
+          try {
+            // Keep compact cacheable snapshot (strip huge inline base64 strings if any)
+            const compact = items.slice(0, 250).map((it) => {
+              const safe = { ...it };
+              if (typeof safe.imageUrl === 'string' && safe.imageUrl.length > 50000 && safe.imageUrl.startsWith('data:')) {
+                safe.imageUrl = '';
+              }
+              if (safe.createdAt?.seconds) {
+                safe.createdAt = { seconds: safe.createdAt.seconds, nanoseconds: safe.createdAt.nanoseconds || 0 };
+              }
+              if (safe.updatedAt?.seconds) {
+                safe.updatedAt = { seconds: safe.updatedAt.seconds, nanoseconds: safe.updatedAt.nanoseconds || 0 };
+              }
+              return safe;
+            });
+            writeJsonCache(CACHE_KEY_PAGE_CONTENTS, compact);
+          } catch {
+            // ignore cache write issues
+          }
           setPageContentsLoading(false);
         },
         (err) => {
@@ -296,6 +323,18 @@ export function PortalProvider({ children }) {
             return (Number.isNaN(dB) ? 0 : dB) - (Number.isNaN(dA) ? 0 : dA);
           });
           setAnnouncements(items);
+          try {
+            const compact = items.slice(0, 100).map((it) => {
+              const safe = { ...it };
+              if (safe.createdAt?.seconds) {
+                safe.createdAt = { seconds: safe.createdAt.seconds, nanoseconds: safe.createdAt.nanoseconds || 0 };
+              }
+              return safe;
+            });
+            writeJsonCache(CACHE_KEY_ANNOUNCEMENTS, compact);
+          } catch {
+            // ignore
+          }
           setAnnouncementsLoading(false);
         },
         (err) => {
