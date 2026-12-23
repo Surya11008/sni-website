@@ -10,6 +10,28 @@ export default defineConfig({
   define: {
     __SNI_BUILD_VERSION__: JSON.stringify(BUILD_VERSION),
   },
+  build: {
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('@blocknote') || id.includes('@tiptap') || id.includes('prosemirror')) {
+            return 'blocknote-vendor';
+          }
+          if (id.includes('firebase') || id.includes('@firebase')) {
+            return 'firebase-vendor';
+          }
+          if (id.includes('lucide-react')) {
+            return 'icons-vendor';
+          }
+          if (id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) {
+            return 'react-vendor';
+          }
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

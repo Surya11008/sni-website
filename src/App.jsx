@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
@@ -12,15 +12,23 @@ import ScrollToTopButton from './components/ScrollToTopButton';
 import ContentProtectionGuard from './components/ContentProtectionGuard';
 import PushNotificationListener from './components/PushNotificationListener';
 
-// Pages
+// Keep Home eager for instant first paint; lazy-load all other routes for fast initial load
 import Home from './pages/Home';
-import Dashboard from './pages/Dashboard';
-import AdminPanel from './pages/AdminPanel';
-import DynamicPage from './pages/DynamicPage';
-import CategoryPage from './pages/CategoryPage';
-import ContentDetailPage from './pages/ContentDetailPage';
-import EcosystemAppPage from './pages/EcosystemAppPage';
-import GalleryPage from './pages/GalleryPage';
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const AdminPanel = lazy(() => import('./pages/AdminPanel'));
+const DynamicPage = lazy(() => import('./pages/DynamicPage'));
+const CategoryPage = lazy(() => import('./pages/CategoryPage'));
+const ContentDetailPage = lazy(() => import('./pages/ContentDetailPage'));
+const EcosystemAppPage = lazy(() => import('./pages/EcosystemAppPage'));
+const GalleryPage = lazy(() => import('./pages/GalleryPage'));
+
+function RouteLoader() {
+  return (
+    <div className="min-h-[50vh] flex items-center justify-center p-6">
+      <div className="w-7 h-7 border-[3px] border-amber-400 border-t-[#0F294A] rounded-full animate-spin" />
+    </div>
+  );
+}
 
 function RedirectToAuthSignIn() {
   useEffect(() => {
@@ -78,7 +86,8 @@ function AppRoutes() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans text-slate-900 antialiased selection:bg-amber-200 selection:text-[#0F294A]">
       <Navbar />
       <main className="flex-1">
-        <Routes location={location} key={location.pathname}>
+        <Suspense fallback={<RouteLoader />}>
+        <Routes location={location}>
           {/* Authentication Routes */}
           <Route path="/signin" element={<RedirectToAuthSignIn />} />
           <Route path="/signin.html" element={<RedirectToAuthSignIn />} />
@@ -183,6 +192,7 @@ function AppRoutes() {
           {/* Fallback Catch-All */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </main>
       <ScrollToTopButton />
       <Footer />
@@ -248,8 +258,8 @@ export default function App() {
       }
     };
 
-    const initialTimer = setTimeout(checkLatestBuild, 2500);
-    const interval = setInterval(checkLatestBuild, 30000);
+    const initialTimer = setTimeout(checkLatestBuild, 10000);
+    const interval = setInterval(checkLatestBuild, 300000);
     const onFocus = () => checkLatestBuild();
     const onVisibility = () => {
       if (document.visibilityState === 'visible') checkLatestBuild();

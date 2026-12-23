@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   doc,
@@ -20,7 +20,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
-import WorshipPostEditorModal from '../components/WorshipPostEditor';
+const WorshipPostEditorModal = lazy(() => import('../components/WorshipPostEditor'));
 import { NotionCover, NotionToolbar, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer, getEmbedInfo } from '../components/notion';
 import WATVSubNav from '../components/WATVSubNav';
 import { formatSlugToTitle } from '../config/portalStructure';
@@ -1019,13 +1019,15 @@ export default function ContentDetailPage() {
 
         {/* WORSHIP-STYLE POST EDITOR (Matches worship.sni.org.in) */}
         {isAdmin && isEditing && (
-          <WorshipPostEditorModal
-            key={article?.id || "edit-post"}
-            open={isEditing}
-            initialPost={article}
-            onClose={() => setIsEditing(false)}
-            onSavePost={handleSaveWorshipEdit}
-          />
+          <Suspense fallback={null}>
+            <WorshipPostEditorModal
+              key={article?.id || "edit-post"}
+              open={isEditing}
+              initialPost={article}
+              onClose={() => setIsEditing(false)}
+              onSavePost={handleSaveWorshipEdit}
+            />
+          </Suspense>
         )}
         {/* Video Player (Natural aspect ratio preserved via NotionEmbed) */}
         {article.videoUrl && (

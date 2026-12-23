@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   collection,
@@ -25,7 +25,7 @@ import { NotionCover, NotionToolbar, NotionEditor, NotionEmpty, NotionLinkPrevie
 import AllEmojisPicker from '../components/common/AllEmojisPicker';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
-import WorshipPostEditorModal from '../components/WorshipPostEditor';
+const WorshipPostEditorModal = lazy(() => import('../components/WorshipPostEditor'));
 import NewUpdatesHub from '../components/home/NewUpdatesHub';
 import EventsHub from '../components/home/EventsHub';
 import ScheduleHub from '../components/home/ScheduleHub';
@@ -949,13 +949,15 @@ export default function DynamicPage() {
 
         {/* WORSHIP-STYLE POST EDITOR (Matches worship.sni.org.in) */}
         {isAdmin && isFormOpen && (
-          <WorshipPostEditorModal
-            key={editingItem?.id || "new-post"}
-            open={isFormOpen}
-            initialPost={editingItem}
-            onClose={() => { setIsFormOpen(false); setEditingItem(null); }}
-            onSavePost={handleSaveWorshipPost}
-          />
+          <Suspense fallback={null}>
+            <WorshipPostEditorModal
+              key={editingItem?.id || "new-post"}
+              open={isFormOpen}
+              initialPost={editingItem}
+              onClose={() => { setIsFormOpen(false); setEditingItem(null); }}
+              onSavePost={handleSaveWorshipPost}
+            />
+          </Suspense>
         )}
         {/* Specialized Home Automation Platforms: New Updates, Events & Schedule */}
         {pageSlug?.toLowerCase() === 'new-updates' ? (
