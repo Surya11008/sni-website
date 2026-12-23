@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Search, Check, RotateCcw, Type } from 'lucide-react';
 import {
   TELUGU_FONTS_CATALOG,
@@ -77,9 +78,9 @@ export default function TeluguFontModal({
     await handlePick(DEFAULT_TELUGU_FONT_ID, DEFAULT_TELUGU_STYLE_ID);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6"
+      className="fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Select Telugu Font & Style"
@@ -285,6 +286,7 @@ export default function TeluguFontModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

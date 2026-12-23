@@ -24,6 +24,14 @@ const KEYFRAMES_CSS = `
 @keyframes sniLdrDot { 0%, 80%, 100% { transform: scale(0.55); opacity: 0.4; } 40% { transform: scale(1); opacity: 1; } }
 @keyframes sniLdrMorph { 0%, 100% { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; transform: rotate(0deg); } 50% { border-radius: 30% 60% 70% 40% / 50% 60% 30% 60%; transform: rotate(180deg); } }
 @keyframes sniLdrRipple { 0% { transform: scale(0.3); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; } }
+@keyframes sni5dLR { 0% { transform: translate3d(-46%, 0, -40px) scale(0.82) rotateY(-12deg); opacity: 0.7; } 50% { transform: translate3d(0%, -4px, 30px) scale(1.18) rotateY(0deg); opacity: 1; } 100% { transform: translate3d(46%, 0, -40px) scale(0.82) rotateY(12deg); opacity: 0.7; } }
+@keyframes sni5dRL { 0% { transform: translate3d(46%, 0, -40px) scale(0.82) rotateY(12deg); opacity: 0.7; } 50% { transform: translate3d(0%, -4px, 30px) scale(1.18) rotateY(0deg); opacity: 1; } 100% { transform: translate3d(-46%, 0, -40px) scale(0.82) rotateY(-12deg); opacity: 0.7; } }
+@keyframes sni5dMid { 0%, 100% { transform: translate3d(0, 0, -25px) scale(0.92) rotateX(8deg); } 25% { transform: translate3d(-10px, -10px, 35px) scale(1.2) rotateX(-6deg) rotateZ(-5deg); } 50% { transform: translate3d(0, -4px, 45px) scale(1.25) rotateX(0deg); } 75% { transform: translate3d(10px, -10px, 35px) scale(1.2) rotateX(-6deg) rotateZ(5deg); } }
+@keyframes sni5dHopLR { 0% { transform: translate3d(-44%, 4px, -25px) scale(0.85); } 25% { transform: translate3d(-22%, -14px, 20px) scale(1.08); } 50% { transform: translate3d(0%, 4px, 35px) scale(1.18); } 75% { transform: translate3d(22%, -14px, 20px) scale(1.08); } 100% { transform: translate3d(44%, 4px, -25px) scale(0.85); } }
+@keyframes sni5dWaveLR { 0% { transform: translate3d(-45%, 6px, -30px) scale(0.82) rotate(-6deg); } 33% { transform: translate3d(-12%, -12px, 30px) scale(1.18) rotate(5deg); } 66% { transform: translate3d(18%, 6px, 20px) scale(1.1) rotate(-4deg); } 100% { transform: translate3d(45%, -8px, -30px) scale(0.82) rotate(6deg); } }
+@keyframes sni5dWaveRL { 0% { transform: translate3d(45%, 6px, -30px) scale(0.82) rotate(6deg); } 33% { transform: translate3d(12%, -12px, 30px) scale(1.18) rotate(-5deg); } 66% { transform: translate3d(-18%, 6px, 20px) scale(1.1) rotate(4deg); } 100% { transform: translate3d(-45%, -8px, -30px) scale(0.82) rotate(-6deg); } }
+@keyframes sni5dDiag { 0% { transform: translate3d(-40%, 14px, -30px) scale(0.78); opacity: 0.65; } 50% { transform: translate3d(0%, -2px, 35px) scale(1.22); opacity: 1; } 100% { transform: translate3d(40%, -14px, -30px) scale(0.78); opacity: 0.65; } }
+@keyframes sni5dShadow { 0%, 100% { transform: scaleX(0.7); opacity: 0.2; } 50% { transform: scaleX(1.15); opacity: 0.45; } }
 `;
 
 let stylesInjected = false;
@@ -249,6 +257,51 @@ export default function SniLoader({ styleId: propStyleId = null, label = '', siz
             </span>
           </div>
         );
+      case '5d-lr':
+      case '5d-rl':
+      case '5d-mid':
+      case '5d-hop-lr':
+      case '5d-wave-lr':
+      case '5d-wave-rl':
+      case '5d-diag': {
+        const kfMap = {
+          '5d-lr': 'sni5dLR 2.2s ease-in-out infinite',
+          '5d-rl': 'sni5dRL 2.2s ease-in-out infinite',
+          '5d-mid': 'sni5dMid 1.3s ease-in-out infinite',
+          '5d-hop-lr': 'sni5dHopLR 2.1s ease-in-out infinite',
+          '5d-wave-lr': 'sni5dWaveLR 2.4s ease-in-out infinite',
+          '5d-wave-rl': 'sni5dWaveRL 2.4s ease-in-out infinite',
+          '5d-diag': 'sni5dDiag 2s ease-in-out infinite',
+        };
+        const isFullStage = size === 'lg';
+        return (
+          <div
+            className={`relative flex flex-col items-center justify-center overflow-hidden rounded-xl ${
+              isFullStage ? 'w-[86vw] max-w-3xl h-20' : 'w-full min-w-[110px] h-14'
+            }`}
+            style={{ perspective: '600px' }}
+          >
+            {/* Subtle 5D depth track line */}
+            <div className="absolute inset-x-2 bottom-2 h-[2px] rounded-full bg-gradient-to-r from-transparent via-amber-400/50 to-transparent" />
+            <div
+              className="w-full flex items-center justify-center"
+              style={{ transformStyle: 'preserve-3d' }}
+            >
+              <span
+                className={`${isFullStage ? 'text-4xl sm:text-5xl' : 'text-2xl'} whitespace-nowrap drop-shadow-[0_10px_12px_rgba(15,41,74,0.35)]`}
+                style={{ animation: kfMap[loader.anim] }}
+              >
+                {loader.emoji}
+              </span>
+            </div>
+            {/* Realistic animated ground shadow */}
+            <div
+              className="w-12 h-1.5 rounded-full bg-slate-900/25 blur-[2px] mt-1"
+              style={{ animation: 'sni5dShadow 1.2s ease-in-out infinite' }}
+            />
+          </div>
+        );
+      }
       case 'float':
       default:
         return (
@@ -259,11 +312,12 @@ export default function SniLoader({ styleId: propStyleId = null, label = '', siz
     }
   };
 
+  const is5d = loader.anim?.startsWith('5d-');
   return (
-    <div className="flex flex-col items-center justify-center gap-2.5">
+    <div className={`flex flex-col items-center justify-center gap-2.5 ${is5d ? 'w-full' : ''}`}>
       <div
-        className="flex items-center justify-center min-h-[44px]"
-        style={scale !== 1 ? { transform: `scale(${scale})` } : undefined}
+        className={`flex items-center justify-center min-h-[44px] ${is5d ? 'w-full' : ''}`}
+        style={!is5d && scale !== 1 ? { transform: `scale(${scale})` } : undefined}
       >
         {renderGraphic()}
       </div>

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Search, Check, RotateCcw, Sparkles } from 'lucide-react';
 import {
   LOADER_STYLES,
@@ -51,9 +52,9 @@ export default function LoaderStyleModal({ open, onClose, selectedLoaderId, onSe
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6"
+      className="fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Choose Loading Animation Style"
@@ -67,7 +68,7 @@ export default function LoaderStyleModal({ open, onClose, selectedLoaderId, onSe
             </div>
             <div className="min-w-0">
               <h2 className="text-base sm:text-lg font-extrabold text-[#0F294A] truncate">
-                Loading Animation Styles (50 Types)
+                Loading Animation Styles ({LOADER_STYLES.length} Types)
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-500">
                 Choose the loading animation you want to see across the entire SNI website.
@@ -115,7 +116,7 @@ export default function LoaderStyleModal({ open, onClose, selectedLoaderId, onSe
               Category: {activeLoader.cat} — this animation plays whenever pages or content load.
             </p>
           </div>
-          <div className="bg-white rounded-2xl px-6 py-3 shadow-lg shrink-0">
+          <div className="bg-white rounded-2xl px-4 py-3 shadow-lg shrink-0 w-44 sm:w-72 overflow-hidden">
             <SniLoader styleId={activeLoader.id} size="md" />
           </div>
         </div>
@@ -203,6 +204,7 @@ export default function LoaderStyleModal({ open, onClose, selectedLoaderId, onSe
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
