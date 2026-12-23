@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -10,6 +10,12 @@ import { launchEcosystemApp } from '../utils/sso';
 import { ECOSYSTEM_APPS } from '../config/ecosystemApps';
 import PortalIcon from './PortalIcon';
 import InstallAppModal, { usePwaInstall } from './InstallAppModal';
+const TeluguFontModal = lazy(() => import('./TeluguFontModal'));
+import {
+  getSavedTeluguFontPref,
+  getTeluguFontById,
+  applyGlobalTeluguFont,
+} from '../utils/teluguFonts';
 import {
   Download,
   LogIn,
@@ -24,6 +30,7 @@ import {
   ExternalLink,
   Lock,
   KeyRound,
+  Type,
   CheckCircle2,
   AlertCircle,
   Search,
@@ -168,6 +175,43 @@ export default function Navbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const { isStandalone, triggerInstall } = usePwaInstall();
+
+  // Telugu Font & Style Preference (User Account Settings)
+  const [teluguFontModalOpen, setTeluguFontModalOpen] = useState(false);
+  const [teluguFontPref, setTeluguFontPref] = useState(() => getSavedTeluguFontPref());
+
+  // Sync saved Firestore Telugu font preference when user profile loads
+  useEffect(() => {
+    const pref = userProfile?.teluguFontPref;
+    if (pref?.fontId) {
+      setTeluguFontPref({ fontId: pref.fontId, styleId: pref.styleId || 'regular' });
+      applyGlobalTeluguFont(pref.fontId, pref.styleId || 'regular', true);
+    }
+  }, [userProfile?.teluguFontPref]);
+
+  // Keep label synced if changed from another tab/component
+  useEffect(() => {
+    const onChanged = (ev) => {
+      if (ev?.detail?.fontId) {
+        setTeluguFontPref({ fontId: ev.detail.fontId, styleId: ev.detail.styleId || 'regular' });
+      }
+    };
+    window.addEventListener('sni-telugu-font-changed', onChanged);
+    return () => window.removeEventListener('sni-telugu-font-changed', onChanged);
+  }, []);
+
+  const handleSaveTeluguFontPref = async (fontId, styleId) => {
+    setTeluguFontPref({ fontId, styleId });
+    if (currentUser?.uid) {
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid), {
+          teluguFontPref: { fontId, styleId },
+        });
+      } catch (err) {
+        console.warn('Could not sync teluguFontPref to Firestore:', err);
+      }
+    }
+  };
 
   const handleInstallAppClick = () => triggerInstall(() => setInstallModalOpen(true));
 
@@ -830,6 +874,22 @@ export default function Navbar() {
                         <button
                           onClick={() => {
                             setUserMenuOpen(false);
+                            setTeluguFontModalOpen(true);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-lg transition text-left cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <Type className="w-4 h-4 text-[#C59B27] shrink-0" />
+                            <span className="truncate">Telugu Font</span>
+                          </span>
+                          <span className="text-[10px] font-bold text-[#0F294A] bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded truncate max-w-[92px]">
+                            {getTeluguFontById(teluguFontPref.fontId).name}
+                          </span>
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setUserMenuOpen(false);
                             setPasswordModalOpen(true);
                           }}
                           className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 rounded-lg transition text-left cursor-pointer"
@@ -1311,6 +1371,23 @@ export default function Navbar() {
         isOpen={installModalOpen}
         onClose={() => setInstallModalOpen(false)}
       />
+      {teluguFontModalOpen && (
+        <Suspense fallback={null}>
+          <TeluguFontModal
+            open={teluguFontModalOpen}
+            onClose={() => {
+              setTeluguFontModalOpen(false);
+              // Re-apply last saved preference if user cancelled
+              const saved = getSavedTeluguFontPref();
+              setTeluguFontPref(saved);
+              applyGlobalTeluguFont(saved.fontId, saved.styleId, false);
+            }}
+            selectedFontId={teluguFontPref.fontId}
+            selectedStyleId={teluguFontPref.styleId}
+            onSelectSave={handleSaveTeluguFontPref}
+          />
+        </Suspense>
+      )}
     </header>
   );
 }

@@ -1,43 +1,9 @@
 @import "tailwindcss";
 
-/* Force ALL Telugu Unicode characters site-wide (current & future) to render in NTR font */
-@font-face {
-  font-family: 'NTR';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/ntr/v19/RLpzK5Xy0ZjSA2Jt1TA.woff2) format('woff2');
-  unicode-range: U+0951-0952, U+0964-0965, U+0B83, U+0C00-0C7F, U+1CD5-1CD6, U+1CD8, U+1CDA, U+1CF2, U+200C-200D, U+25CC;
-}
-@font-face {
-  font-family: 'SNI-NTR-Telugu';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/ntr/v19/RLpzK5Xy0ZjSA2Jt1TA.woff2) format('woff2');
-  unicode-range: U+0951-0952, U+0964-0965, U+0B83, U+0C00-0C7F, U+1CD5-1CD6, U+1CD8, U+1CDA, U+1CF2, U+200C-200D, U+25CC;
-}
-@font-face {
-  font-family: 'Noto Sans Telugu';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/ntr/v19/RLpzK5Xy0ZjSA2Jt1TA.woff2) format('woff2');
-  unicode-range: U+0951-0952, U+0964-0965, U+0B83, U+0C00-0C7F, U+1CD5-1CD6, U+1CD8, U+1CDA, U+1CF2, U+200C-200D, U+25CC;
-}
-@font-face {
-  font-family: 'Sri Krishnadevaraya';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/s/ntr/v19/RLpzK5Xy0ZjSA2Jt1TA.woff2) format('woff2');
-  unicode-range: U+0951-0952, U+0964-0965, U+0B83, U+0C00-0C7F, U+1CD5-1CD6, U+1CD8, U+1CDA, U+1CF2, U+200C-200D, U+25CC;
-}
-
 @theme {
-  --font-sans: 'Inter', 'SNI-NTR-Telugu', 'NTR', system-ui, -apple-system, sans-serif;
-  --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'SNI-NTR-Telugu', 'NTR', serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', 'SNI-NTR-Telugu', 'NTR', monospace;
+  --font-sans: 'Inter', 'SNI-Telugu-Active', 'Sree Krushnadevaraya', system-ui, -apple-system, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, 'SNI-Telugu-Active', 'Sree Krushnadevaraya', serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', 'SNI-Telugu-Active', 'Sree Krushnadevaraya', monospace;
 }
 
 :root {
