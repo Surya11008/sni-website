@@ -15,9 +15,19 @@ const PortalContext = createContext(null);
 const CACHE_KEY_CUSTOM_PAGES = 'sni_portal_custom_pages_v1';
 const CACHE_KEY_NAV_ORDER = 'sni_portal_nav_order_v1';
 const CACHE_KEY_SUBNAV_ORDER = 'sni_portal_subnav_order_v1';
-const CACHE_KEY_PAGE_CONTENTS = 'sni_portal_page_contents_v1';
-const CACHE_KEY_RECENT_UPDATES = 'sni_home_recent_updates_v1';
+const CACHE_KEY_PAGE_CONTENTS = 'sni_portal_page_contents_v2';
+const CACHE_KEY_RECENT_UPDATES = 'sni_home_recent_updates_v2';
 const CACHE_KEY_ANNOUNCEMENTS = 'sni_portal_announcements_v1';
+
+// Clean up legacy v1 caches that could get stuck with stale posts/photos on quota errors
+try {
+  if (typeof window !== 'undefined') {
+    window.localStorage.removeItem('sni_portal_page_contents_v1');
+    window.localStorage.removeItem('sni_home_recent_updates_v1');
+  }
+} catch {
+  // ignore
+}
 
 function toMillis(ts) {
   if (!ts) return 0;
@@ -39,9 +49,10 @@ function sortByNewest(items) {
   });
 }
 
-function extractCompactImageUrl(item) {
+function extractCompactImageUrl(item, allowInline = false) {
+  const maxDataLen = allowInline ? 150000 : 4000;
   const raw = item?.imageUrl;
-  if (typeof raw === 'string' && raw.trim() && !(raw.startsWith('data:') && raw.length > 4000)) {
+  if (typeof raw === 'string' && raw.trim() && !(raw.startsWith('data:') && raw.length > maxDataLen)) {
     return raw.trim();
   }
   const html = item?.content || item?.contentEn || '';
@@ -49,7 +60,7 @@ function extractCompactImageUrl(item) {
     const ytMatch = html.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=))([\w-]{11})/);
     if (ytMatch) return `https://img.youtube.com/vi/${ytMatch[1]}/hqdefault.jpg`;
     const imgMatch = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-    if (imgMatch && !(imgMatch[1].startsWith('data:') && imgMatch[1].length > 4000)) {
+    if (imgMatch && !(imgMatch[1].startsWith('data:') && imgMatch[1].length > maxDataLen)) {
       return imgMatch[1];
     }
   }
@@ -63,18 +74,30 @@ function serializeTimestamp(ts) {
 }
 
 function buildCompactRecentUpdates(items) {
-  return items.slice(0, 8).map((it) => ({
+  return items.slice(0, 8).map((it, idx) => ({
     id: it.id,
     title: it.title || it.titleEn || it.titleTe || '',
     titleEn: it.titleEn || '',
     titleTe: it.titleTe || '',
     categorySlug: it.categorySlug || '',
     pageSlug: it.pageSlug || '',
-    imageUrl: extractCompactImageUrl(it),
+    imageUrl: extractCompactImageUrl(it, idx < 4),
     createdAt: serializeTimestamp(it.createdAt),
     updatedAt: serializeTimestamp(it.updatedAt),
     visible: it.visible !== false,
   }));
+}
+
+function preloadImages(items) {
+  if (typeof window === 'undefined') return;
+  items.slice(0, 4).forEach((it) => {
+    const url = it?.imageUrl;
+    if (url && !url.startsWith('data:')) {
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.src = url;
+    }
+  });
 }
 
 function readJsonCache(key, fallback) {
@@ -341,7 +364,25 @@ export function PortalProvider({ children }) {
           setPageContents(sortedItems);
           const compactRecent = buildCompactRecentUpdates(sortedItems);
           setHomeRecentUpdates(compactRecent);
-          writeJsonCache(CACHE_KEY_RECENT_UPDATES, compactRecent);
+          preloadImages(compactRecent);
+          try {
+            window.localStorage.setItem(CACHE_KEY_RECENT_UPDATES, JSON.stringify(compactRecent));
+          } catch {
+            // Fallback without inline data URLs if storage quota is tight
+            try {
+              const ultraLight = compactRecent.map((it) => ({
+                ...it,
+                imageUrl: it.imageUrl && it.imageUrl.startsWith('data:') ? '' : it.imageUrl,
+              }));
+              window.localStorage.setItem(CACHE_KEY_RECENT_UPDATES, JSON.stringify(ultraLight));
+            } catch {
+              try {
+                window.localStorage.removeItem(CACHE_KEY_RECENT_UPDATES);
+              } catch {
+                // ignore
+              }
+            }
+          }
           try {
             // Keep compact cacheable snapshot (strip huge inline base64 strings if any)
             const compact = sortedItems.slice(0, 250).map((it) => {

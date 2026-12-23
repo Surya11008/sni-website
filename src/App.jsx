@@ -223,7 +223,7 @@ export default function App() {
     }
   }, []);
 
-  // Silently prefetch main route chunks on idle so clicking ANY page opens at 0ms
+  // Silently prefetch ALL route chunks immediately so clicking ANY page opens at 0ms
   useEffect(() => {
     const prefetchAll = () => {
       loadDynamicPage().catch(() => {});
@@ -232,12 +232,13 @@ export default function App() {
       loadGalleryPage().catch(() => {});
       loadDashboard().catch(() => {});
       loadEcosystemAppPage().catch(() => {});
+      loadAdminPanel().catch(() => {});
     };
     if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(prefetchAll, { timeout: 1500 });
+      const id = window.requestIdleCallback(prefetchAll, { timeout: 300 });
       return () => window.cancelIdleCallback?.(id);
     }
-    const t = setTimeout(prefetchAll, 800);
+    const t = setTimeout(prefetchAll, 100);
     return () => clearTimeout(t);
   }, []);
 

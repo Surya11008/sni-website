@@ -471,7 +471,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                   <div className="h-3 w-24 bg-slate-100 rounded" />
                 </div>
               ))
-            : recentCards.map((card) => (
+              : recentCards.map((card) => (
                 <div
                   key={card.id}
                   onClick={() => navigate(card.url)}
@@ -479,10 +479,12 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                 >
                   <div className="rounded-lg overflow-hidden aspect-[16/10] bg-slate-100 mb-3 border border-slate-100">
                     <img
+                      key={`${card.id}-${card.image}`}
                       src={card.image}
                       alt={card.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      loading="lazy"
+                      loading="eager"
+                      decoding="sync"
                     />
                   </div>
                   <span className="text-[11px] font-bold text-amber-700 capitalize truncate">
