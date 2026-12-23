@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
+import useAutoHideOnScroll from '../hooks/useAutoHideOnScroll';
 
 /**
  * MobileBottomNav
@@ -20,6 +21,7 @@ export default function MobileBottomNav() {
   const { portalStructure, getSubpages } = usePortal();
 
   const [openCategorySlug, setOpenCategorySlug] = useState(null);
+  const scrollHidden = useAutoHideOnScroll({ threshold: 10, topOffset: 48 });
 
   // Close sheet automatically on route change or Escape
   useEffect(() => {
@@ -295,7 +297,9 @@ export default function MobileBottomNav() {
       {/* ================================================================= */}
       <nav
         aria-label="Mobile App Navigation"
-        className="fixed bottom-0 inset-x-0 z-40 xl:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-6px_24px_rgba(15,41,74,0.08)] pb-[env(safe-area-inset-bottom)]"
+        className={`fixed bottom-0 inset-x-0 z-40 xl:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-6px_24px_rgba(15,41,74,0.08)] pb-[env(safe-area-inset-bottom)] transition-transform duration-300 ease-out will-change-transform ${
+          scrollHidden && !openCategorySlug ? 'translate-y-full' : 'translate-y-0'
+        }`}
       >
         <div className="flex items-center justify-start sm:justify-around overflow-x-auto scrollbar-none px-1.5 py-1 gap-0.5">
           {visibleCategories.map((cat) => {

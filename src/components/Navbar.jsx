@@ -6,6 +6,7 @@ import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import { useLongPressReorder } from '../hooks/useLongPressReorder';
+import useAutoHideOnScroll from '../hooks/useAutoHideOnScroll';
 import { launchEcosystemApp } from '../utils/sso';
 import { ECOSYSTEM_APPS } from '../config/ecosystemApps';
 import PortalIcon from './PortalIcon';
@@ -175,6 +176,7 @@ export default function Navbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const { isStandalone, triggerInstall } = usePwaInstall();
+  const scrollHidden = useAutoHideOnScroll({ threshold: 10, topOffset: 48 });
 
   // Telugu Font & Style Preference (User Account Settings)
   const [teluguFontModalOpen, setTeluguFontModalOpen] = useState(false);
@@ -561,8 +563,20 @@ export default function Navbar() {
     };
   }, [wholeServiceSearch, ecosystemServices, visibleCategories, getSubpages, isPagePermitted, isTelugu]);
 
+  const shouldHideHeader =
+    scrollHidden &&
+    !mobileMenuOpen &&
+    !wholeServiceOpen &&
+    !searchModalOpen &&
+    !userMenuOpen &&
+    !activeDropdown;
+
   return (
-    <header className="sticky top-0 z-50 font-sans shadow-xs">
+    <header
+      className={`sticky top-0 z-50 font-sans shadow-xs transition-transform duration-300 ease-out will-change-transform ${
+        shouldHideHeader ? '-translate-y-full' : 'translate-y-0'
+      }`}
+    >
       {/* ================================================================ */}
       {/* TIER 1: WHITE UTILITY HEADER (Brand Left | Whole Service & Search)*/}
       {/* ================================================================ */}
