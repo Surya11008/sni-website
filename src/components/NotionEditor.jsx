@@ -13,6 +13,7 @@ import {
 } from '@blocknote/react';
 import SniFontPickerButton from './notion/SniFontPickerButton';
 import SniFontSizePickerButton from './notion/SniFontSizePickerButton';
+import SniColorPickerButton from './notion/SniColorPickerButton';
 import {
   BlockNoteSchema,
   filterSuggestionItems,
@@ -688,7 +689,40 @@ const createSniFontSizeStyle = createReactStyleSpec(
   }
 );
 
-// Full BlockNote Schema supporting default Notion blocks + Multi-Column Drag + SNI Resizable Embeds/Bookmarks/Callouts/Mentions + Font & Size Styles
+// Custom inline text color & background highlight style specs (80+ palette + custom hex + eyedropper)
+const createSniTextColorStyle = createReactStyleSpec(
+  {
+    type: 'sniTextColor',
+    propSchema: 'string',
+  },
+  {
+    render: (props) => (
+      <span
+        data-sni-text-color={props.value}
+        style={{ color: props.value }}
+        ref={props.contentRef}
+      />
+    ),
+  }
+);
+
+const createSniBgColorStyle = createReactStyleSpec(
+  {
+    type: 'sniBgColor',
+    propSchema: 'string',
+  },
+  {
+    render: (props) => (
+      <span
+        data-sni-bg-color={props.value}
+        style={{ backgroundColor: props.value, borderRadius: '3px', padding: '0 2px' }}
+        ref={props.contentRef}
+      />
+    ),
+  }
+);
+
+// Full BlockNote Schema supporting default Notion blocks + Multi-Column Drag + SNI Resizable Embeds/Bookmarks/Callouts/Mentions + Font, Size & Color Styles
 const sniSchema = withMultiColumn(
   BlockNoteSchema.create().extend({
     blockSpecs: {
@@ -702,6 +736,8 @@ const sniSchema = withMultiColumn(
     styleSpecs: {
       sniFont: createSniFontStyle,
       sniFontSize: createSniFontSizeStyle,
+      sniTextColor: createSniTextColorStyle,
+      sniBgColor: createSniBgColorStyle,
     },
   })
 );
@@ -1515,6 +1551,14 @@ const NotionEditor = forwardRef(function NotionEditor(
       items.splice(rightIdx + 1, 0, justifyBtn);
     } else {
       items.push(justifyBtn);
+    }
+    // Replace limited 10-color BlockNote ColorStyleButton with 80+ Google Docs-style color palette
+    const colorIdx = items.findIndex((el) => el?.key === 'colorStyleButton');
+    const customColorBtn = <SniColorPickerButton key="sniColorPickerButton" />;
+    if (colorIdx >= 0) {
+      items.splice(colorIdx, 1, customColorBtn);
+    } else {
+      items.push(customColorBtn);
     }
     return (
       <FormattingToolbar>
