@@ -102,10 +102,25 @@ export default function ContentDetailPage() {
   const { currentUser, userProfile } = useAuth();
   const { isTelugu, getText, getDesc } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { portalStructure, allAvailablePages, pageContents, announcements } = usePortal();
 
-  const [article, setArticle] = useState(null);
-  const [sourceCollection, setSourceCollection] = useState('page_contents');
-  const [loading, setLoading] = useState(true);
+  const cachedMatch = (() => {
+    if (!contentId) return null;
+    const fromNavState = location.state?.article;
+    if (fromNavState && fromNavState.id === contentId) {
+      return { item: fromNavState, col: 'page_contents' };
+    }
+    const fromPages = (pageContents || []).find((p) => p.id === contentId);
+    if (fromPages) return { item: fromPages, col: 'page_contents' };
+    const fromAnn = (announcements || []).find((a) => a.id === contentId);
+    if (fromAnn) return { item: fromAnn, col: 'announcements' };
+    return null;
+  })();
+
+  const [article, setArticle] = useState(() => cachedMatch?.item || null);
+  const [sourceCollection, setSourceCollection] = useState(() => cachedMatch?.col || 'page_contents');
+  const [loading, setLoading] = useState(() => !cachedMatch?.item);
   const [error, setError] = useState('');
 
   // Comments & Fellowship state
@@ -113,8 +128,6 @@ export default function ContentDetailPage() {
   const [commentText, setCommentText] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
   const [floatingHearts, setFloatingHearts] = useState([]);
-
-  const location = useLocation();
 
   // Admin edit form state - Unified Single Language Input
   const [isEditing, setIsEditing] = useState(() => {
@@ -152,7 +165,6 @@ export default function ContentDetailPage() {
   const [targetPages, setTargetPages] = useState([]);
   const [showMediaAttachments, setShowMediaAttachments] = useState(false);
   const [showMultiPageSelect, setShowMultiPageSelect] = useState(false);
-  const { portalStructure, allAvailablePages, pageContents } = usePortal();
   const [showEmbedDrawer, setShowEmbedDrawer] = useState(false);
   const viewIncrementedForIdRef = useRef(null);
   const isEditingRef = useRef(isEditing);
@@ -162,10 +174,20 @@ export default function ContentDetailPage() {
 
   const isAdmin = isAdminAccount(currentUser, userProfile);
 
-  // Subscribe to article in real-time by ID (page_contents with live announcements fallback)
+  // Subscribe to article in real-time by ID (instant 0ms render from cached PortalContext first!)
   useEffect(() => {
     if (!contentId) return;
-    setLoading(true);
+    const instantPage = (pageContents || []).find((p) => p.id === contentId);
+    const instantAnn = !instantPage ? (announcements || []).find((a) => a.id === contentId) : null;
+    const instantItem = instantPage || instantAnn || (location.state?.article?.id === contentId ? location.state.article : null);
+
+    if (instantItem) {
+      setArticle((prev) => (prev && prev.id === contentId ? prev : instantItem));
+      setSourceCollection(instantAnn ? 'announcements' : 'page_contents');
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError('');
 
     let unsubAnnouncement = null;
