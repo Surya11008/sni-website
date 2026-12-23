@@ -869,7 +869,9 @@ const NotionEditor = forwardRef(function NotionEditor(
     }
     if (!onChange) return;
     try {
-      const html = await targetEd.blocksToHTMLLossy(targetEd.topLevelBlocks);
+      const html = typeof targetEd.blocksToFullHTML === 'function'
+        ? await targetEd.blocksToFullHTML(targetEd.topLevelBlocks)
+        : await targetEd.blocksToHTMLLossy(targetEd.topLevelBlocks);
       const cleaned = cleanObjectReplacementChars(html);
       onChange(cleaned);
     } catch (e) {
@@ -1124,7 +1126,9 @@ const NotionEditor = forwardRef(function NotionEditor(
           }
 
           if (action === 'downloadHtml') {
-            const html = await ed.blocksToHTMLLossy(topBlocks);
+            const html = typeof ed.blocksToFullHTML === 'function'
+              ? await ed.blocksToFullHTML(topBlocks)
+              : await ed.blocksToHTMLLossy(topBlocks);
             const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -1169,7 +1173,9 @@ const NotionEditor = forwardRef(function NotionEditor(
         const ed = editorRef.current;
         if (!ed) return '';
         if (isEditorDocEmpty(ed.topLevelBlocks)) return '';
-        const html = await ed.blocksToHTMLLossy(ed.topLevelBlocks);
+        const html = typeof ed.blocksToFullHTML === 'function'
+          ? await ed.blocksToFullHTML(ed.topLevelBlocks)
+          : await ed.blocksToHTMLLossy(ed.topLevelBlocks);
         return cleanObjectReplacementChars(html || '');
       },
     }),
@@ -1460,7 +1466,9 @@ const NotionEditor = forwardRef(function NotionEditor(
     if (!emptyNow) setDismissedTemplates(true);
     if (!onChange) return;
     try {
-      const html = await editor.blocksToHTMLLossy(editor.topLevelBlocks);
+      const html = typeof editor.blocksToFullHTML === 'function'
+        ? await editor.blocksToFullHTML(editor.topLevelBlocks)
+        : await editor.blocksToHTMLLossy(editor.topLevelBlocks);
       const cleaned = cleanObjectReplacementChars(html);
       onChange(cleaned);
     } catch (e) {

@@ -2,6 +2,7 @@ import { useEffect, useId } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { NotionLinkPreview, NotionEmbed, getEmbedInfo } from './notion';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
+import { TELUGU_FONTS_CATALOG, loadTeluguGoogleFont } from '../utils/teluguFonts';
 
 /**
  * RichContentRenderer
@@ -33,6 +34,33 @@ export default function RichContentRenderer({
       loadGoogleFont(activeFont);
     }
   }, [activeFont]);
+
+  // Auto-load any inline Google Fonts ([data-sni-font] or style="font-family:...") used inside the post
+  useEffect(() => {
+    if (!content || typeof document === 'undefined') return;
+    const foundFonts = new Set();
+    const attrRe = /data-sni-font=["']([^"']+)["']/gi;
+    let m;
+    while ((m = attrRe.exec(content)) !== null) {
+      if (m[1]) foundFonts.add(m[1].trim());
+    }
+    const styleRe = /font-family\s*:\s*([^;}"']+)/gi;
+    while ((m = styleRe.exec(content)) !== null) {
+      const first = (m[1] || '').split(',')[0].replace(/['"]/g, '').trim();
+      if (first) foundFonts.add(first);
+    }
+    foundFonts.forEach((fontName) => {
+      const key = fontName.toLowerCase();
+      const teluguMatch = TELUGU_FONTS_CATALOG.find(
+        (f) => f.cssFamily.toLowerCase() === key || f.name.toLowerCase() === key
+      );
+      if (teluguMatch && teluguMatch.google) {
+        loadTeluguGoogleFont(teluguMatch);
+      } else {
+        loadGoogleFont(fontName);
+      }
+    });
+  }, [content]);
 
   if (!content) return null;
 
@@ -298,6 +326,69 @@ export default function RichContentRenderer({
           #${rendererId} .rich-html-chunk div,
           #${rendererId} .rich-html-chunk p {
             margin: 0;
+          }
+          #${rendererId} .rich-html-chunk p:empty,
+          #${rendererId} .rich-html-chunk .bn-inline-content:empty {
+            min-height: 1.45em;
+          }
+          #${rendererId} .rich-html-chunk .bn-block-outer {
+            margin: 0.15em 0;
+          }
+          #${rendererId} .rich-html-chunk .bn-block-content {
+            padding: 2px 0;
+          }
+          /* Preserve exact BlockNote text alignments */
+          #${rendererId} .rich-html-chunk [data-text-alignment="left"] { text-align: left; }
+          #${rendererId} .rich-html-chunk [data-text-alignment="center"] { text-align: center; }
+          #${rendererId} .rich-html-chunk [data-text-alignment="right"] { text-align: right; }
+          #${rendererId} .rich-html-chunk [data-text-alignment="justify"] { text-align: justify; }
+          /* Preserve exact BlockNote background highlight colors (full-width bars) */
+          #${rendererId} .rich-html-chunk [data-background-color] {
+            border-radius: 4px;
+            padding: 3px 8px;
+          }
+          #${rendererId} .rich-html-chunk [data-background-color="gray"] { background-color: #ebeced; }
+          #${rendererId} .rich-html-chunk [data-background-color="brown"] { background-color: #e9e5e3; }
+          #${rendererId} .rich-html-chunk [data-background-color="red"] { background-color: #fbe4e4; }
+          #${rendererId} .rich-html-chunk [data-background-color="orange"] { background-color: #faebdd; }
+          #${rendererId} .rich-html-chunk [data-background-color="yellow"] { background-color: #fbf3db; }
+          #${rendererId} .rich-html-chunk [data-background-color="green"] { background-color: #ddedea; }
+          #${rendererId} .rich-html-chunk [data-background-color="blue"] { background-color: #ddebf1; }
+          #${rendererId} .rich-html-chunk [data-background-color="purple"] { background-color: #eae4f2; }
+          #${rendererId} .rich-html-chunk [data-background-color="pink"] { background-color: #f4dfeb; }
+          /* Preserve exact BlockNote text colors */
+          #${rendererId} .rich-html-chunk [data-text-color="gray"] { color: #787774; }
+          #${rendererId} .rich-html-chunk [data-text-color="brown"] { color: #9f6b53; }
+          #${rendererId} .rich-html-chunk [data-text-color="red"] { color: #d44c47; }
+          #${rendererId} .rich-html-chunk [data-text-color="orange"] { color: #d9730d; }
+          #${rendererId} .rich-html-chunk [data-text-color="yellow"] { color: #cb912f; }
+          #${rendererId} .rich-html-chunk [data-text-color="green"] { color: #448361; }
+          #${rendererId} .rich-html-chunk [data-text-color="blue"] { color: #337ea9; }
+          #${rendererId} .rich-html-chunk [data-text-color="purple"] { color: #9065b0; }
+          #${rendererId} .rich-html-chunk [data-text-color="pink"] { color: #c14c8a; }
+          /* Ensure inline fonts & colors from editor always win via their inline style attributes */
+          /* Checkbox / To-do list items saved from BlockNote */
+          #${rendererId} .rich-html-chunk [data-content-type="checkListItem"] {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+          }
+          #${rendererId} .rich-html-chunk [data-content-type="checkListItem"] input[type="checkbox"] {
+            margin-top: 0.3rem;
+            accent-color: #0F294A;
+          }
+          /* Preserve BlockNote horizontal rules */
+          #${rendererId} .rich-html-chunk hr {
+            border: 0;
+            border-top: 1px solid #cbd5e1;
+            margin: 1rem 0;
+          }
+          /* Preserve multi-column layout spacing when nested */
+          #${rendererId} .rich-html-chunk .bn-block-group {
+            margin: 0;
+          }
+          #${rendererId} .rich-html-chunk .bn-block-group .bn-block-group {
+            padding-left: 1.5rem;
           }
           #${rendererId} .rich-html-chunk u {
             text-decoration: underline;
