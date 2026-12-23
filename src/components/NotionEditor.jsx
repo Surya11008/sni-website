@@ -1458,6 +1458,45 @@ const NotionEditor = forwardRef(function NotionEditor(
     loadContent();
   }, [editor, initialContent, ready]);
 
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 900 : false
+  );
+  const [hasTextSelection, setHasTextSelection] = useState(false);
+
+  useEffect(() => {
+    const onResize = () => setIsMobileViewport(window.innerWidth <= 900);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!editable) return undefined;
+    const onSelChange = () => {
+      try {
+        const sel = window.getSelection?.();
+        const text = sel ? String(sel.toString() || '').trim() : '';
+        const anchor = sel?.anchorNode;
+        const container = document.getElementById(editorId);
+        const insideEditor = Boolean(container && anchor && container.contains(anchor));
+        setHasTextSelection(Boolean(insideEditor && text.length > 0));
+      } catch {
+        setHasTextSelection(false);
+      }
+    };
+    document.addEventListener('selectionchange', onSelChange);
+    return () => document.removeEventListener('selectionchange', onSelChange);
+  }, [editable, editorId]);
+
+  const renderFormattingToolbar = useCallback(
+    () => (
+      <FormattingToolbar>
+        {getFormattingToolbarItems()}
+        <SniFontPickerButton />
+      </FormattingToolbar>
+    ),
+    []
+  );
+
   // Export HTML & track empty state for template helper
   const handleChange = async () => {
     if (!editor) return;
@@ -1634,6 +1673,39 @@ const NotionEditor = forwardRef(function NotionEditor(
         #${editorId} .ProseMirror h1 { font-size: calc(${activeFontSize} * 1.95) !important; font-weight: 800; color: #071B3B; }
         #${editorId} .ProseMirror h2 { font-size: calc(${activeFontSize} * 1.45) !important; font-weight: 800; color: #071B3B; }
         #${editorId} .ProseMirror h3 { font-size: calc(${activeFontSize} * 1.2) !important; font-weight: 700; color: #071B3B; }
+
+        /* Always keep BlockNote formatting toolbar scrollable & visible on phones/tablets */
+        .bn-formatting-toolbar {
+          max-width: calc(100vw - 16px) !important;
+          overflow-x: auto !important;
+          overflow-y: visible !important;
+          -webkit-overflow-scrolling: touch;
+          scrollbar-width: none;
+        }
+        .bn-formatting-toolbar::-webkit-scrollbar {
+          display: none;
+        }
+        .sni-mobile-sel-toolbar {
+          position: fixed;
+          left: 8px;
+          right: 8px;
+          bottom: 12px;
+          z-index: 9998;
+          display: flex;
+          justify-content: center;
+          pointer-events: none;
+        }
+        .sni-mobile-sel-toolbar > .bn-toolbar {
+          pointer-events: auto;
+          max-width: 100% !important;
+          overflow-x: auto !important;
+          flex-wrap: nowrap !important;
+          box-shadow: 0 12px 32px rgba(15, 41, 74, 0.22) !important;
+          border: 1px solid #cbd5e1 !important;
+          border-radius: 14px !important;
+          background: rgba(255, 255, 255, 0.98) !important;
+          backdrop-filter: blur(8px);
+        }
 
         /* Full-width responsive surface & side-by-side multi-column support */
         #${editorId},
@@ -2388,14 +2460,12 @@ const NotionEditor = forwardRef(function NotionEditor(
           formattingToolbar={false}
           theme="light"
         >
-          <FormattingToolbarController
-            formattingToolbar={() => (
-              <FormattingToolbar>
-                {getFormattingToolbarItems()}
-                <SniFontPickerButton />
-              </FormattingToolbar>
-            )}
-          />
+          <FormattingToolbarController formattingToolbar={renderFormattingToolbar} />
+          {isMobileViewport && hasTextSelection && (
+            <div className="sni-mobile-sel-toolbar">
+              {renderFormattingToolbar()}
+            </div>
+          )}
           <SuggestionMenuController
             triggerCharacter="/"
             getItems={async (query) =>
