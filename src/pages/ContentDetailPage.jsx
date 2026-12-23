@@ -823,36 +823,8 @@ export default function ContentDetailPage() {
     };
   }, [article, getText, getDesc]);
 
-  if (loading) {
-    return (
-      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-500">
-        <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />
-        <p className="text-xs uppercase tracking-wider font-semibold">Loading content page...</p>
-      </div>
-    );
-  }
-
-  if (error || !article) {
-    return (
-      <div className="min-h-[60vh] max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
-        <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
-          <AlertCircle className="w-8 h-8" />
-        </div>
-        <h2 className="text-xl font-bold text-slate-900">Content Not Found</h2>
-        <p className="text-xs text-slate-600">{error || 'This article may have been moved or removed.'}</p>
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider shadow-xs transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Return to Welcome</span>
-        </Link>
-      </div>
-    );
-  }
-
-  const articleTitle = getText(article, 'title');
-  const articleDesc = getDesc(article);
+  const articleTitle = article ? getText(article, 'title') : '';
+  const articleDesc = article ? getDesc(article) : '';
 
   // Clear cached base font sizes FIRST when switching articles or content changes
   useEffect(() => {
@@ -871,6 +843,7 @@ export default function ContentDetailPage() {
   // True reflow text-zoom: scales computed font-size & px line-height on text nodes inside <article>
   // so zooming out shifts words onto fewer lines across the full width (never CSS transform: scale).
   useEffect(() => {
+    if (loading || !article) return;
     const container = articleRef.current;
     if (!container) return;
 
@@ -917,10 +890,11 @@ export default function ContentDetailPage() {
     };
 
     textEls.forEach(applyScale);
-  }, [textZoom, contentId, articleDesc, loading]);
+  }, [textZoom, contentId, articleDesc, loading, article]);
 
   // Pinch-to-zoom (two fingers) & PC Ctrl+Mouse Wheel zoom on article text
   useEffect(() => {
+    if (loading || !article) return undefined;
     const container = articleRef.current;
     if (!container) return undefined;
 
@@ -971,7 +945,35 @@ export default function ContentDetailPage() {
       container.removeEventListener('touchcancel', onTouchEnd);
       container.removeEventListener('wheel', onWheel);
     };
-  }, [loading, article?.id]);
+  }, [loading, article]);
+
+  if (loading) {
+    return (
+      <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-500">
+        <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />
+        <p className="text-xs uppercase tracking-wider font-semibold">Loading content page...</p>
+      </div>
+    );
+  }
+
+  if (error || !article) {
+    return (
+      <div className="min-h-[60vh] max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
+        <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
+          <AlertCircle className="w-8 h-8" />
+        </div>
+        <h2 className="text-xl font-bold text-slate-900">Content Not Found</h2>
+        <p className="text-xs text-slate-600">{error || 'This article may have been moved or removed.'}</p>
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold text-xs uppercase tracking-wider shadow-xs transition"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Return to Welcome</span>
+        </Link>
+      </div>
+    );
+  }
 
   const shareUrl = (() => {
     if (typeof window === 'undefined') return 'https://sni.org.in/';
