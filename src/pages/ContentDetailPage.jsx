@@ -611,44 +611,41 @@ export default function ContentDetailPage() {
       : likedByList.length;
 
   const handleToggleLike = async () => {
-    if (!currentUser) {
-      window.location.href = '/signin';
-      return;
-    }
-    const currentlyLiked = isLiked;
-    const newLikedBy = currentlyLiked
-      ? likedByList.filter((k) => k !== userKey)
-      : [...likedByList, userKey];
-    const newCount = newLikedBy.length;
+    const newCount = likesCount + 1;
+    const newLikedBy =
+      userKey && !likedByList.includes(userKey)
+        ? [...likedByList, userKey]
+        : likedByList;
 
-    // Optimistic UI state update
+    // Optimistic unlimited increment UI update
     setArticle((prev) => ({
       ...prev,
       likedBy: newLikedBy,
-      likesCount: newCount,
+      likesCount: (typeof prev?.likesCount === 'number' ? prev.likesCount : likedByList.length) + 1,
     }));
 
-    // Trigger floating hearts animation when liked
-    if (!currentlyLiked) {
-      const newHearts = Array.from({ length: 6 }, (_, i) => ({
-        id: `${Date.now()}-${i}`,
-        x: (Math.random() - 0.5) * 50,
-        delay: i * 0.08,
-      }));
-      setFloatingHearts((prev) => [...prev, ...newHearts]);
-      setTimeout(() => {
-        setFloatingHearts((prev) => prev.filter((h) => !newHearts.some((nh) => nh.id === h.id)));
-      }, 1200);
-    }
+    // Trigger floating hearts burst animation on EVERY click
+    const newHearts = Array.from({ length: 4 }, (_, i) => ({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${i}`,
+      x: (Math.random() - 0.5) * 56,
+      delay: i * 0.05,
+    }));
+    setFloatingHearts((prev) => [...prev.slice(-24), ...newHearts]);
+    setTimeout(() => {
+      setFloatingHearts((prev) => prev.filter((h) => !newHearts.some((nh) => nh.id === h.id)));
+    }, 1200);
 
     try {
       const docRef = doc(db, sourceCollection, contentId);
-      await updateDoc(docRef, {
-        likedBy: currentlyLiked ? arrayRemove(userKey) : arrayUnion(userKey),
-        likesCount: newCount,
-      });
+      const payload = {
+        likesCount: increment(1),
+      };
+      if (userKey) {
+        payload.likedBy = arrayUnion(userKey);
+      }
+      await updateDoc(docRef, payload);
     } catch (err) {
-      console.warn('Could not sync like to server:', err);
+      console.warn('Could not sync heart to server (keeping optimistic count):', err, newCount);
     }
   };
 
