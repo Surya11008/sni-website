@@ -209,6 +209,20 @@ export default function ContentDetailPage() {
 
   const isAdmin = isAdminAccount(currentUser, userProfile);
 
+  // Prefetch the heavy editor chunk in the background for admins so clicking "Edit" opens instantly (0ms)
+  useEffect(() => {
+    if (!isAdmin) return undefined;
+    const prefetch = () => {
+      import('../components/WorshipPostEditor').catch(() => {});
+    };
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(prefetch, { timeout: 1500 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const t = setTimeout(prefetch, 800);
+    return () => clearTimeout(t);
+  }, [isAdmin]);
+
   // Always scroll to top when opening a different article (e.g. from Related posts)
   useEffect(() => {
     try {
@@ -1246,7 +1260,14 @@ export default function ContentDetailPage() {
 
         {/* WORSHIP-STYLE POST EDITOR (Matches worship.sni.org.in) */}
         {isAdmin && isEditing && (
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
+                <Loader2 className="w-8 h-8 animate-spin text-[#0F294A]" />
+                <p className="text-sm font-bold text-[#0F294A]">Opening editor...</p>
+              </div>
+            }
+          >
             <WorshipPostEditorModal
               key={article?.id || "edit-post"}
               open={isEditing}
