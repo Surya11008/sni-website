@@ -6,6 +6,7 @@ import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal, applyOrdering } from '../context/PortalContext';
 import { useLongPressReorder } from '../hooks/useLongPressReorder';
+import useAutoHideOnScroll from '../hooks/useAutoHideOnScroll';
 import AddSubpageModal from './common/AddSubpageModal';
 import PortalIcon from './PortalIcon';
 
@@ -204,6 +205,7 @@ export default function WATVSubNav({
   } = usePortal();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const scrollHidden = useAutoHideOnScroll({ threshold: 10, topOffset: 48 });
   // Navigate via React Router so PortalContext real-time onSnapshot listeners stay live seamlessly
   const handleItemClick = (e, url) => {
     e.preventDefault();
@@ -305,7 +307,11 @@ export default function WATVSubNav({
   }
 
   return (
-    <div className={`bg-white border-b border-slate-200 sticky top-[44px] xl:top-[88px] z-30 font-sans ${className}`}>
+    <div
+      className={`bg-white border-b border-slate-200 sticky top-[44px] xl:top-[88px] z-30 font-sans transition-transform duration-300 ease-out will-change-transform ${
+        scrollHidden ? '-translate-y-[240%] pointer-events-none' : 'translate-y-0'
+      } ${className}`}
+    >
       {/* ════════════════════════════════════════════════════════════════════
           TIER 1: Root / Parent Pages Bar
           ════════════════════════════════════════════════════════════════════ */}

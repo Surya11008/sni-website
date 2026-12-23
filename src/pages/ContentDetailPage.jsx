@@ -73,6 +73,7 @@ class EditorErrorBoundary extends React.Component {
 }
 import { NotionCover, NotionToolbar, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer, getEmbedInfo } from '../components/notion';
 import WATVSubNav from '../components/WATVSubNav';
+import useAutoHideOnScroll from '../hooks/useAutoHideOnScroll';
 import { formatSlugToTitle } from '../config/portalStructure';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import {
@@ -207,6 +208,7 @@ export default function ContentDetailPage() {
   const [updatingRelated, setUpdatingRelated] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioDuration, setAudioDuration] = useState('');
+  const scrollHidden = useAutoHideOnScroll({ threshold: 10, topOffset: 48 });
 
   // Reader text zoom (reflows paragraphs across full width — buttons, pinch, Ctrl+wheel)
   const [textZoom, setTextZoom] = useState(() => {
@@ -1159,7 +1161,11 @@ export default function ContentDetailPage() {
         }
       >
         {/* Audio Bar, Text Zoom & Share Tool */}
-        <div className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-white/95 backdrop-blur-sm flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 text-xs text-slate-600">
+        <div
+          className={`sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-white/95 backdrop-blur-sm flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 text-xs text-slate-600 transition-all duration-300 ease-out will-change-transform ${
+            scrollHidden ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
+          }`}
+        >
           <div className="flex items-center gap-3">
             {article.audioUrl ? (
               <div className="flex items-center gap-2">
