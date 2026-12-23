@@ -136,6 +136,48 @@ export default function NotionEmbed({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [detectedRatioState, setDetectedRatioState] = useState({ url: '', ratio: '' });
+  const heightStorageKey = url ? `sni_embed_h_${url.slice(0, 120)}` : '';
+  const [customHeight, setCustomHeight] = useState(() => {
+    try {
+      if (!heightStorageKey || typeof window === 'undefined') return null;
+      const saved = Number(window.localStorage.getItem(heightStorageKey));
+      return Number.isFinite(saved) && saved >= 200 ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isResizing, setIsResizing] = useState(false);
+  const activeHeight = customHeight || height;
+
+  const startVerticalResize = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startY = e.clientY;
+    const startH = activeHeight;
+    setIsResizing(true);
+
+    const onMove = (ev) => {
+      const delta = ev.clientY - startY;
+      const nextH = Math.max(200, Math.round(startH + delta));
+      setCustomHeight(nextH);
+      try {
+        if (heightStorageKey) window.localStorage.setItem(heightStorageKey, String(nextH));
+      } catch {
+        // ignore quota errors
+      }
+    };
+
+    const onUp = () => {
+      setIsResizing(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
   const detectedRatio = detectedRatioState.url === url ? detectedRatioState.ratio : '';
   const sizedStyle = customWidth ? { width: customWidth, maxWidth: '100%' } : undefined;
   const alignClass =
@@ -323,15 +365,33 @@ export default function NotionEmbed({
         </div>
 
         {/* Embedded Viewer */}
-        <div className={`w-full ${isFullscreen ? 'flex-1' : ''}`} style={{ height: isFullscreen ? '100%' : `${height}px` }}>
+        <div
+          className={`w-full ${isFullscreen ? 'flex-1' : ''}`}
+          style={{ height: isFullscreen ? '100%' : `${activeHeight}px` }}
+        >
           <iframe
             key={reloadKey}
             src={info.embedUrl}
             title={title}
             className="w-full h-full border-0"
+            style={isResizing ? { pointerEvents: 'none' } : undefined}
             allowFullScreen
           />
         </div>
+        {!isFullscreen && (
+          <div
+            onPointerDown={startVerticalResize}
+            role="separator"
+            aria-orientation="horizontal"
+            title="Drag down/up to resize height"
+            className="group h-4 w-full bg-slate-100 hover:bg-amber-50 border-t border-slate-200 flex items-center justify-center cursor-ns-resize select-none touch-none transition"
+          >
+            <span className="w-14 h-1 rounded-full bg-slate-300 group-hover:bg-[#C59B27] transition" />
+            {isResizing && (
+              <span className="ml-2 text-[10px] font-bold text-[#0F294A]">{activeHeight}px</span>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -385,9 +445,11 @@ export default function NotionEmbed({
         style={
           isFullscreen
             ? { height: '100%' }
+            : customHeight
+            ? { height: `${customHeight}px` }
             : propAspectRatio
             ? { aspectRatio: propAspectRatio }
-            : { height: `${height}px` }
+            : { height: `${activeHeight}px` }
         }
       >
         <iframe
@@ -395,10 +457,25 @@ export default function NotionEmbed({
           src={info.embedUrl}
           title={title}
           className="w-full h-full border-0"
+          style={isResizing ? { pointerEvents: 'none' } : undefined}
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
           allowFullScreen
         />
       </div>
+      {!isFullscreen && (
+        <div
+          onPointerDown={startVerticalResize}
+          role="separator"
+          aria-orientation="horizontal"
+          title="Drag down/up to resize height"
+          className="group h-4 w-full bg-slate-100 hover:bg-amber-50 border-t border-slate-200 flex items-center justify-center cursor-ns-resize select-none touch-none transition"
+        >
+          <span className="w-14 h-1 rounded-full bg-slate-300 group-hover:bg-[#C59B27] transition" />
+          {isResizing && (
+            <span className="ml-2 text-[10px] font-bold text-[#0F294A]">{activeHeight}px</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
