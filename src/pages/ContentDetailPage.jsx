@@ -924,14 +924,19 @@ export default function ContentDetailPage() {
     if (!container) return;
 
     const SKIP_TAGS = new Set(['IFRAME', 'VIDEO', 'AUDIO', 'SVG', 'PATH', 'CANVAS', 'IMG', 'SCRIPT', 'STYLE', 'BUTTON']);
-    const textEls = container.querySelectorAll(
-      'p, span, div, li, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, td, th, a, strong, em, b, i, u, mark, code, pre, small, sup, sub, font, label'
-    );
+    const textEls = Array.from(
+      container.querySelectorAll(
+        'p, span, div, li, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, td, th, a, strong, em, b, i, u, mark, code, pre, small, sup, sub, font, label'
+      )
+    ).filter((el) => el && !SKIP_TAGS.has(el.tagName) && !el.closest('iframe, [data-sni-embed]'));
 
-    const applyScale = (el) => {
-      if (!el || SKIP_TAGS.has(el.tagName)) return;
-      if (el.closest('iframe, [data-sni-embed]')) return;
+    // Disable mobile browser font boosting so all paragraphs scale identically
+    container.style.webkitTextSizeAdjust = '100%';
+    container.style.textSizeAdjust = '100%';
 
+    // PASS 1 (READ ONLY — before ANY style writes!)
+    // Prevents parent->child fontSize compounding where child reads parent's already-mutated size.
+    textEls.forEach((el) => {
       if (!el.dataset.sniBaseFs) {
         const cs = window.getComputedStyle(el);
         const fs = parseFloat(cs.fontSize);
@@ -943,31 +948,36 @@ export default function ContentDetailPage() {
           el.dataset.sniOrigLh = el.style.lineHeight || '';
         }
       }
+    });
 
-      const baseFs = parseFloat(el.dataset.sniBaseFs || '');
-      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const isReset = Math.abs(textZoom - 1) < 0.005;
+    const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 768;
 
-      if (Math.abs(textZoom - 1) < 0.005) {
+    // PASS 2 (WRITE — uniform proportional scale from immutable original baseFs)
+    textEls.forEach((el) => {
+      el.style.webkitTextSizeAdjust = '100%';
+      el.style.textSizeAdjust = '100%';
+
+      if (isReset) {
         if (el.dataset.sniOrigFs !== undefined) el.style.fontSize = el.dataset.sniOrigFs;
         if (el.dataset.sniOrigLh !== undefined) el.style.lineHeight = el.dataset.sniOrigLh;
-      } else {
-        if (Number.isFinite(baseFs) && baseFs > 0) {
-          // On narrow phone screens, keep text scaling crisp and prevent excessive blow-up
-          const maxPx = isNarrow ? 34 : 72;
-          const nextPx = Math.min(maxPx, Math.max(8, baseFs * textZoom));
-          el.style.fontSize = `${nextPx.toFixed(2)}px`;
-        }
-        // Use clean unitless line-height (never multiply computed px across nested elements)
-        const isHeading = /^H[1-6]$/.test(el.tagName);
-        if (isHeading) {
-          el.style.lineHeight = '1.25';
-        } else {
-          el.style.lineHeight = isNarrow ? (textZoom > 1.15 ? '1.35' : '1.45') : textZoom > 1.2 ? '1.42' : '1.58';
-        }
+        return;
       }
-    };
 
-    textEls.forEach(applyScale);
+      const baseFs = parseFloat(el.dataset.sniBaseFs || '');
+      if (Number.isFinite(baseFs) && baseFs > 0) {
+        const nextPx = Math.min(84, Math.max(8, baseFs * textZoom));
+        el.style.fontSize = `${nextPx.toFixed(2)}px`;
+      }
+
+      // Uniform unitless line-height so every paragraph keeps balanced spacing
+      const isHeading = /^H[1-6]$/.test(el.tagName);
+      if (isHeading) {
+        el.style.lineHeight = '1.25';
+      } else {
+        el.style.lineHeight = isNarrow ? (textZoom > 1.15 ? '1.38' : '1.48') : textZoom > 1.2 ? '1.42' : '1.58';
+      }
+    });
   }, [textZoom, contentId, articleDesc, loading, article]);
 
   // Pinch-to-zoom (two fingers) & PC Ctrl+Mouse Wheel zoom on article text
