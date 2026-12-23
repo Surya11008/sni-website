@@ -56,8 +56,17 @@ const LOCAL_STORAGE_KEY = 'sni_custom_google_fonts';
 // 3. Load font dynamically via Google Fonts <link>
 export function loadGoogleFont(fontName) {
   if (!fontName || typeof fontName !== 'string') return;
-  const cleanName = fontName.trim().replace(/['"]/g, '');
-  if (!cleanName || cleanName === 'Inter' || cleanName === 'sans-serif' || cleanName === 'inherit') {
+  const cleanName = fontName
+    .replace(/&quot;|&#34;|&#x22;|&apos;|&#39;/gi, '')
+    .trim()
+    .replace(/['"]/g, '');
+  if (
+    !cleanName ||
+    !/^[a-zA-Z0-9\s-]+$/.test(cleanName) ||
+    cleanName === 'Inter' ||
+    cleanName === 'sans-serif' ||
+    cleanName === 'inherit'
+  ) {
     return;
   }
 

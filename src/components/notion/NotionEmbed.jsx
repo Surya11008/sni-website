@@ -218,6 +218,7 @@ export default function NotionEmbed({
     }
   };
 
+  const sizedStyle = customWidth ? { width: customWidth, maxWidth: '100%' } : undefined;
   const frameBoxStyle = isFullscreen
     ? undefined
     : resizedWidth
@@ -279,7 +280,6 @@ export default function NotionEmbed({
     </>
   );
   const detectedRatio = detectedRatioState.url === url ? detectedRatioState.ratio : '';
-  const sizedStyle = customWidth ? { width: customWidth, maxWidth: '100%' } : undefined;
   const alignClass =
     align === 'left' ? 'mr-auto ml-0' : align === 'right' ? 'ml-auto mr-0' : 'mx-auto';
 

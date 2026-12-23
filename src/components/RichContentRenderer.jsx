@@ -46,8 +46,12 @@ export default function RichContentRenderer({
     }
     const styleRe = /font-family\s*:\s*([^;}"']+)/gi;
     while ((m = styleRe.exec(content)) !== null) {
-      const first = (m[1] || '').split(',')[0].replace(/['"]/g, '').trim();
-      if (first) foundFonts.add(first);
+      const first = (m[1] || '')
+        .replace(/&quot;|&#34;|&#x22;|&apos;|&#39;/gi, '')
+        .split(',')[0]
+        .replace(/['"]/g, '')
+        .trim();
+      if (first && /^[a-zA-Z0-9\s-]+$/.test(first)) foundFonts.add(first);
     }
     foundFonts.forEach((fontName) => {
       const key = fontName.toLowerCase();
