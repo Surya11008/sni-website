@@ -20,6 +20,7 @@ import PortalIcon from '../components/PortalIcon';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
+import GalleryAlbumsRoom from '../components/GalleryAlbumsRoom';
 import { NotionCover, NotionToolbar, NotionEditor, NotionEmpty, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer } from '../components/notion';
 import AllEmojisPicker from '../components/common/AllEmojisPicker';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
@@ -1235,6 +1236,8 @@ export default function DynamicPage() {
               </button>
             </div>
           </article>
+        ) : (pageSlug || '').toLowerCase() === 'gallery' ? (
+          <GalleryAlbumsRoom />
         ) : loading ? (
           /* Loading Skeleton */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

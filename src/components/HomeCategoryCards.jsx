@@ -451,7 +451,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
             {isTelugu ? 'తాజా అప్‌డేట్స్' : 'Recent Updates'}
           </h2>
           <Link
-            to="/category/worship"
+            to="/page/home/new-updates"
             className="text-xs font-semibold text-slate-500 hover:text-[#0F294A] transition inline-flex items-center gap-1"
           >
             <span>{isTelugu ? 'అన్నీ చూడండి' : 'More'}</span>
@@ -482,34 +482,6 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                 {card.title}
               </h3>
               <span className="text-[11px] text-slate-400 mt-1.5">{card.date}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* 4-Column Quick Intro Strip Directly Underneath (WATV Exact Pattern) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-10 pt-8 border-t border-slate-100">
-          {introStrip.map((item) => (
-            <div
-              key={item.title}
-              onClick={() => navigate(item.url)}
-              className="group cursor-pointer flex items-start justify-between gap-3"
-            >
-              <div className="space-y-1.5 min-w-0">
-                <h4 className="text-xs font-bold text-slate-900 group-hover:text-[#0F294A]">
-                  {item.title}
-                </h4>
-                <p className="text-xs font-semibold text-slate-800 leading-relaxed line-clamp-2">
-                  {item.desc}
-                </p>
-                <span className="inline-block text-[11px] font-semibold text-slate-500 group-hover:text-[#0F294A] pt-1">
-                  More ›
-                </span>
-              </div>
-              <span
-                className={`px-2 py-1 rounded-md text-[10px] font-extrabold shrink-0 mt-5 ${item.accent}`}
-              >
-                {item.badge}
-              </span>
             </div>
           ))}
         </div>

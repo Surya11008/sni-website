@@ -18,14 +18,68 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
-  Play,
-  Pause,
   ArrowLeft,
   ArrowRight,
   Sparkles,
+  FileText,
 } from 'lucide-react';
 
-const HERO_CACHE_KEY = 'sni_hero_settings_cache_v3';
+const HERO_CACHE_KEY = 'sni_hero_settings_cache_v4';
+
+const SLIDE_TIMING_OPTIONS = [
+  { value: 500, label: '0.5 sec (Ultra Fast)' },
+  { value: 1000, label: '1 sec' },
+  { value: 1500, label: '1.5 sec' },
+  { value: 2000, label: '2 sec' },
+  { value: 3000, label: '3 sec (Fast)' },
+  { value: 4500, label: '4.5 sec (Standard)' },
+  { value: 6000, label: '6 sec (Relaxed)' },
+  { value: 8000, label: '8 sec (Slow)' },
+  { value: 10000, label: '10 sec' },
+  { value: 15000, label: '15 sec' },
+  { value: 20000, label: '20 sec' },
+  { value: 30000, label: '30 sec' },
+];
+
+const SLIDE_ANIMATION_OPTIONS = [
+  { value: 'fade', label: 'Smooth Fade' },
+  { value: 'slide-left', label: 'Slide Left' },
+  { value: 'slide-right', label: 'Slide Right' },
+  { value: 'slide-up', label: 'Slide Up' },
+  { value: 'slide-down', label: 'Slide Down' },
+  { value: 'zoom-in', label: 'Zoom In' },
+  { value: 'zoom-out', label: 'Zoom Out' },
+  { value: 'ken-burns', label: 'Ken Burns (Slow Zoom)' },
+  { value: 'blur-fade', label: 'Blur Reveal' },
+  { value: 'flip-x', label: '3D Flip Horizontal' },
+  { value: 'flip-y', label: '3D Flip Vertical' },
+  { value: 'rotate-in', label: 'Rotate & Zoom' },
+  { value: 'none', label: 'Instant Cut (None)' },
+];
+
+const TEXT_POSITION_OPTIONS = [
+  { value: 'top-left', label: 'Top Left' },
+  { value: 'top-center', label: 'Top Center' },
+  { value: 'top-right', label: 'Top Right' },
+  { value: 'center-left', label: 'Middle Left' },
+  { value: 'center', label: 'Center' },
+  { value: 'center-right', label: 'Middle Right' },
+  { value: 'bottom-left', label: 'Bottom Left' },
+  { value: 'bottom-center', label: 'Bottom Center' },
+  { value: 'bottom-right', label: 'Bottom Right' },
+];
+
+const TEXT_POSITION_CLASSES = {
+  'top-left': 'top-4 left-4 sm:top-6 sm:left-8 items-start text-left',
+  'top-center': 'top-4 left-1/2 -translate-x-1/2 sm:top-6 items-center text-center',
+  'top-right': 'top-4 right-4 sm:top-6 sm:right-8 items-end text-right',
+  'center-left': 'top-1/2 -translate-y-1/2 left-4 sm:left-8 items-start text-left',
+  center: 'top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 items-center text-center',
+  'center-right': 'top-1/2 -translate-y-1/2 right-4 sm:right-8 items-end text-right',
+  'bottom-left': 'bottom-12 left-4 sm:bottom-14 sm:left-8 items-start text-left',
+  'bottom-center': 'bottom-12 left-1/2 -translate-x-1/2 sm:bottom-14 items-center text-center',
+  'bottom-right': 'bottom-12 right-4 sm:bottom-14 sm:right-8 items-end text-right',
+};
 
 // Explicitly filter out the old church sanctuary photo so it NEVER displays again
 // eslint-disable-next-line react-refresh/only-export-components
@@ -39,7 +93,8 @@ export const isOldChurchPhoto = (url) => {
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const isHeroVideo = (url) => {
+export const isHeroVideo = (url, mimeType = '') => {
+  if (mimeType && String(mimeType).toLowerCase().startsWith('video/')) return true;
   if (!url || typeof url !== 'string') return false;
   const trimmed = url.trim().toLowerCase();
   return (
@@ -48,7 +103,66 @@ export const isHeroVideo = (url) => {
   );
 };
 
-// Crystal-clear Ultra HD default wallpapers (No church pews)
+const isHeroImage = (url, mimeType = '') => {
+  if (mimeType && String(mimeType).toLowerCase().startsWith('image/')) return true;
+  if (!url || typeof url !== 'string') return false;
+  const trimmed = url.trim().toLowerCase();
+  if (trimmed.startsWith('data:image/')) return true;
+  if (isHeroVideo(trimmed, mimeType)) return false;
+  if (/\.(pdf|doc|docx|xls|xlsx|ppt|pptx|zip|rar|txt|csv|mp3|wav|m4a)($|\?)/i.test(trimmed)) {
+    return false;
+  }
+  return true;
+};
+
+const createSlideObject = (raw) => {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const cleanUrl = raw.trim();
+    if (!cleanUrl || isOldChurchPhoto(cleanUrl)) return null;
+    return {
+      url: cleanUrl,
+      mimeType: '',
+      fileName: '',
+      text: '',
+      textPosition: 'bottom-center',
+      duration: null,
+      animation: '',
+    };
+  }
+  if (typeof raw === 'object' && raw.url) {
+    const cleanUrl = String(raw.url).trim();
+    if (!cleanUrl || isOldChurchPhoto(cleanUrl)) return null;
+    return {
+      url: cleanUrl,
+      mimeType: raw.mimeType || '',
+      fileName: raw.fileName || '',
+      text: raw.text || '',
+      textPosition: TEXT_POSITION_CLASSES[raw.textPosition] ? raw.textPosition : 'bottom-center',
+      duration: Number(raw.duration) >= 500 ? Number(raw.duration) : null,
+      animation: raw.animation || '',
+    };
+  }
+  return null;
+};
+
+const normalizeSlidesList = (data) => {
+  if (Array.isArray(data?.slides) && data.slides.length > 0) {
+    const list = data.slides.map(createSlideObject).filter(Boolean);
+    if (list.length > 0) return list;
+  }
+  if (Array.isArray(data?.bgImages) && data.bgImages.length > 0) {
+    const list = data.bgImages.map(createSlideObject).filter(Boolean);
+    if (list.length > 0) return list;
+  }
+  if (data?.bgImageUrl) {
+    const single = createSlideObject(data.bgImageUrl);
+    if (single) return [single];
+  }
+  return [];
+};
+
+// Crystal-clear Ultra HD default wallpapers
 const DEFAULT_HERO_PHOTOS = [
   'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2560&q=95',
   'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=2560&q=95',
@@ -56,20 +170,23 @@ const DEFAULT_HERO_PHOTOS = [
   'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?auto=format&fit=crop&w=2560&q=95',
 ];
 
+const DEFAULT_HERO_SLIDES = DEFAULT_HERO_PHOTOS.map((url) => createSlideObject(url));
+
 const getCachedHeroSettings = () => {
   try {
-    const raw = localStorage.getItem(HERO_CACHE_KEY);
+    const raw =
+      localStorage.getItem(HERO_CACHE_KEY) ||
+      localStorage.getItem('sni_hero_settings_cache_v3');
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed?.bgImages) && parsed.bgImages.length > 0) {
-        const clean = parsed.bgImages.filter((u) => Boolean(u) && !isOldChurchPhoto(u));
-        if (clean.length > 0) {
-          return {
-            bgImages: clean,
-            slideInterval: parsed.slideInterval || 4500,
-            autoSlide: parsed.autoSlide !== false,
-          };
-        }
+      const slides = normalizeSlidesList(parsed);
+      if (slides.length > 0) {
+        return {
+          slides,
+          slideInterval: Number(parsed.slideInterval) >= 500 ? Number(parsed.slideInterval) : 4500,
+          slideAnimation: parsed.slideAnimation || 'fade',
+          autoSlide: parsed.autoSlide !== false,
+        };
       }
     }
   } catch (err) {
@@ -90,15 +207,15 @@ export default function Home() {
     const cached = getCachedHeroSettings();
     if (cached) return cached;
     return {
-      bgImages: DEFAULT_HERO_PHOTOS,
+      slides: DEFAULT_HERO_SLIDES,
       slideInterval: 4500,
+      slideAnimation: 'fade',
       autoSlide: true,
     };
   });
 
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const [isManuallyPaused, setIsManuallyPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const recentUpdates = pageContents || [];
   const totalPublishedCount = recentUpdates.length;
 
@@ -109,12 +226,14 @@ export default function Home() {
     isHeroModalOpenRef.current = isHeroModalOpen;
   }, [isHeroModalOpen]);
   const [heroForm, setHeroForm] = useState(() => ({
-    bgImages: [...heroSettings.bgImages],
+    slides: heroSettings.slides.map((s) => ({ ...s })),
     slideInterval: heroSettings.slideInterval || 4500,
+    slideAnimation: heroSettings.slideAnimation || 'fade',
     autoSlide: heroSettings.autoSlide !== false,
   }));
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
   const [savingHero, setSavingHero] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
 
   // Touch Swipe Ref for Mobile
   const touchStartX = useRef(null);
@@ -127,28 +246,25 @@ export default function Home() {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          let images = [];
-          if (Array.isArray(data.bgImages) && data.bgImages.length > 0) {
-            images = data.bgImages.filter(Boolean);
-          } else if (data.bgImageUrl) {
-            images = [data.bgImageUrl];
-          }
-
-          // Strict filter against old church photo
-          images = images.filter((u) => !isOldChurchPhoto(u));
-
-          if (images.length === 0) images = [...DEFAULT_HERO_PHOTOS];
+          let slides = normalizeSlidesList(data);
+          if (slides.length === 0) slides = DEFAULT_HERO_SLIDES.map((s) => ({ ...s }));
 
           const loaded = {
-            bgImages: images,
-            slideInterval: data.slideInterval || 4500,
+            slides,
+            slideInterval: Number(data.slideInterval) >= 500 ? Number(data.slideInterval) : 4500,
+            slideAnimation: data.slideAnimation || 'fade',
             autoSlide: data.autoSlide !== false,
           };
           setHeroSettings(loaded);
           if (!isHeroModalOpenRef.current) {
-            setHeroForm(loaded);
+            setHeroForm({
+              slides: loaded.slides.map((s) => ({ ...s })),
+              slideInterval: loaded.slideInterval,
+              slideAnimation: loaded.slideAnimation,
+              autoSlide: loaded.autoSlide,
+            });
           }
-          setCurrentSlideIndex((prev) => (prev >= loaded.bgImages.length ? 0 : prev));
+          setCurrentSlideIndex((prev) => (prev >= loaded.slides.length ? 0 : prev));
           try {
             localStorage.setItem(HERO_CACHE_KEY, JSON.stringify(loaded));
           } catch (cacheErr) {
@@ -156,8 +272,9 @@ export default function Home() {
           }
         } else {
           const fallback = {
-            bgImages: DEFAULT_HERO_PHOTOS,
+            slides: DEFAULT_HERO_SLIDES.map((s) => ({ ...s })),
             slideInterval: 4500,
+            slideAnimation: 'fade',
             autoSlide: true,
           };
           setHeroSettings(fallback);
@@ -173,73 +290,128 @@ export default function Home() {
     return () => unsub();
   }, []);
 
-  // Compress & upload multiple files with Ultra HD / 4K Clarity (Supports Photos & Videos)
+  // Upload unlimited files of ANY format (images, GIFs, SVGs, videos, PDFs, audio, etc.)
   const handleMultipleFilesSelect = useCallback((e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
+    if (e.target) e.target.value = '';
+
+    setUploadingCount((c) => c + files.length);
 
     files.forEach((file) => {
-      const isVideo = file.type.startsWith('video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi|flv|wmv|3gp)$/i.test(file.name);
-      
-      if (isVideo) {
+      const mime = String(file.type || '').toLowerCase();
+      const lowerName = String(file.name || '').toLowerCase();
+      const isStaticRasterImage =
+        mime.startsWith('image/') &&
+        !mime.includes('gif') &&
+        !mime.includes('svg') &&
+        !/\.(gif|svg)$/i.test(lowerName);
+
+      if (isStaticRasterImage) {
         const reader = new FileReader();
-        reader.onload = async (event) => {
-          const uploaded = await uploadToSniDriveOrFallback(file, {
-            fileName: file.name,
-            mimeType: file.type || 'video/mp4',
-            subFolder: 'Hero',
-            fallbackDataUrl: event.target.result,
-          });
-          setHeroForm((prev) => ({
-            ...prev,
-            bgImages: [...prev.bgImages.filter((u) => !isOldChurchPhoto(u)), uploaded.url],
-          }));
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = async () => {
+            try {
+              const canvas = document.createElement('canvas');
+              let width = img.width;
+              let height = img.height;
+              const maxDim = 2560;
+              if (width > maxDim || height > maxDim) {
+                if (width > height) {
+                  height = Math.round((height * maxDim) / width);
+                  width = maxDim;
+                } else {
+                  width = Math.round((width * maxDim) / height);
+                  height = maxDim;
+                }
+              }
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d', { alpha: false });
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              ctx.drawImage(img, 0, 0, width, height);
+
+              const compressed = canvas.toDataURL('image/jpeg', 0.94);
+              const uploaded = await uploadToSniDriveOrFallback(compressed, {
+                fileName: file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : `hero_${Date.now()}.jpg`,
+                mimeType: 'image/jpeg',
+                subFolder: 'Hero',
+                fallbackDataUrl: compressed,
+              });
+
+              const slide = createSlideObject({
+                url: uploaded.url,
+                mimeType: 'image/jpeg',
+                fileName: file.name || '',
+              });
+              if (slide) {
+                setHeroForm((prev) => ({
+                  ...prev,
+                  slides: [...prev.slides, slide],
+                }));
+              }
+            } finally {
+              setUploadingCount((c) => Math.max(0, c - 1));
+            }
+          };
+          img.onerror = async () => {
+            try {
+              const uploaded = await uploadToSniDriveOrFallback(file, {
+                fileName: file.name || `hero_${Date.now()}`,
+                mimeType: file.type || 'application/octet-stream',
+                subFolder: 'Hero',
+                fallbackDataUrl: event.target.result,
+              });
+              const slide = createSlideObject({
+                url: uploaded.url,
+                mimeType: file.type || '',
+                fileName: file.name || '',
+              });
+              if (slide) {
+                setHeroForm((prev) => ({
+                  ...prev,
+                  slides: [...prev.slides, slide],
+                }));
+              }
+            } finally {
+              setUploadingCount((c) => Math.max(0, c - 1));
+            }
+          };
+          img.src = event.target.result;
         };
+        reader.onerror = () => setUploadingCount((c) => Math.max(0, c - 1));
         reader.readAsDataURL(file);
         return;
       }
 
-      if (!file.type.startsWith('image/')) return;
+      // Any other file format (GIF, SVG, Video, PDF, Audio, Document, etc.)
       const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = async () => {
-          const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
-          const maxDim = 2560; // 2.5K/4K max dimension preserves ultra-sharp details
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d', { alpha: false });
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, 0, 0, width, height);
-
-          // 0.94 high-fidelity quality prevents compression artifacts
-          const compressed = canvas.toDataURL('image/jpeg', 0.94);
-          const uploaded = await uploadToSniDriveOrFallback(compressed, {
-            fileName: file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : `hero_${Date.now()}.jpg`,
-            mimeType: 'image/jpeg',
+      reader.onload = async (event) => {
+        try {
+          const uploaded = await uploadToSniDriveOrFallback(file, {
+            fileName: file.name || `hero_${Date.now()}`,
+            mimeType: file.type || 'application/octet-stream',
             subFolder: 'Hero',
-            fallbackDataUrl: compressed,
+            fallbackDataUrl: event.target.result,
           });
-
-          setHeroForm((prev) => ({
-            ...prev,
-            bgImages: [...prev.bgImages.filter((u) => !isOldChurchPhoto(u)), uploaded.url],
-          }));
-        };
-        img.src = event.target.result;
+          const slide = createSlideObject({
+            url: uploaded.url,
+            mimeType: file.type || '',
+            fileName: file.name || '',
+          });
+          if (slide) {
+            setHeroForm((prev) => ({
+              ...prev,
+              slides: [...prev.slides, slide],
+            }));
+          }
+        } finally {
+          setUploadingCount((c) => Math.max(0, c - 1));
+        }
       };
+      reader.onerror = () => setUploadingCount((c) => Math.max(0, c - 1));
       reader.readAsDataURL(file);
     });
   }, []);
@@ -251,7 +423,7 @@ export default function Home() {
       const items = e.clipboardData?.items;
       if (items) {
         for (let i = 0; i < items.length; i++) {
-          if (items[i].type.indexOf('image') !== -1) {
+          if (items[i].kind === 'file') {
             const file = items[i].getAsFile();
             if (file) {
               e.preventDefault();
@@ -273,27 +445,41 @@ export default function Home() {
     return () => window.removeEventListener('paste', handlePaste);
   }, [isHeroModalOpen, handleMultipleFilesSelect]);
 
-  // 2. Auto-sliding timer
-  useEffect(() => {
-    if (!heroSettings.autoSlide || isPaused || isManuallyPaused || heroSettings.bgImages.length <= 1) return;
-    const timer = setInterval(() => {
-      setCurrentSlideIndex((prev) => (prev + 1) % heroSettings.bgImages.length);
-    }, heroSettings.slideInterval || 4500);
+  const activeSlide = heroSettings.slides[currentSlideIndex] || heroSettings.slides[0];
+  const currentSlideDurationMs =
+    Number(activeSlide?.duration) >= 500
+      ? Number(activeSlide.duration)
+      : Number(heroSettings.slideInterval) >= 500
+      ? Number(heroSettings.slideInterval)
+      : 4500;
 
-    return () => clearInterval(timer);
-  }, [heroSettings.autoSlide, isPaused, isManuallyPaused, heroSettings.bgImages.length, heroSettings.slideInterval]);
+  // 3. Auto-sliding timer honoring per-slide timing (0.5s minimum)
+  useEffect(() => {
+    if (!heroSettings.autoSlide || isHovered || heroSettings.slides.length <= 1) return;
+    const timer = setTimeout(() => {
+      setCurrentSlideIndex((prev) => (prev + 1) % heroSettings.slides.length);
+    }, currentSlideDurationMs);
+
+    return () => clearTimeout(timer);
+  }, [
+    heroSettings.autoSlide,
+    isHovered,
+    heroSettings.slides.length,
+    currentSlideIndex,
+    currentSlideDurationMs,
+  ]);
 
   // Slide navigation
   const handlePrevSlide = (e) => {
     if (e) e.stopPropagation();
     setCurrentSlideIndex((prev) =>
-      prev === 0 ? heroSettings.bgImages.length - 1 : prev - 1
+      prev === 0 ? heroSettings.slides.length - 1 : prev - 1
     );
   };
 
   const handleNextSlide = (e) => {
     if (e) e.stopPropagation();
-    setCurrentSlideIndex((prev) => (prev + 1) % heroSettings.bgImages.length);
+    setCurrentSlideIndex((prev) => (prev + 1) % heroSettings.slides.length);
   };
 
   // Touch swipe support
@@ -315,17 +501,23 @@ export default function Home() {
   // Save to Firestore & local cache
   const handleSaveHero = async (e) => {
     e.preventDefault();
-    const cleanImages = heroForm.bgImages.filter((u) => Boolean(u) && !isOldChurchPhoto(u));
-    if (cleanImages.length === 0) {
-      alert('Please have at least one photo in the slideshow.');
+    const cleanSlides = heroForm.slides
+      .map((s) => createSlideObject(s))
+      .filter(Boolean);
+    if (cleanSlides.length === 0) {
+      alert('Please have at least one item in the slideshow.');
       return;
     }
     setSavingHero(true);
     try {
+      const normalizedInterval = Math.max(500, Number(heroForm.slideInterval) || 4500);
+      const cleanUrls = cleanSlides.map((s) => s.url);
       const payload = {
-        bgImages: cleanImages,
-        bgImageUrl: cleanImages[0] || '',
-        slideInterval: Number(heroForm.slideInterval) || 4500,
+        slides: cleanSlides,
+        bgImages: cleanUrls,
+        bgImageUrl: cleanUrls[0] || '',
+        slideInterval: normalizedInterval,
+        slideAnimation: heroForm.slideAnimation || 'fade',
         autoSlide: heroForm.autoSlide !== false,
         badge: '',
         title: '',
@@ -333,8 +525,9 @@ export default function Home() {
       };
       await setDoc(doc(db, 'site_settings', 'home_hero'), payload);
       const updated = {
-        bgImages: cleanImages,
-        slideInterval: Number(heroForm.slideInterval) || 4500,
+        slides: cleanSlides,
+        slideInterval: normalizedInterval,
+        slideAnimation: heroForm.slideAnimation || 'fade',
         autoSlide: heroForm.autoSlide !== false,
       };
       setHeroSettings(updated);
@@ -361,33 +554,46 @@ export default function Home() {
       setNewPhotoUrl('');
       return;
     }
-    // Boost resolution if Unsplash link
     if (url.includes('images.unsplash.com') && !url.includes('w=')) {
       url += (url.includes('?') ? '&' : '?') + 'auto=format&fit=crop&w=2560&q=95';
     }
-    setHeroForm((prev) => ({
-      ...prev,
-      bgImages: [...prev.bgImages.filter((u) => !isOldChurchPhoto(u)), url],
-    }));
+    const slide = createSlideObject({ url });
+    if (slide) {
+      setHeroForm((prev) => ({
+        ...prev,
+        slides: [...prev.slides, slide],
+      }));
+    }
     setNewPhotoUrl('');
   };
 
-  const handleRemovePhoto = (indexToRemove) => {
+  const handleUpdateSlideField = (index, field, value) => {
     setHeroForm((prev) => ({
       ...prev,
-      bgImages: prev.bgImages.filter((_, idx) => idx !== indexToRemove),
+      slides: prev.slides.map((s, idx) =>
+        idx === index ? { ...s, [field]: value } : s
+      ),
     }));
   };
 
-  const handleMovePhoto = (index, direction) => {
-    const newImages = [...heroForm.bgImages];
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= newImages.length) return;
-    const temp = newImages[index];
-    newImages[index] = newImages[targetIndex];
-    newImages[targetIndex] = temp;
-    setHeroForm((prev) => ({ ...prev, bgImages: newImages }));
+  const handleRemoveSlide = (indexToRemove) => {
+    setHeroForm((prev) => ({
+      ...prev,
+      slides: prev.slides.filter((_, idx) => idx !== indexToRemove),
+    }));
   };
+
+  const handleMoveSlide = (index, direction) => {
+    const newSlides = [...heroForm.slides];
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= newSlides.length) return;
+    const temp = newSlides[index];
+    newSlides[index] = newSlides[targetIndex];
+    newSlides[targetIndex] = temp;
+    setHeroForm((prev) => ({ ...prev, slides: newSlides }));
+  };
+
+  const isAutoPlaying = heroSettings.autoSlide && !isHovered && heroSettings.slides.length > 1;
 
   return (
     <div className="bg-white text-slate-900 font-sans">
@@ -395,61 +601,93 @@ export default function Home() {
       {/* 1. ADAPTIVE FULL-HD PHOTO HERO BANNER (PHONE / TAB / PC)       */}
       {/* ============================================================== */}
       <section
-        className="relative w-full min-h-[160px] overflow-hidden bg-[#071B3B] select-none group"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
+        className="relative w-full min-h-[180px] overflow-hidden bg-[#071B3B] select-none group"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        {/* Layered Photos Sized Proportionally to Screen Width & Viewport Height */}
-        {heroSettings.bgImages.map((rawUrl, idx) => {
-          const imgUrl = upgradeToFullHdUrl(rawUrl, 2560);
+        {/* Layered Slides Sized Proportionally to Screen Width & Viewport Height */}
+        {heroSettings.slides.map((slide, idx) => {
+          const mediaUrl = upgradeToFullHdUrl(slide.url, 2560);
           const isActive = idx === currentSlideIndex;
+          const animKey = slide.animation || heroSettings.slideAnimation || 'fade';
+          const animClass = isActive ? `sni-hero-anim-${animKey}` : '';
+          const posClass =
+            TEXT_POSITION_CLASSES[slide.textPosition] || TEXT_POSITION_CLASSES['bottom-center'];
+          const videoSlide = isHeroVideo(mediaUrl, slide.mimeType);
+          const imageSlide = isHeroImage(mediaUrl, slide.mimeType);
+
           return (
             <div
-              key={idx}
+              key={`${idx}-${isActive ? 'active' : 'idle'}`}
               className={
                 isActive
-                  ? 'relative z-0 w-full flex items-center justify-center opacity-100 transition-opacity duration-700 ease-in-out'
-                  : 'absolute inset-0 z-0 flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-700 ease-in-out'
+                  ? `relative z-0 w-full flex items-center justify-center opacity-100 ${animClass}`
+                  : 'absolute inset-0 z-0 flex items-center justify-center opacity-0 pointer-events-none'
               }
             >
               {/* Soft Ambient Wide-Screen Fill (for wide PC monitors) */}
-              {!isHeroVideo(imgUrl) && (
+              {imageSlide && (
                 <img
-                  src={imgUrl}
+                  src={mediaUrl}
                   alt=""
                   aria-hidden="true"
                   className="hidden sm:block absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none"
                 />
               )}
 
-              {isHeroVideo(imgUrl) ? (
+              {videoSlide ? (
                 <video
-                  src={imgUrl}
+                  src={mediaUrl}
                   autoPlay
                   loop
                   muted
                   playsInline
                   className="relative z-1 w-auto max-w-full h-auto max-h-[68dvh] sm:max-h-[70dvh] lg:max-h-[min(72dvh,560px)] mx-auto block select-none"
                 />
-              ) : (
+              ) : imageSlide ? (
                 <img
-                  src={imgUrl}
-                  alt={`Hero slide ${idx + 1}`}
+                  src={mediaUrl}
+                  alt={slide.text || slide.fileName || `Hero slide ${idx + 1}`}
                   loading={idx === 0 || isActive ? 'eager' : 'lazy'}
                   fetchPriority={idx === 0 || isActive ? 'high' : 'auto'}
                   decoding="async"
                   className="relative z-1 w-auto max-w-full h-auto max-h-[68dvh] sm:max-h-[70dvh] lg:max-h-[min(72dvh,560px)] mx-auto block select-none shadow-2xl"
                 />
+              ) : (
+                <a
+                  href={mediaUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="relative z-1 flex flex-col items-center justify-center gap-3 px-8 py-16 text-white hover:text-amber-300 transition"
+                >
+                  <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/25 flex items-center justify-center backdrop-blur-sm">
+                    <FileText className="w-8 h-8" />
+                  </div>
+                  <span className="text-sm font-bold tracking-wide max-w-md text-center truncate">
+                    {slide.fileName || 'Open Uploaded File'}
+                  </span>
+                </a>
+              )}
+
+              {/* Optional Per-Slide Text Overlay with Customizable Position */}
+              {slide.text && slide.text.trim() && (
+                <div
+                  className={`absolute z-10 max-w-[85%] sm:max-w-xl flex flex-col pointer-events-none ${posClass}`}
+                >
+                  <div className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-2xl bg-black/50 backdrop-blur-md border border-white/15 text-white text-sm sm:text-lg lg:text-xl font-bold leading-snug shadow-xl whitespace-pre-wrap">
+                    {slide.text}
+                  </div>
+                </div>
               )}
             </div>
           );
         })}
 
         {/* Subtle Bottom Gradient Scrim for Slide Controls */}
-        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/35 via-black/10 to-transparent pointer-events-none z-10" />
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/40 via-black/15 to-transparent pointer-events-none z-10" />
 
         {/* Admin Edit Hero Button */}
         {isAdmin && (
@@ -458,8 +696,9 @@ export default function Home() {
               type="button"
               onClick={() => {
                 setHeroForm({
-                  bgImages: [...heroSettings.bgImages.filter((u) => !isOldChurchPhoto(u))],
+                  slides: heroSettings.slides.map((s) => ({ ...s })),
                   slideInterval: heroSettings.slideInterval || 4500,
+                  slideAnimation: heroSettings.slideAnimation || 'fade',
                   autoSlide: heroSettings.autoSlide !== false,
                 });
                 setIsHeroModalOpen(true);
@@ -467,21 +706,21 @@ export default function Home() {
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/90 hover:bg-white text-slate-900 font-bold text-[11px] shadow-md transition cursor-pointer"
             >
               <Pencil className="w-3 h-3 text-[#0F294A]" />
-              <span>Edit Hero ({heroSettings.bgImages.length})</span>
+              <span>Edit Hero ({heroSettings.slides.length})</span>
             </button>
           </div>
         )}
 
-        {/* Hero Slideshow Controls Bar */}
-        {heroSettings.bgImages.length > 1 && (
+        {/* Hero Slideshow Controls Bar (Prev/Next + Animated Timing Progress Bars, NO Pause Button) */}
+        {heroSettings.slides.length > 1 && (
           <div className="absolute inset-x-0 bottom-0 z-20 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-3 sm:pb-5 flex items-center justify-between gap-4">
-            {/* Left Compact Circular Arrow Controls + Pause Button */}
+            {/* Left Compact Circular Arrow Controls */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handlePrevSlide}
                 aria-label="Previous slide"
-                className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
+                className="w-7 h-7 rounded-full border border-white/45 bg-black/30 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -489,44 +728,49 @@ export default function Home() {
                 type="button"
                 onClick={handleNextSlide}
                 aria-label="Next slide"
-                className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
+                className="w-7 h-7 rounded-full border border-white/45 bg-black/30 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={() => setIsManuallyPaused((p) => !p)}
-                aria-label={isManuallyPaused ? 'Play slideshow' : 'Pause slideshow'}
-                className="w-7 h-7 rounded-full border border-white/45 bg-black/25 hover:bg-white hover:text-slate-900 text-white flex items-center justify-center transition cursor-pointer"
-              >
-                {isManuallyPaused ? (
-                  <Play className="w-2.5 h-2.5 fill-current" />
-                ) : (
-                  <Pause className="w-2.5 h-2.5 fill-current" />
-                )}
-              </button>
             </div>
 
-            {/* Bottom Carousel Bars */}
-            <div className="flex items-center gap-1.5">
-              {heroSettings.bgImages.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setCurrentSlideIndex(idx)}
-                  className={`h-1 rounded-full transition-all cursor-pointer ${
-                    idx === currentSlideIndex ? 'w-6 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'
-                  }`}
-                  aria-label={`Go to slide ${idx + 1}`}
-                />
-              ))}
+            {/* Bottom Carousel Timing Progress Bars */}
+            <div className="flex items-center gap-1.5 flex-wrap justify-end max-w-[72%]">
+              {heroSettings.slides.map((_, idx) => {
+                const isActive = idx === currentSlideIndex;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setCurrentSlideIndex(idx)}
+                    className={`relative h-1.5 rounded-full overflow-hidden transition-all cursor-pointer ${
+                      isActive ? 'w-10 bg-white/35' : 'w-2.5 bg-white/40 hover:bg-white/75'
+                    }`}
+                    aria-label={`Go to slide ${idx + 1}`}
+                  >
+                    {isActive && (
+                      <span
+                        key={`${currentSlideIndex}-${currentSlideDurationMs}-${isAutoPlaying ? 'play' : 'hold'}`}
+                        className="absolute inset-0 bg-white origin-left rounded-full"
+                        style={
+                          isAutoPlaying
+                            ? {
+                                animation: `sniHeroProgress ${currentSlideDurationMs}ms linear forwards`,
+                              }
+                            : { transform: 'scaleX(1)' }
+                        }
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
       </section>
 
       {/* ============================================================== */}
-      {/* 2. WATV EDITORIAL SECTIONS (Updates, Pillars, Directory, Media) */}
+      {/* 2. HOME SECTIONS (Recent Updates + Official Portal Photo Cards) */}
       {/* ============================================================== */}
       <HomeCategoryCards
         recentUpdates={recentUpdates}
@@ -545,24 +789,25 @@ export default function Home() {
       </div>
 
       {/* ============================================================== */}
-      {/* ADMIN HERO SLIDESHOW MODAL (Add more photos & set sliding)     */}
+      {/* ADMIN HERO SLIDESHOW MODAL (Unlimited Uploads, Per-Slide Config)*/}
       {/* ============================================================== */}
       {isHeroModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-150">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <ImageIcon className="w-5 h-5 text-[#C59B27]" />
                 <h3 className="text-base font-bold text-[#071B3B]">
-                  Manage Hero Photos & Slideshow
+                  Manage Hero Slideshow
                 </h3>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                   <Sparkles className="w-3 h-3 text-emerald-600" />
-                  Ultra HD Clarity
+                  Unlimited • Any Format
                 </span>
               </div>
               <button
+                type="button"
                 onClick={() => setIsHeroModalOpen(false)}
                 className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 cursor-pointer"
               >
@@ -570,139 +815,8 @@ export default function Home() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveHero} className="flex-1 overflow-y-auto space-y-5 text-xs py-3 pr-1">
-              {/* 1. Add Photos Section */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="block font-bold text-slate-800 text-xs">
-                    + Add High Clarity Photos & Videos to Hero Slideshow
-                  </label>
-                  <span className="text-[11px] text-amber-700 font-medium">
-                    Supports All Images & Videos, 4K/2K resolution & Copy-Paste (Ctrl+V)
-                  </span>
-                </div>
-
-                {/* Option A: Upload Multiple from Device */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold cursor-pointer transition shadow-sm">
-                    <Upload className="w-4 h-4 text-[#F4B942]" />
-                    <span>Upload Multiple Photos & Videos</span>
-                    <input
-                      type="file"
-                      accept="image/*,video/*,.jpg,.jpeg,.png,.gif,.webp,.svg,.bmp,.heic,.heif,.mp4,.webm,.ogg,.mov,.m4v,.mkv,.avi,.flv,.wmv,.3gp"
-                      multiple
-                      onChange={handleMultipleFilesSelect}
-                      className="hidden"
-                    />
-                  </label>
-                  <span className="text-[11px] text-slate-500">
-                    (Select one or many photos/videos at once)
-                  </span>
-                </div>
-
-                {/* Option B: Add by Image/Video URL */}
-                <div className="flex gap-2 pt-1">
-                  <input
-                    type="url"
-                    value={newPhotoUrl}
-                    onChange={(e) => setNewPhotoUrl(e.target.value)}
-                    placeholder="Or paste photo/video URL / Google link (https://...)"
-                    className="flex-1 p-2 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-amber-500/20"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddUrl}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl transition cursor-pointer flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-[#F4B942]" />
-                    <span>Add</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 2. Photo Gallery Grid of Active Slides */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="font-bold text-slate-800 text-xs">
-                    Current Slides ({heroForm.bgImages.length} items)
-                  </label>
-                  <span className="text-[11px] text-slate-500">
-                    Use arrows to reorder or trash can to delete
-                  </span>
-                </div>
-
-                {heroForm.bgImages.length === 0 ? (
-                  <p className="text-center py-6 text-rose-500 font-semibold bg-rose-50 rounded-xl">
-                    No items added. Please add at least 1 photo or video.
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {heroForm.bgImages.map((url, idx) => (
-                      <div
-                        key={idx}
-                        className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-900 aspect-video shadow-xs"
-                      >
-                        {isHeroVideo(url) ? (
-                          <video
-                            src={url}
-                            className="w-full h-full object-cover"
-                            muted
-                            playsInline
-                          />
-                        ) : (
-                          <img
-                            src={url}
-                            alt={`Slide ${idx + 1}`}
-                            className="w-full h-full object-cover"
-                            style={{ imageRendering: '-webkit-optimize-contrast' }}
-                          />
-                        )}
-
-                        {/* Slide Badge */}
-                        <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-black/70 text-white font-bold text-[10px] shadow-sm">
-                          #{idx + 1}
-                        </div>
-
-                        {/* Action buttons overlay */}
-                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 p-2">
-                          {idx > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => handleMovePhoto(idx, -1)}
-                              className="p-1.5 bg-white/90 hover:bg-white text-slate-800 rounded-lg shadow-sm transition"
-                              title="Move Left"
-                            >
-                              <ArrowLeft className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemovePhoto(idx)}
-                            className="p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-sm transition"
-                            title="Delete this photo"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-
-                          {idx < heroForm.bgImages.length - 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleMovePhoto(idx, 1)}
-                              className="p-1.5 bg-white/90 hover:bg-white text-slate-800 rounded-lg shadow-sm transition"
-                              title="Move Right"
-                            >
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* 3. Slideshow Transition Settings */}
+            <form onSubmit={handleSaveHero} className="flex-1 overflow-y-auto space-y-5 text-xs py-4 pr-1">
+              {/* 1. Global Slideshow Settings */}
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
                   <input
@@ -718,32 +832,260 @@ export default function Home() {
                     htmlFor="autoSlideCheck"
                     className="font-bold text-slate-700 cursor-pointer"
                   >
-                    Auto-slide photos automatically
+                    Auto-slide automatically
                   </label>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <label className="text-slate-600">Slide speed:</label>
-                  <select
-                    value={heroForm.slideInterval}
-                    onChange={(e) =>
-                      setHeroForm({
-                        ...heroForm,
-                        slideInterval: Number(e.target.value),
-                      })
-                    }
-                    className="p-1.5 rounded-lg border border-slate-300 bg-white font-bold"
-                  >
-                    <option value={3000}>3 seconds (Fast)</option>
-                    <option value={4500}>4.5 seconds (Standard)</option>
-                    <option value={6000}>6 seconds (Relaxed)</option>
-                    <option value={8000}>8 seconds (Slow)</option>
-                  </select>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <label className="text-slate-600 font-semibold">Default speed:</label>
+                    <select
+                      value={heroForm.slideInterval}
+                      onChange={(e) =>
+                        setHeroForm({
+                          ...heroForm,
+                          slideInterval: Number(e.target.value),
+                        })
+                      }
+                      className="p-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800"
+                    >
+                      {SLIDE_TIMING_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label className="text-slate-600 font-semibold">All slides animation:</label>
+                    <select
+                      value={heroForm.slideAnimation}
+                      onChange={(e) =>
+                        setHeroForm({
+                          ...heroForm,
+                          slideAnimation: e.target.value,
+                        })
+                      }
+                      className="p-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800"
+                    >
+                      {SLIDE_ANIMATION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 
+              {/* 2. Add Unlimited Files (Any Format) */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block font-bold text-slate-800 text-xs">
+                    + Upload Unlimited Files (Images, GIF, SVG, Videos, PDFs, Any Format)
+                  </label>
+                  <span className="text-[11px] text-amber-700 font-medium">
+                    Also supports Copy-Paste (Ctrl+V)
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold cursor-pointer transition shadow-sm">
+                    <Upload className="w-4 h-4 text-[#F4B942]" />
+                    <span>
+                      {uploadingCount > 0
+                        ? `Uploading (${uploadingCount})...`
+                        : 'Upload Any File Format'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="*/*"
+                      multiple
+                      onChange={handleMultipleFilesSelect}
+                      className="hidden"
+                    />
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    No upload limit — select as many files as you want.
+                  </span>
+                </div>
+
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="url"
+                    value={newPhotoUrl}
+                    onChange={(e) => setNewPhotoUrl(e.target.value)}
+                    placeholder="Or paste any image/video/file URL (https://...)"
+                    className="flex-1 p-2 rounded-xl border border-slate-300 bg-white text-xs focus:ring-2 focus:ring-amber-500/20"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddUrl}
+                    className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl transition cursor-pointer flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#F4B942]" />
+                    <span>Add</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 3. Active Slides with Per-Slide Optional Text, Place, Timing & Animation */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="font-bold text-slate-800 text-xs">
+                    Current Slides ({heroForm.slides.length} items)
+                  </label>
+                  <span className="text-[11px] text-slate-500">
+                    Optional text, position, custom time & animation per upload
+                  </span>
+                </div>
+
+                {heroForm.slides.length === 0 ? (
+                  <p className="text-center py-6 text-rose-500 font-semibold bg-rose-50 rounded-xl">
+                    No items added. Please add at least 1 file.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {heroForm.slides.map((slide, idx) => {
+                      const videoSlide = isHeroVideo(slide.url, slide.mimeType);
+                      const imageSlide = isHeroImage(slide.url, slide.mimeType);
+                      return (
+                        <div
+                          key={idx}
+                          className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-2xs flex flex-col"
+                        >
+                          {/* Preview + Reorder/Delete */}
+                          <div className="relative group aspect-video bg-slate-900 overflow-hidden">
+                            {videoSlide ? (
+                              <video
+                                src={slide.url}
+                                className="w-full h-full object-cover"
+                                muted
+                                playsInline
+                              />
+                            ) : imageSlide ? (
+                              <img
+                                src={slide.url}
+                                alt={`Slide ${idx + 1}`}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex flex-col items-center justify-center text-white/85 gap-1 p-3">
+                                <FileText className="w-7 h-7" />
+                                <span className="text-[11px] font-semibold truncate max-w-full">
+                                  {slide.fileName || 'Uploaded File'}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Slide Badge */}
+                            <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-black/75 text-white font-bold text-[10px] shadow-sm">
+                              #{idx + 1}
+                            </div>
+
+                            {/* Action buttons overlay */}
+                            <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                              {idx > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleMoveSlide(idx, -1)}
+                                  className="p-1.5 bg-white/90 hover:bg-white text-slate-800 rounded-lg shadow-sm transition cursor-pointer"
+                                  title="Move Left"
+                                >
+                                  <ArrowLeft className="w-3 h-3" />
+                                </button>
+                              )}
+                              {idx < heroForm.slides.length - 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleMoveSlide(idx, 1)}
+                                  className="p-1.5 bg-white/90 hover:bg-white text-slate-800 rounded-lg shadow-sm transition cursor-pointer"
+                                  title="Move Right"
+                                >
+                                  <ArrowRight className="w-3 h-3" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveSlide(idx)}
+                                className="p-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-sm transition cursor-pointer"
+                                title="Delete this slide"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Per-Slide Optional Settings */}
+                          <div className="p-3 space-y-2 bg-slate-50/70">
+                            <input
+                              type="text"
+                              value={slide.text || ''}
+                              onChange={(e) => handleUpdateSlideField(idx, 'text', e.target.value)}
+                              placeholder="Optional text overlay for this slide..."
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                            />
+                            <div className="grid grid-cols-3 gap-1.5">
+                              <select
+                                value={slide.textPosition || 'bottom-center'}
+                                onChange={(e) =>
+                                  handleUpdateSlideField(idx, 'textPosition', e.target.value)
+                                }
+                                title="Text position"
+                                className="px-1.5 py-1 rounded-lg border border-slate-300 bg-white text-[10.5px] font-medium text-slate-700"
+                              >
+                                {TEXT_POSITION_OPTIONS.map((pos) => (
+                                  <option key={pos.value} value={pos.value}>
+                                    {pos.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                value={slide.duration || ''}
+                                onChange={(e) =>
+                                  handleUpdateSlideField(
+                                    idx,
+                                    'duration',
+                                    e.target.value ? Number(e.target.value) : null
+                                  )
+                                }
+                                title="Custom slide timing"
+                                className="px-1.5 py-1 rounded-lg border border-slate-300 bg-white text-[10.5px] font-medium text-slate-700"
+                              >
+                                <option value="">Time: Global</option>
+                                {SLIDE_TIMING_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label.split(' (')[0]}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                value={slide.animation || ''}
+                                onChange={(e) =>
+                                  handleUpdateSlideField(idx, 'animation', e.target.value)
+                                }
+                                title="Custom slide animation"
+                                className="px-1.5 py-1 rounded-lg border border-slate-300 bg-white text-[10.5px] font-medium text-slate-700"
+                              >
+                                <option value="">Anim: Global</option>
+                                {SLIDE_ANIMATION_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Footer Save & Cancel Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 sticky bottom-0 bg-white">
                 <button
                   type="button"
                   onClick={() => setIsHeroModalOpen(false)}
@@ -753,7 +1095,7 @@ export default function Home() {
                 </button>
                 <button
                   type="submit"
-                  disabled={savingHero || heroForm.bgImages.length === 0}
+                  disabled={savingHero || uploadingCount > 0 || heroForm.slides.length === 0}
                   className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#0F294A] hover:bg-[#173B6B] text-white font-bold uppercase tracking-wider transition shadow-sm cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-3.5 h-3.5" />
