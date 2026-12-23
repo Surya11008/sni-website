@@ -4220,20 +4220,6 @@ export default function AdminPanel() {
                         </button>
                       );
                     })}
-                    <button
-                      type="button"
-                      onClick={() => setPageCategoryFilter('custom')}
-                      className={`px-3 py-1.5 rounded-xl font-semibold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 ${
-                        pageCategoryFilter === 'custom'
-                          ? 'bg-[#071B3B] text-[#F4B942] shadow-xs'
-                          : 'bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100'
-                      }`}
-                    >
-                      <span>Custom Pages</span>
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 font-bold">
-                        {customPagesList.length}
-                      </span>
-                    </button>
                   </div>
 
                   {/* 1. VIEW MODE: TREE (Grouped by Category with proper hierarchy) */}

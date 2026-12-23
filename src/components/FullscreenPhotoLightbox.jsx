@@ -547,11 +547,52 @@ export default function FullscreenPhotoLightbox({
         <div
           style={{
             transform: `translate3d(${pan.x + dragOffsetX}px, ${pan.y}px, 0) scale(${scale}) rotate(${rotation}deg)`,
-            transition: isInteracting ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: isInteracting ? 'none' : 'transform 420ms cubic-bezier(0.22, 1, 0.36, 1)',
             willChange: 'transform',
           }}
-          className="w-full h-full flex items-center justify-center"
+          className="relative w-full h-full flex items-center justify-center"
         >
+          {/* Smooth Prev / Current / Next horizontal slide track matching AutoSlidingAlbumCard */}
+          {hasMultiple && scale <= 1.04 && rotation % 360 === 0 && (
+            <>
+              <div
+                aria-hidden="true"
+                className="w-full h-full flex items-center justify-center shrink-0 pointer-events-none"
+                style={{ position: 'absolute', top: 0, bottom: 0, left: '-100%', width: '100%' }}
+              >
+                {(() => {
+                  const prevPhoto = photos[activeIndex === 0 ? photos.length - 1 : activeIndex - 1];
+                  if (!prevPhoto || isVideoMedia(prevPhoto.imageUrl)) return null;
+                  return (
+                    <img
+                      src={upgradeToFullHdUrl(prevPhoto.imageUrl, 2560)}
+                      alt=""
+                      draggable={false}
+                      className="w-full h-full max-w-full max-h-full object-contain select-none"
+                    />
+                  );
+                })()}
+              </div>
+              <div
+                aria-hidden="true"
+                className="w-full h-full flex items-center justify-center shrink-0 pointer-events-none"
+                style={{ position: 'absolute', top: 0, bottom: 0, left: '100%', width: '100%' }}
+              >
+                {(() => {
+                  const nextPhoto = photos[activeIndex === photos.length - 1 ? 0 : activeIndex + 1];
+                  if (!nextPhoto || isVideoMedia(nextPhoto.imageUrl)) return null;
+                  return (
+                    <img
+                      src={upgradeToFullHdUrl(nextPhoto.imageUrl, 2560)}
+                      alt=""
+                      draggable={false}
+                      className="w-full h-full max-w-full max-h-full object-contain select-none"
+                    />
+                  );
+                })()}
+              </div>
+            </>
+          )}
           {isVideo ? (
             <video
               key={currentPhoto.id || activeIndex}
@@ -569,12 +610,25 @@ export default function FullscreenPhotoLightbox({
               src={upgradeToFullHdUrl(currentPhoto.imageUrl, 2560)}
               alt={explicitTitle || 'Gallery Photo'}
               draggable={false}
-              className={`w-full h-full max-w-full max-h-full object-contain pointer-events-none select-none ${
-                slideDir === 1 ? 'sni-slide-in-right' : slideDir === -1 ? 'sni-slide-in-left' : ''
-              }`}
+              className="w-full h-full max-w-full max-h-full object-contain pointer-events-none select-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={
+                !isInteracting && slideDir !== 0
+                  ? { animation: slideDir === 1 ? 'sniLightboxSlideFromRight 460ms cubic-bezier(0.22, 1, 0.36, 1)' : 'sniLightboxSlideFromLeft 460ms cubic-bezier(0.22, 1, 0.36, 1)' }
+                  : undefined
+              }
             />
           )}
         </div>
+        <style>{`
+          @keyframes sniLightboxSlideFromRight {
+            0% { transform: translate3d(28%, 0, 0); opacity: 0.72; }
+            100% { transform: translate3d(0, 0, 0); opacity: 1; }
+          }
+          @keyframes sniLightboxSlideFromLeft {
+            0% { transform: translate3d(-28%, 0, 0); opacity: 0.72; }
+            100% { transform: translate3d(0, 0, 0); opacity: 1; }
+          }
+        `}</style>
 
         {/* Protective transparent surface blocking long-press save / drag / right-click on the image */}
         {!isVideo && !isAdmin && (

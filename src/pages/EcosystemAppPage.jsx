@@ -184,7 +184,7 @@ export default function EcosystemAppPage() {
           title={app.name}
           style={iframeViewportHeight ? { height: `${iframeViewportHeight}px` } : undefined}
           className="w-full h-[calc(100dvh-116px)] xl:h-[calc(100dvh-132px)] min-h-[180px] border-0 block bg-white"
-          allow="camera; microphone; clipboard-read; clipboard-write; fullscreen"
+          allow="camera; microphone; clipboard-write; fullscreen"
         />
       )}
     </div>
