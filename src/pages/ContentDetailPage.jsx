@@ -55,6 +55,7 @@ import {
   Paperclip,
   Tag,
   Plus,
+  Minus,
   Search,
 } from 'lucide-react';
 
@@ -156,6 +157,28 @@ export default function ContentDetailPage() {
   const [updatingRelated, setUpdatingRelated] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioDuration, setAudioDuration] = useState('');
+
+  // Reader text zoom (reflows paragraphs across full width — buttons, pinch, Ctrl+wheel)
+  const [textZoom, setTextZoom] = useState(() => {
+    try {
+      const saved = parseFloat(localStorage.getItem('sni_article_text_zoom') || '1');
+      if (Number.isFinite(saved) && saved >= 0.5 && saved <= 2.5) return saved;
+    } catch {}
+    return 1;
+  });
+  const articleRef = useRef(null);
+  const pinchStateRef = useRef(null);
+  const textZoomRef = useRef(textZoom);
+  useEffect(() => {
+    textZoomRef.current = textZoom;
+    try {
+      localStorage.setItem('sni_article_text_zoom', String(textZoom));
+    } catch {}
+  }, [textZoom]);
+
+  const clampZoom = (v) => Math.min(2.5, Math.max(0.5, Math.round(v * 100) / 100));
+  const adjustZoom = (delta) => setTextZoom((z) => clampZoom(z + delta));
+  const resetZoom = () => setTextZoom(1);
 
   // Notion Editor states for Edit mode
   const [icon, setIcon] = useState('📖');
@@ -822,6 +845,125 @@ export default function ContentDetailPage() {
   const articleTitle = getText(article, 'title');
   const articleDesc = getDesc(article);
 
+  // Clear cached base font sizes FIRST when switching articles or content changes
+  useEffect(() => {
+    const container = articleRef.current;
+    if (!container) return;
+    container.querySelectorAll('[data-sni-base-fs]').forEach((el) => {
+      if (el.dataset.sniOrigFs !== undefined) el.style.fontSize = el.dataset.sniOrigFs;
+      if (el.dataset.sniOrigLh !== undefined) el.style.lineHeight = el.dataset.sniOrigLh;
+      delete el.dataset.sniBaseFs;
+      delete el.dataset.sniOrigFs;
+      delete el.dataset.sniBaseLh;
+      delete el.dataset.sniOrigLh;
+    });
+  }, [contentId, articleDesc]);
+
+  // True reflow text-zoom: scales computed font-size & px line-height on text nodes inside <article>
+  // so zooming out shifts words onto fewer lines across the full width (never CSS transform: scale).
+  useEffect(() => {
+    const container = articleRef.current;
+    if (!container) return;
+
+    const SKIP_TAGS = new Set(['IFRAME', 'VIDEO', 'AUDIO', 'SVG', 'PATH', 'CANVAS', 'IMG', 'SCRIPT', 'STYLE', 'BUTTON']);
+    const textEls = container.querySelectorAll(
+      'p, span, div, li, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, td, th, a, strong, em, b, i, u, mark, code, pre, small, sup, sub, font, label'
+    );
+
+    const applyScale = (el) => {
+      if (!el || SKIP_TAGS.has(el.tagName)) return;
+      if (el.closest('iframe, [data-sni-embed]')) return;
+
+      if (!el.dataset.sniBaseFs) {
+        const cs = window.getComputedStyle(el);
+        const fs = parseFloat(cs.fontSize);
+        if (Number.isFinite(fs) && fs > 0) {
+          el.dataset.sniBaseFs = String(fs);
+          el.dataset.sniOrigFs = el.style.fontSize || '';
+        }
+        const rawLh = cs.lineHeight;
+        if (rawLh && rawLh.endsWith('px')) {
+          const lhPx = parseFloat(rawLh);
+          if (Number.isFinite(lhPx) && lhPx > 0) {
+            el.dataset.sniBaseLh = String(lhPx);
+            el.dataset.sniOrigLh = el.style.lineHeight || '';
+          }
+        }
+      }
+
+      const baseFs = parseFloat(el.dataset.sniBaseFs || '');
+      const baseLh = parseFloat(el.dataset.sniBaseLh || '');
+
+      if (Math.abs(textZoom - 1) < 0.005) {
+        if (el.dataset.sniOrigFs !== undefined) el.style.fontSize = el.dataset.sniOrigFs;
+        if (el.dataset.sniOrigLh !== undefined) el.style.lineHeight = el.dataset.sniOrigLh;
+      } else {
+        if (Number.isFinite(baseFs) && baseFs > 0) {
+          el.style.fontSize = `${Math.max(8, baseFs * textZoom).toFixed(2)}px`;
+        }
+        if (Number.isFinite(baseLh) && baseLh > 0) {
+          el.style.lineHeight = `${Math.max(10, baseLh * textZoom).toFixed(2)}px`;
+        }
+      }
+    };
+
+    textEls.forEach(applyScale);
+  }, [textZoom, contentId, articleDesc, loading]);
+
+  // Pinch-to-zoom (two fingers) & PC Ctrl+Mouse Wheel zoom on article text
+  useEffect(() => {
+    const container = articleRef.current;
+    if (!container) return undefined;
+
+    const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    const onTouchStart = (e) => {
+      if (e.touches.length === 2) {
+        pinchStateRef.current = {
+          startDist: getTouchDist(e.touches[0], e.touches[1]),
+          startZoom: textZoomRef.current,
+        };
+      }
+    };
+
+    const onTouchMove = (e) => {
+      if (e.touches.length === 2 && pinchStateRef.current && pinchStateRef.current.startDist > 10) {
+        e.preventDefault();
+        const dist = getTouchDist(e.touches[0], e.touches[1]);
+        const nextZoom = clampZoom(pinchStateRef.current.startZoom * (dist / pinchStateRef.current.startDist));
+        setTextZoom(nextZoom);
+      }
+    };
+
+    const onTouchEnd = (e) => {
+      if (e.touches.length < 2) {
+        pinchStateRef.current = null;
+      }
+    };
+
+    const onWheel = (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const step = e.deltaY < 0 ? 0.05 : -0.05;
+        setTextZoom((z) => clampZoom(z + step));
+      }
+    };
+
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    container.addEventListener('wheel', onWheel, { passive: false });
+
+    return () => {
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', onTouchEnd);
+      container.removeEventListener('touchcancel', onTouchEnd);
+      container.removeEventListener('wheel', onWheel);
+    };
+  }, [loading, article?.id]);
+
   const shareUrl = (() => {
     if (typeof window === 'undefined') return 'https://sni.org.in/';
     const origin =
@@ -924,9 +1066,16 @@ export default function ContentDetailPage() {
       </div>
 
       {/* 3. Centered Editorial Reading Container */}
-      <main className="w-full max-w-[800px] mx-auto px-4 sm:px-6 pt-6 pb-8 space-y-8">
-        {/* Audio Bar & Share Tool (Image 2) */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 text-xs text-slate-600">
+      <main
+        className="w-full max-w-[800px] mx-auto px-4 sm:px-6 pt-6 pb-8 space-y-8 transition-[max-width] duration-150"
+        style={
+          textZoom < 1
+            ? { maxWidth: `${Math.min(1280, Math.round(800 / textZoom))}px` }
+            : undefined
+        }
+      >
+        {/* Audio Bar, Text Zoom & Share Tool */}
+        <div className="sticky top-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-white/95 backdrop-blur-sm flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 text-xs text-slate-600">
           <div className="flex items-center gap-3">
             {article.audioUrl ? (
               <div className="flex items-center gap-2">
@@ -973,7 +1122,40 @@ export default function ContentDetailPage() {
             ) : null}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            {/* Text Zoom Controls (- / 100% / +) */}
+            <div
+              className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5 shadow-2xs"
+              title="Zoom text in/out (or pinch on touch / Ctrl + scroll on PC)"
+            >
+              <button
+                type="button"
+                onClick={() => adjustZoom(-0.1)}
+                disabled={textZoom <= 0.5}
+                aria-label="Zoom out text"
+                className="w-6 h-6 rounded-full flex items-center justify-center text-slate-700 hover:bg-white hover:text-[#0F294A] disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={resetZoom}
+                title="Reset text zoom to 100%"
+                className="min-w-[42px] px-1 text-center font-bold text-[11px] tabular-nums text-slate-700 hover:text-[#0F294A] cursor-pointer select-none"
+              >
+                {Math.round(textZoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => adjustZoom(0.1)}
+                disabled={textZoom >= 2.5}
+                aria-label="Zoom in text"
+                className="w-6 h-6 rounded-full flex items-center justify-center text-slate-700 hover:bg-white hover:text-[#0F294A] disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
             {/* Heart Like */}
             <div className="relative">
               <button
@@ -1112,7 +1294,10 @@ export default function ContentDetailPage() {
         )}
 
         {/* 4. Reading Article Body */}
-        <article className="pt-2 text-[#1f1b16]">
+        <article
+          ref={articleRef}
+          className="pt-2 text-[#1f1b16] touch-pan-y"
+        >
           <RichContentRenderer
             content={articleDesc}
             isTelugu={isTelugu}
