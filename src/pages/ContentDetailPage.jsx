@@ -109,6 +109,7 @@ import {
   Plus,
   Minus,
   Search,
+  ArrowLeftRight,
 } from 'lucide-react';
 
 const RELATED_STOPWORDS = new Set([
@@ -210,6 +211,29 @@ export default function ContentDetailPage() {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioDuration, setAudioDuration] = useState('');
   const scrollHidden = useAutoHideOnScroll({ threshold: 10, topOffset: 48 });
+
+  // Reader Full-Width toggle (initialized from post setting; admins persist to Firestore)
+  const [readerFullWidth, setReaderFullWidth] = useState(Boolean(cachedMatch?.item?.fullWidth));
+  useEffect(() => {
+    setReaderFullWidth(Boolean(article?.fullWidth));
+  }, [article?.id, article?.fullWidth]);
+
+  const handleToggleFullWidth = async () => {
+    const next = !readerFullWidth;
+    setReaderFullWidth(next);
+    if (isAdmin && contentId) {
+      try {
+        const targetCollection = sourceCollection || 'page_contents';
+        await updateDoc(doc(db, targetCollection, contentId), {
+          fullWidth: next,
+          updatedAt: serverTimestamp(),
+        });
+        setArticle((prev) => (prev ? { ...prev, fullWidth: next } : prev));
+      } catch (err) {
+        console.warn('Could not persist fullWidth toggle:', err);
+      }
+    }
+  };
 
   // Reader text zoom (reflows paragraphs across full width — buttons, pinch, Ctrl+wheel)
   const [textZoom, setTextZoom] = useState(() => {
@@ -1178,11 +1202,11 @@ export default function ContentDetailPage() {
 
       {/* 3. Centered or Full-Width Editorial Reading Container */}
       <main
-        className={`w-full mx-auto pt-6 pb-8 space-y-8 transition-[max-width] duration-150 ${
-          article.fullWidth ? 'max-w-full px-4 sm:px-8 md:px-12' : 'max-w-[800px] px-4 sm:px-6'
+        className={`w-full mx-auto pt-6 pb-8 space-y-8 transition-[max-width] duration-200 ${
+          readerFullWidth ? 'max-w-full px-4 sm:px-8 md:px-12' : 'max-w-[800px] px-4 sm:px-6'
         }`}
         style={
-          !article.fullWidth && textZoom < 1
+          !readerFullWidth && textZoom < 1
             ? { maxWidth: `${Math.min(1280, Math.round(800 / textZoom))}px` }
             : undefined
         }
@@ -1240,6 +1264,31 @@ export default function ContentDetailPage() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            {/* Full width toggle (Notion-style) */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={readerFullWidth}
+              onClick={handleToggleFullWidth}
+              title="Toggle full width reading view"
+              className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-100/90 hover:bg-slate-200/70 text-[#37352f] text-[12px] font-medium transition cursor-pointer select-none"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+              <span>Full width</span>
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex items-center w-[30px] h-[18px] rounded-full transition-colors duration-200 shrink-0 ${
+                  readerFullWidth ? 'bg-[#2383e2]' : 'bg-[#c7c5c1]'
+                }`}
+              >
+                <span
+                  className={`w-[14px] h-[14px] rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                    readerFullWidth ? 'translate-x-[14px]' : 'translate-x-[2px]'
+                  }`}
+                />
+              </span>
+            </button>
+
             {/* Text Zoom Controls (- / 100% / +) */}
             <div
               className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5 shadow-2xs"

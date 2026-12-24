@@ -63,7 +63,6 @@ function DynamicSubTierBar({
   if (list.length === 0 && !isAdmin) return null;
 
   const isDeep = tierDepth >= 1;
-  const labelText = tierDepth === 0 ? 'SUBPAGES:' : `L${tierDepth + 2} SUBPAGES:`;
 
   return (
     <div
@@ -77,10 +76,6 @@ function DynamicSubTierBar({
           isDeep ? 'text-[11px]' : 'text-[12px]'
         }`}
       >
-        <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 mr-1 shrink-0 select-none">
-          {labelText}
-        </span>
-
         <Link
           to={`/page/${categorySlug}/${parentSlug}`}
           onClick={(e) => handleItemClick(e, `/page/${categorySlug}/${parentSlug}`)}
