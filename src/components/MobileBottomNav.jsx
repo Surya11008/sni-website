@@ -25,6 +25,10 @@ export default function MobileBottomNav() {
 
   // Close sheet automatically on route change or Escape
   useEffect(() => {
+    setOpenCategorySlug(null);
+  }, [location.pathname]);
+
+  useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') setOpenCategorySlug(null);
     };
@@ -303,7 +307,7 @@ export default function MobileBottomNav() {
       {/* ================================================================= */}
       <nav
         aria-label="Mobile App Navigation"
-        className={`fixed bottom-0 inset-x-0 z-40 xl:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-6px_24px_rgba(15,41,74,0.08)] pb-[env(safe-area-inset-bottom)] transition-transform duration-300 ease-out will-change-transform ${
+        className={`fixed bottom-0 inset-x-0 z-50 xl:hidden bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-6px_24px_rgba(15,41,74,0.08)] pb-[env(safe-area-inset-bottom)] transition-transform duration-300 ease-out will-change-transform ${
           scrollHidden && !openCategorySlug ? 'translate-y-full' : 'translate-y-0'
         }`}
       >
@@ -322,7 +326,7 @@ export default function MobileBottomNav() {
                 key={cat.categorySlug}
                 type="button"
                 onClick={() => handleTabTap(cat)}
-                className={`relative flex flex-col items-center justify-center min-w-[64px] sm:min-w-[74px] px-2 py-1 rounded-xl transition cursor-pointer shrink-0 ${
+                className={`relative flex flex-col items-center justify-center min-w-[64px] sm:min-w-[74px] px-2 py-1 rounded-xl transition cursor-pointer shrink-0 touch-manipulation select-none ${
                   isActive
                     ? 'text-[#0F294A]'
                     : 'text-slate-500 hover:text-slate-800'

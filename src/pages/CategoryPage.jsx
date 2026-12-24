@@ -22,6 +22,10 @@ export default function CategoryPage() {
   const { currentUser, userProfile, isCategoryPermitted, isPagePermitted } = useAuth();
   const { isTelugu, getText, getPlainDesc } = useLanguage();
   const navigate = useNavigate();
+  const buildPostUrl = (cat, page, id) => {
+    const capSeg = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+    return `/Home/${capSeg(cat || 'worship')}/${capSeg(page || 'content')}/${id}`;
+  };
 
   const { portalStructure, allAvailablePages, getSubpages, pageContents, pageContentsLoading } = usePortal();
   const categoryContents = pageContents || [];
@@ -326,7 +330,7 @@ export default function CategoryPage() {
                             return (
                               <article
                                 key={item.id}
-                                onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${subPage.pageSlug || item.pageSlug || 'content'}/${item.id}`)}
+                                onClick={() => navigate(buildPostUrl(categorySlug, subPage.pageSlug || item.pageSlug, item.id))}
                                 className="group cursor-pointer flex flex-col"
                               >
                                 <div className="relative aspect-video w-full overflow-hidden rounded-sm bg-slate-100">
@@ -380,7 +384,7 @@ export default function CategoryPage() {
                               return (
                                 <article
                                   key={item.id}
-                                  onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${subPage.pageSlug || item.pageSlug || 'content'}/${item.id}`)}
+                                  onClick={() => navigate(buildPostUrl(categorySlug, subPage.pageSlug || item.pageSlug, item.id))}
                                   className="group cursor-pointer flex flex-col"
                                 >
                                   <div className="relative aspect-video w-full overflow-hidden rounded-sm bg-slate-100">
@@ -436,7 +440,7 @@ export default function CategoryPage() {
                           return (
                             <article
                               key={item.id}
-                              onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${subPage.pageSlug || item.pageSlug || 'content'}/${item.id}`)}
+                              onClick={() => navigate(buildPostUrl(categorySlug, subPage.pageSlug || item.pageSlug, item.id))}
                               className="group flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-7 cursor-pointer"
                             >
                               <div className="relative w-full sm:w-64 md:w-[272px] aspect-video overflow-hidden rounded-sm shrink-0 bg-slate-100">
