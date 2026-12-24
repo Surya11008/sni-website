@@ -317,90 +317,288 @@ html.sni-capture-locked #sni-sync-curtain {
   }
 }
 
-/* ===== Hero Slideshow Progress Bar & Rich Transition Animations ===== */
+/* ===== Hero Slideshow Progress Bar & 50 Smooth Transition Animations ===== */
 @keyframes sniHeroProgress {
-  0% {
-    transform: scaleX(0);
-  }
-  100% {
-    transform: scaleX(1);
-  }
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
 }
 
+/* 01-08: Smooth & Dissolves */
 @keyframes sniHeroFade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes sniHeroSoftDissolve {
+  0% { opacity: 0; transform: scale(1.015); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes sniHeroGoldenGlow {
+  0% { opacity: 0; filter: brightness(1.35) sepia(0.35) saturate(1.3); }
+  55% { opacity: 1; filter: brightness(1.1) sepia(0.1); }
+  100% { opacity: 1; filter: brightness(1) sepia(0) saturate(1); }
+}
+@keyframes sniHeroLumaBright {
+  0% { opacity: 0; filter: brightness(1.55) contrast(0.95); }
+  100% { opacity: 1; filter: brightness(1) contrast(1); }
+}
+@keyframes sniHeroCinemaDim {
+  0% { opacity: 0; filter: brightness(0.6) contrast(1.08); transform: scale(1.02); }
+  100% { opacity: 1; filter: brightness(1) contrast(1); transform: scale(1); }
+}
+@keyframes sniHeroMistReveal {
+  0% { opacity: 0; filter: blur(10px) brightness(1.18); transform: scale(1.03); }
+  100% { opacity: 1; filter: blur(0) brightness(1); transform: scale(1); }
+}
+@keyframes sniHeroEtherealBloom {
+  0% { opacity: 0; filter: blur(14px) saturate(1.4) brightness(1.2); transform: scale(0.985); }
+  100% { opacity: 1; filter: blur(0) saturate(1) brightness(1); transform: scale(1); }
+}
+@keyframes sniHeroWarmSunset {
+  0% { opacity: 0; filter: hue-rotate(-14deg) saturate(1.35) brightness(1.12); transform: scale(1.02); }
+  100% { opacity: 1; filter: hue-rotate(0deg) saturate(1) brightness(1); transform: scale(1); }
 }
 
-@keyframes sniHeroSlideLeft {
-  from { opacity: 0.25; transform: translate3d(8%, 0, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-@keyframes sniHeroSlideRight {
-  from { opacity: 0.25; transform: translate3d(-8%, 0, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-@keyframes sniHeroSlideUp {
-  from { opacity: 0.2; transform: translate3d(0, 12%, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-@keyframes sniHeroSlideDown {
-  from { opacity: 0.2; transform: translate3d(0, -12%, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-@keyframes sniHeroZoomIn {
-  from { opacity: 0.15; transform: scale(1.12); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-@keyframes sniHeroZoomOut {
-  from { opacity: 0.15; transform: scale(0.88); }
-  to { opacity: 1; transform: scale(1); }
-}
-
+/* 09-16: Cinematic Zoom & Ken Burns */
 @keyframes sniHeroKenBurns {
-  0% { opacity: 0.3; transform: scale(1); }
-  20% { opacity: 1; }
+  0% { opacity: 0; transform: scale(1); }
+  16% { opacity: 1; }
   100% { opacity: 1; transform: scale(1.09); }
 }
-
-@keyframes sniHeroBlurFade {
-  from { opacity: 0.15; filter: blur(18px); transform: scale(1.03); }
-  to { opacity: 1; filter: blur(0); transform: scale(1); }
+@keyframes sniHeroKenBurnsOut {
+  0% { opacity: 0; transform: scale(1.1); }
+  16% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes sniHeroKenBurnsPanLeft {
+  0% { opacity: 0; transform: scale(1.08) translate3d(2.5%, 0, 0); }
+  16% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1.08) translate3d(-2.5%, 0, 0); }
+}
+@keyframes sniHeroKenBurnsPanRight {
+  0% { opacity: 0; transform: scale(1.08) translate3d(-2.5%, 0, 0); }
+  16% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1.08) translate3d(2.5%, 0, 0); }
+}
+@keyframes sniHeroZoomIn {
+  0% { opacity: 0; transform: scale(1.12); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes sniHeroZoomOut {
+  0% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes sniHeroDollyZoom {
+  0% { opacity: 0; transform: scale(1.16) translate3d(0, 1.5%, 0); filter: blur(4px); }
+  100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); filter: blur(0); }
+}
+@keyframes sniHeroPulseZoom {
+  0% { opacity: 0; transform: scale(0.94); }
+  65% { opacity: 1; transform: scale(1.025); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
+/* 17-24: Silky Slides & Glides */
+@keyframes sniHeroSlideLeft {
+  0% { opacity: 0; transform: translate3d(7%, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes sniHeroSlideRight {
+  0% { opacity: 0; transform: translate3d(-7%, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes sniHeroSlideUp {
+  0% { opacity: 0; transform: translate3d(0, 10%, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes sniHeroSlideDown {
+  0% { opacity: 0; transform: translate3d(0, -10%, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes sniHeroDiagonalTR {
+  0% { opacity: 0; transform: translate3d(6%, -6%, 0) scale(1.03); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes sniHeroDiagonalBL {
+  0% { opacity: 0; transform: translate3d(-6%, 6%, 0) scale(1.03); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes sniHeroParallaxLeft {
+  0% { opacity: 0; transform: translate3d(12%, 0, 0) scale(1.06); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes sniHeroParallaxRight {
+  0% { opacity: 0; transform: translate3d(-12%, 0, 0) scale(1.06); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* 25-32: Curtains, Splits & Wipes */
+@keyframes sniHeroWipeLeft {
+  0% { opacity: 0.7; clip-path: inset(0 0 0 100%); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes sniHeroWipeRight {
+  0% { opacity: 0.7; clip-path: inset(0 100% 0 0); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes sniHeroWipeUp {
+  0% { opacity: 0.7; clip-path: inset(100% 0 0 0); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes sniHeroWipeDown {
+  0% { opacity: 0.7; clip-path: inset(0 0 100% 0); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+@keyframes sniHeroCurtainOpen {
+  0% { opacity: 0.65; clip-path: inset(0 50% 0 50%); transform: scale(1.03); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); transform: scale(1); }
+}
+@keyframes sniHeroCurtainClose {
+  0% { opacity: 0.65; clip-path: inset(18% 18% 18% 18% round 24px); transform: scale(0.97); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0 round 0px); transform: scale(1); }
+}
+@keyframes sniHeroHorizontalSplit {
+  0% { opacity: 0.65; clip-path: inset(50% 0 50% 0); transform: scale(1.03); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); transform: scale(1); }
+}
+@keyframes sniHeroDiagonalWipe {
+  0% { opacity: 0.7; clip-path: polygon(0 0, 0 0, 0 0); }
+  100% { opacity: 1; clip-path: polygon(0 0, 200% 0, 0 200%); }
+}
+
+/* 33-38: Iris & Geometric Shapes */
+@keyframes sniHeroIrisCircle {
+  0% { opacity: 0.6; clip-path: circle(0% at 50% 50%); transform: scale(1.04); }
+  100% { opacity: 1; clip-path: circle(85% at 50% 50%); transform: scale(1); }
+}
+@keyframes sniHeroIrisOval {
+  0% { opacity: 0.6; clip-path: ellipse(0% 0% at 50% 50%); transform: scale(1.03); }
+  100% { opacity: 1; clip-path: ellipse(95% 85% at 50% 50%); transform: scale(1); }
+}
+@keyframes sniHeroDiamondBloom {
+  0% { opacity: 0.65; clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); transform: scale(1.03); }
+  100% { opacity: 1; clip-path: polygon(50% -60%, 160% 50%, 50% 160%, -60% 50%); transform: scale(1); }
+}
+@keyframes sniHeroHexagonReveal {
+  0% { opacity: 0.65; clip-path: polygon(50% 48%, 52% 49%, 52% 51%, 50% 52%, 48% 51%, 48% 49%); }
+  100% { opacity: 1; clip-path: polygon(50% -65%, 165% 0%, 165% 100%, 50% 165%, -65% 100%, -65% 0%); }
+}
+@keyframes sniHeroCornerFan {
+  0% { opacity: 0.65; clip-path: circle(0% at 0% 100%); }
+  100% { opacity: 1; clip-path: circle(150% at 0% 100%); }
+}
+@keyframes sniHeroSpotlightSweep {
+  0% { opacity: 0.55; clip-path: circle(12% at 15% 50%); filter: brightness(1.15); }
+  100% { opacity: 1; clip-path: circle(130% at 50% 50%); filter: brightness(1); }
+}
+
+/* 39-44: 3D Perspective & Flips */
 @keyframes sniHeroFlipX {
-  from { opacity: 0.15; transform: perspective(1200px) rotateY(16deg) scale(0.96); }
-  to { opacity: 1; transform: perspective(1200px) rotateY(0deg) scale(1); }
+  0% { opacity: 0; transform: perspective(1200px) rotateY(18deg) scale(0.95); }
+  100% { opacity: 1; transform: perspective(1200px) rotateY(0deg) scale(1); }
 }
-
 @keyframes sniHeroFlipY {
-  from { opacity: 0.15; transform: perspective(1200px) rotateX(-14deg) scale(0.96); }
-  to { opacity: 1; transform: perspective(1200px) rotateX(0deg) scale(1); }
+  0% { opacity: 0; transform: perspective(1200px) rotateX(-16deg) scale(0.95); }
+  100% { opacity: 1; transform: perspective(1200px) rotateX(0deg) scale(1); }
+}
+@keyframes sniHeroCubeLeft {
+  0% { opacity: 0; transform-origin: right center; transform: perspective(1400px) rotateY(-22deg) translate3d(6%, 0, 0); }
+  100% { opacity: 1; transform-origin: right center; transform: perspective(1400px) rotateY(0deg) translate3d(0, 0, 0); }
+}
+@keyframes sniHeroCubeRight {
+  0% { opacity: 0; transform-origin: left center; transform: perspective(1400px) rotateY(22deg) translate3d(-6%, 0, 0); }
+  100% { opacity: 1; transform-origin: left center; transform: perspective(1400px) rotateY(0deg) translate3d(0, 0, 0); }
+}
+@keyframes sniHeroPageTurn {
+  0% { opacity: 0; transform-origin: left center; transform: perspective(1500px) rotateY(-28deg) scale(0.97); }
+  100% { opacity: 1; transform-origin: left center; transform: perspective(1500px) rotateY(0deg) scale(1); }
+}
+@keyframes sniHeroDoorSwing {
+  0% { opacity: 0; transform-origin: right center; transform: perspective(1500px) rotateY(28deg) scale(0.97); }
+  100% { opacity: 1; transform-origin: right center; transform: perspective(1500px) rotateY(0deg) scale(1); }
 }
 
+/* 45-49: Focus, Blur & Motion Art */
+@keyframes sniHeroBlurFade {
+  0% { opacity: 0; filter: blur(18px); transform: scale(1.03); }
+  100% { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+@keyframes sniHeroPrismBlur {
+  0% { opacity: 0; filter: blur(14px) saturate(1.5); transform: scale(1.06); }
+  100% { opacity: 1; filter: blur(0) saturate(1); transform: scale(1); }
+}
 @keyframes sniHeroRotateIn {
-  from { opacity: 0.15; transform: rotate(-3deg) scale(1.08); }
-  to { opacity: 1; transform: rotate(0deg) scale(1); }
+  0% { opacity: 0; transform: rotate(-2.5deg) scale(1.08); }
+  100% { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+@keyframes sniHeroFloatRise {
+  0% { opacity: 0; transform: translate3d(0, 5%, 0) scale(0.97); filter: blur(5px); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+@keyframes sniHeroElasticPop {
+  0% { opacity: 0; transform: scale(0.92); }
+  65% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
-.sni-hero-anim-fade { animation: sniHeroFade 0.65s ease both; }
-.sni-hero-anim-slide-left { animation: sniHeroSlideLeft 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-slide-right { animation: sniHeroSlideRight 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-slide-up { animation: sniHeroSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-slide-down { animation: sniHeroSlideDown 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-zoom-in { animation: sniHeroZoomIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-zoom-out { animation: sniHeroZoomOut 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-ken-burns { animation: sniHeroKenBurns 6s ease-out both; }
-.sni-hero-anim-blur-fade { animation: sniHeroBlurFade 0.75s ease-out both; }
-.sni-hero-anim-flip-x { animation: sniHeroFlipX 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-flip-y { animation: sniHeroFlipY 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-rotate-in { animation: sniHeroRotateIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.sni-hero-anim-none { animation: none; }
+/* Animation utility classes — all hardware-accelerated, zero-blink over outgoing layer */
+.sni-hero-anim-fade { animation: sniHeroFade 0.75s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-soft-dissolve { animation: sniHeroSoftDissolve 1.15s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-golden-glow { animation: sniHeroGoldenGlow 1s ease-out both; }
+.sni-hero-anim-luma-bright { animation: sniHeroLumaBright 0.9s ease-out both; }
+.sni-hero-anim-cinema-dim { animation: sniHeroCinemaDim 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-mist-reveal { animation: sniHeroMistReveal 1s ease-out both; }
+.sni-hero-anim-ethereal-bloom { animation: sniHeroEtherealBloom 1.05s ease-out both; }
+.sni-hero-anim-warm-sunset { animation: sniHeroWarmSunset 1s ease-out both; }
+
+.sni-hero-anim-ken-burns { animation: sniHeroKenBurns 6.5s ease-out both; }
+.sni-hero-anim-ken-burns-out { animation: sniHeroKenBurnsOut 6.5s ease-out both; }
+.sni-hero-anim-ken-burns-pan-left { animation: sniHeroKenBurnsPanLeft 6.5s ease-out both; }
+.sni-hero-anim-ken-burns-pan-right { animation: sniHeroKenBurnsPanRight 6.5s ease-out both; }
+.sni-hero-anim-zoom-in { animation: sniHeroZoomIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-zoom-out { animation: sniHeroZoomOut 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-dolly-zoom { animation: sniHeroDollyZoom 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-pulse-zoom { animation: sniHeroPulseZoom 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.sni-hero-anim-slide-left { animation: sniHeroSlideLeft 0.78s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-slide-right { animation: sniHeroSlideRight 0.78s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-slide-up { animation: sniHeroSlideUp 0.78s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-slide-down { animation: sniHeroSlideDown 0.78s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-diagonal-tr { animation: sniHeroDiagonalTR 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-diagonal-bl { animation: sniHeroDiagonalBL 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-parallax-left { animation: sniHeroParallaxLeft 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-parallax-right { animation: sniHeroParallaxRight 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.sni-hero-anim-wipe-left { animation: sniHeroWipeLeft 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-wipe-right { animation: sniHeroWipeRight 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-wipe-up { animation: sniHeroWipeUp 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-wipe-down { animation: sniHeroWipeDown 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-curtain-open { animation: sniHeroCurtainOpen 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-curtain-close { animation: sniHeroCurtainClose 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-horizontal-split { animation: sniHeroHorizontalSplit 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-diagonal-wipe { animation: sniHeroDiagonalWipe 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.sni-hero-anim-iris-circle { animation: sniHeroIrisCircle 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-iris-oval { animation: sniHeroIrisOval 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-diamond-bloom { animation: sniHeroDiamondBloom 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-hexagon-reveal { animation: sniHeroHexagonReveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-corner-fan { animation: sniHeroCornerFan 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-spotlight-sweep { animation: sniHeroSpotlightSweep 1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.sni-hero-anim-flip-x { animation: sniHeroFlipX 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-flip-y { animation: sniHeroFlipY 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-cube-left { animation: sniHeroCubeLeft 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-cube-right { animation: sniHeroCubeRight 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-page-turn { animation: sniHeroPageTurn 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-door-swing { animation: sniHeroDoorSwing 0.95s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+.sni-hero-anim-blur-fade { animation: sniHeroBlurFade 0.85s ease-out both; }
+.sni-hero-anim-prism-blur { animation: sniHeroPrismBlur 0.95s ease-out both; }
+.sni-hero-anim-rotate-in { animation: sniHeroRotateIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-float-rise { animation: sniHeroFloatRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sni-hero-anim-elastic-pop { animation: sniHeroElasticPop 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Even 'none' uses a gentle silk cross-dissolve so photo transitions NEVER blink abruptly */
+.sni-hero-anim-none { animation: sniHeroFade 0.45s ease-out both; }
 
 @keyframes sniModalPop {
   0% {

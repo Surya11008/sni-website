@@ -9,6 +9,10 @@ import HomeCategoryCards from '../components/HomeCategoryCards';
 import { normalizeImageUrl, upgradeToFullHdUrl } from '../components/notion/NotionCover';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import {
+  HERO_ANIMATION_GROUPS,
+  resolveHeroAnimationKey,
+} from '../utils/heroAnimations';
+import {
   Image as ImageIcon,
   Pencil,
   Trash2,
@@ -41,21 +45,7 @@ const SLIDE_TIMING_OPTIONS = [
   { value: 30000, label: '30 sec' },
 ];
 
-const SLIDE_ANIMATION_OPTIONS = [
-  { value: 'fade', label: 'Smooth Fade' },
-  { value: 'slide-left', label: 'Slide Left' },
-  { value: 'slide-right', label: 'Slide Right' },
-  { value: 'slide-up', label: 'Slide Up' },
-  { value: 'slide-down', label: 'Slide Down' },
-  { value: 'zoom-in', label: 'Zoom In' },
-  { value: 'zoom-out', label: 'Zoom Out' },
-  { value: 'ken-burns', label: 'Ken Burns (Slow Zoom)' },
-  { value: 'blur-fade', label: 'Blur Reveal' },
-  { value: 'flip-x', label: '3D Flip Horizontal' },
-  { value: 'flip-y', label: '3D Flip Vertical' },
-  { value: 'rotate-in', label: 'Rotate & Zoom' },
-  { value: 'none', label: 'Instant Cut (None)' },
-];
+// 50 curated smooth hero animations are imported from ../utils/heroAnimations
 
 const TEXT_POSITION_OPTIONS = [
   { value: 'top-left', label: 'Top Left' },
@@ -221,7 +211,31 @@ export default function Home() {
   });
 
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
+  const [prevSlideIndex, setPrevSlideIndex] = useState(null);
+  const [transitionTick, setTransitionTick] = useState(0);
+  const prevSlideClearTimerRef = useRef(null);
   const [isHovered, setIsHovered] = useState(false);
+
+  const goToSlide = useCallback((nextIndexOrUpdater) => {
+    setCurrentSlideIndex((prev) => {
+      const total = heroSettings.slides.length || 1;
+      const rawNext =
+        typeof nextIndexOrUpdater === 'function' ? nextIndexOrUpdater(prev) : nextIndexOrUpdater;
+      const normalized = ((rawNext % total) + total) % total;
+      if (normalized === prev) return prev;
+      setPrevSlideIndex(prev);
+      setTransitionTick((t) => t + 1);
+      if (prevSlideClearTimerRef.current) clearTimeout(prevSlideClearTimerRef.current);
+      prevSlideClearTimerRef.current = setTimeout(() => {
+        setPrevSlideIndex(null);
+      }, 1250);
+      return normalized;
+    });
+  }, [heroSettings.slides.length]);
+
+  useEffect(() => () => {
+    if (prevSlideClearTimerRef.current) clearTimeout(prevSlideClearTimerRef.current);
+  }, []);
   const recentUpdates = pageContents && pageContents.length > 0 ? pageContents : (homeRecentUpdates || []);
   const totalPublishedCount = recentUpdates.length;
 
@@ -471,7 +485,7 @@ export default function Home() {
   useEffect(() => {
     if (!heroSettings.autoSlide || isHovered || heroSettings.slides.length <= 1) return;
     const timer = setTimeout(() => {
-      setCurrentSlideIndex((prev) => (prev + 1) % heroSettings.slides.length);
+      goToSlide((prev) => (prev + 1) % heroSettings.slides.length);
     }, currentSlideDurationMs);
 
     return () => clearTimeout(timer);
@@ -481,19 +495,20 @@ export default function Home() {
     heroSettings.slides.length,
     currentSlideIndex,
     currentSlideDurationMs,
+    goToSlide,
   ]);
 
   // Slide navigation
   const handlePrevSlide = (e) => {
     if (e) e.stopPropagation();
-    setCurrentSlideIndex((prev) =>
+    goToSlide((prev) =>
       prev === 0 ? heroSettings.slides.length - 1 : prev - 1
     );
   };
 
   const handleNextSlide = (e) => {
     if (e) e.stopPropagation();
-    setCurrentSlideIndex((prev) => (prev + 1) % heroSettings.slides.length);
+    goToSlide((prev) => (prev + 1) % heroSettings.slides.length);
   };
 
   // Touch swipe support
@@ -710,12 +725,17 @@ export default function Home() {
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        {/* Layered Slides Sized Proportionally to Screen Width & Viewport Height */}
+        {/* Dual-Layer Blink-Free Slides (Outgoing stays solid underneath while Incoming glides in on top) */}
         {heroSettings.slides.map((slide, idx) => {
           const mediaUrl = upgradeToFullHdUrl(slide.url, 2560);
+          const totalSlides = heroSettings.slides.length;
+          const nextSlideIndex = totalSlides > 1 ? (currentSlideIndex + 1) % totalSlides : 0;
           const isActive = idx === currentSlideIndex;
-          const animKey = slide.animation || heroSettings.slideAnimation || 'fade';
-          const animClass = isActive ? `sni-hero-anim-${animKey}` : '';
+          const isOutgoing = prevSlideIndex !== null && idx === prevSlideIndex && !isActive;
+          const shouldPreload = isActive || isOutgoing || idx === nextSlideIndex || idx === 0;
+          const rawAnimKey = slide.animation || heroSettings.slideAnimation || 'fade';
+          const resolvedAnimKey = resolveHeroAnimationKey(rawAnimKey, transitionTick);
+          const animClass = isActive && transitionTick > 0 ? `sni-hero-anim-${resolvedAnimKey}` : '';
           const posClass =
             TEXT_POSITION_CLASSES[slide.textPosition] || TEXT_POSITION_CLASSES['bottom-center'];
           const videoSlide = isHeroVideo(mediaUrl, slide.mimeType);
@@ -723,11 +743,13 @@ export default function Home() {
 
           return (
             <div
-              key={`${idx}-${isActive ? 'active' : 'idle'}`}
+              key={slide.url || `hero-slide-${idx}`}
               className={
                 isActive
-                  ? `relative z-0 w-full flex items-center justify-center opacity-100 ${animClass}`
-                  : 'absolute inset-0 z-0 flex items-center justify-center opacity-0 pointer-events-none'
+                  ? `relative z-[2] w-full flex items-center justify-center opacity-100 will-change-transform ${animClass}`
+                  : isOutgoing
+                  ? 'absolute inset-0 z-[1] w-full flex items-center justify-center opacity-100 pointer-events-none'
+                  : 'absolute inset-0 z-0 w-full flex items-center justify-center opacity-0 pointer-events-none'
               }
             >
               {/* Soft Ambient Wide-Screen Fill (for wide PC monitors) */}
@@ -736,6 +758,8 @@ export default function Home() {
                   src={mediaUrl}
                   alt=""
                   aria-hidden="true"
+                  loading={shouldPreload ? 'eager' : 'lazy'}
+                  decoding="async"
                   className="hidden sm:block absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-45 pointer-events-none select-none"
                 />
               )}
@@ -753,9 +777,9 @@ export default function Home() {
                 <img
                   src={mediaUrl}
                   alt={slide.text || slide.fileName || `Hero slide ${idx + 1}`}
-                  loading={idx === 0 || isActive ? 'eager' : 'lazy'}
-                  fetchPriority={idx === 0 || isActive ? 'high' : 'auto'}
-                  decoding="async"
+                  loading={shouldPreload ? 'eager' : 'lazy'}
+                  fetchPriority={isActive || idx === nextSlideIndex ? 'high' : 'auto'}
+                  decoding={isActive || isOutgoing ? 'sync' : 'async'}
                   className="relative z-1 w-auto max-w-full h-auto max-h-[68dvh] sm:max-h-[70dvh] lg:max-h-[min(72dvh,560px)] mx-auto block select-none shadow-2xl"
                 />
               ) : (
@@ -840,7 +864,7 @@ export default function Home() {
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => setCurrentSlideIndex(idx)}
+                    onClick={() => goToSlide(idx)}
                     className={`relative h-1.5 rounded-full overflow-hidden transition-all cursor-pointer ${
                       isActive ? 'w-10 bg-white/35' : 'w-2.5 bg-white/40 hover:bg-white/75'
                     }`}
@@ -968,10 +992,14 @@ export default function Home() {
                       }
                       className="p-1.5 rounded-lg border border-slate-300 bg-white font-bold text-slate-800"
                     >
-                      {SLIDE_ANIMATION_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
+                      {HERO_ANIMATION_GROUPS.map((grp) => (
+                        <optgroup key={grp.group} label={grp.group}>
+                          {grp.options.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                   </div>
@@ -1204,10 +1232,14 @@ export default function Home() {
                                 className="px-1.5 py-1 rounded-lg border border-slate-300 bg-white text-[10.5px] font-medium text-slate-700"
                               >
                                 <option value="">Anim: Global</option>
-                                {SLIDE_ANIMATION_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
+                                {HERO_ANIMATION_GROUPS.map((grp) => (
+                                  <optgroup key={grp.group} label={grp.group}>
+                                    {grp.options.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </option>
+                                    ))}
+                                  </optgroup>
                                 ))}
                               </select>
                             </div>
