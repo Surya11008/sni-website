@@ -122,6 +122,12 @@ export async function uploadEditorFile(file, { subFolder = 'Articles' } = {}) {
   const mimeType = file.type || 'application/octet-stream';
   const size = file.size || 0;
 
+  if (size > 35 * 1024 * 1024) {
+    throw new Error(
+      `File "${fileName}" is ${formatFileSize(size)}. Google Apps Script upload limit is ~35 MB per file — please upload it directly to your Google Drive SNI folder and paste the link using "Link / Embed".`
+    );
+  }
+
   let fallbackDataUrl = '';
   let uploadInput = file;
 

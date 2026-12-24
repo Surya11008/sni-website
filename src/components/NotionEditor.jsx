@@ -1085,6 +1085,7 @@ const NotionEditor = forwardRef(function NotionEditor(
   const allFileInputRef = useRef(null);
   const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [uploadStatusText, setUploadStatusText] = useState('');
+  const [uploadErrorText, setUploadErrorText] = useState('');
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const containerRef = useRef(null);
   const pasteMenuRef = useRef(null);
@@ -1322,6 +1323,7 @@ const NotionEditor = forwardRef(function NotionEditor(
     const files = Array.from(fileList || []).filter(Boolean);
     if (!files.length) return;
     setIsUploadingFile(true);
+    setUploadErrorText('');
     let successCount = 0;
     let lastError = '';
     try {
@@ -1348,6 +1350,7 @@ const NotionEditor = forwardRef(function NotionEditor(
         );
         setActivePopover(null);
       } else if (lastError) {
+        setUploadErrorText(lastError);
         showToolNotice(lastError);
       }
     } finally {
@@ -2714,9 +2717,9 @@ const NotionEditor = forwardRef(function NotionEditor(
                     accept="video/*"
                     className="hidden"
                     onChange={async (e) => {
-                      const files = e.target.files;
+                      const files = Array.from(e.target.files || []).filter(Boolean);
                       e.target.value = '';
-                      if (files?.length) await handleUploadAnyFiles(files);
+                      if (files.length) await handleUploadAnyFiles(files);
                     }}
                   />
                   <button
@@ -2762,9 +2765,9 @@ const NotionEditor = forwardRef(function NotionEditor(
                     multiple
                     className="hidden"
                     onChange={async (e) => {
-                      const files = e.target.files;
+                      const files = Array.from(e.target.files || []).filter(Boolean);
                       e.target.value = '';
-                      if (files?.length) await handleUploadAnyFiles(files);
+                      if (files.length) await handleUploadAnyFiles(files);
                     }}
                   />
                   <div
@@ -2806,6 +2809,18 @@ const NotionEditor = forwardRef(function NotionEditor(
                       </div>
                     )}
                   </div>
+                  {uploadErrorText && (
+                    <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11.5px] font-semibold flex items-start justify-between gap-2">
+                      <span>{uploadErrorText}</span>
+                      <button
+                        type="button"
+                        onClick={() => setUploadErrorText('')}
+                        className="text-rose-500 hover:text-rose-800 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
