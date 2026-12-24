@@ -175,6 +175,34 @@ function upgradeLegacyHtmlForEditor(htmlString) {
         changed = true;
       }
     });
+    // Upgrade legacy <font color="..."> tags (from execCommand) into <span style="color:..." data-text-color="...">
+    doc.body.querySelectorAll('font[color]').forEach((fontEl) => {
+      const col = (fontEl.getAttribute('color') || '').trim();
+      if (!col) return;
+      const span = doc.createElement('span');
+      span.style.color = col;
+      span.setAttribute('data-text-color', col);
+      while (fontEl.firstChild) span.appendChild(fontEl.firstChild);
+      fontEl.replaceWith(span);
+      changed = true;
+    });
+    // Ensure any legacy data-sni-text-color / data-sni-bg-color spans carry standard data-text-color / data-background-color
+    doc.body.querySelectorAll('[data-sni-text-color]').forEach((el) => {
+      const col = (el.getAttribute('data-sni-text-color') || '').trim();
+      if (col && col !== 'default') {
+        if (!el.style.color) el.style.color = col;
+        if (!el.getAttribute('data-text-color')) el.setAttribute('data-text-color', col);
+        changed = true;
+      }
+    });
+    doc.body.querySelectorAll('[data-sni-bg-color]').forEach((el) => {
+      const bg = (el.getAttribute('data-sni-bg-color') || '').trim();
+      if (bg && bg !== 'default') {
+        if (!el.style.backgroundColor) el.style.backgroundColor = bg;
+        if (!el.getAttribute('data-background-color')) el.setAttribute('data-background-color', bg);
+        changed = true;
+      }
+    });
     return changed ? doc.body.innerHTML : htmlString;
   } catch {
     return htmlString;
@@ -724,9 +752,14 @@ const createSniBgColorStyle = createReactStyleSpec(
   }
 );
 
+const BLOCK_TAGS_FOR_COLOR = new Set([
+  'P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+  'LI', 'UL', 'OL', 'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH', 'SECTION', 'ARTICLE',
+]);
+
 // Override BlockNote's built-in textColor & backgroundColor specs so hex/rgb colors
-// (from SniColorPickerButton, Google Docs paste, or saved posts) always render inline
-// inside the editor and survive save/reload cycles instead of falling back to black text.
+// (from SniColorPickerButton, Google Docs paste, execCommand <font color>, or saved posts)
+// always render inline inside the editor and survive save/reload cycles.
 const customTextColorStyle = createStyleSpec(
   {
     type: 'textColor',
@@ -750,12 +783,14 @@ const customTextColorStyle = createStyleSpec(
       return { dom, contentDOM: dom };
     },
     parse: (element) => {
-      if (element.tagName === 'SPAN') {
-        const attrColor =
-          element.getAttribute('data-sni-text-color') || element.getAttribute('data-text-color');
-        if (attrColor && attrColor !== 'default') return attrColor;
-        if (element.style.color) return element.style.color;
-      }
+      const tag = (element.tagName || '').toUpperCase();
+      if (BLOCK_TAGS_FOR_COLOR.has(tag)) return undefined;
+      const attrColor =
+        element.getAttribute('data-sni-text-color') ||
+        element.getAttribute('data-text-color') ||
+        (tag === 'FONT' ? element.getAttribute('color') : '');
+      if (attrColor && attrColor !== 'default') return attrColor;
+      if (element.style?.color) return element.style.color;
       return undefined;
     },
   }
@@ -788,11 +823,14 @@ const customBgColorStyle = createStyleSpec(
       return { dom, contentDOM: dom };
     },
     parse: (element) => {
-      if (element.tagName === 'SPAN') {
-        const attrBg =
-          element.getAttribute('data-sni-bg-color') || element.getAttribute('data-background-color');
-        if (attrBg && attrBg !== 'default') return attrBg;
-        if (element.style.backgroundColor) return element.style.backgroundColor;
+      const tag = (element.tagName || '').toUpperCase();
+      if (BLOCK_TAGS_FOR_COLOR.has(tag)) return undefined;
+      const attrBg =
+        element.getAttribute('data-sni-bg-color') || element.getAttribute('data-background-color');
+      if (attrBg && attrBg !== 'default') return attrBg;
+      const styleBg = element.style?.backgroundColor;
+      if (styleBg && styleBg !== 'transparent' && styleBg !== 'rgba(0, 0, 0, 0)') {
+        return styleBg;
       }
       return undefined;
     },
