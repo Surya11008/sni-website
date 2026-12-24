@@ -299,7 +299,7 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <PortalProvider>
-          <BrowserRouter>
+          <BrowserRouter useTransitions={false}>
             <AppRoutes />
           </BrowserRouter>
         </PortalProvider>
