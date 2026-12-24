@@ -1,8 +1,9 @@
 import { useEffect, useId } from 'react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Download } from 'lucide-react';
 import { NotionLinkPreview, NotionEmbed, getEmbedInfo } from './notion';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import { TELUGU_FONTS_CATALOG, loadTeluguGoogleFont } from '../utils/teluguFonts';
+import { classifyFile } from '../utils/editorFileUpload';
 
 /**
  * RichContentRenderer
@@ -241,6 +242,28 @@ export default function RichContentRenderer({
                 key: `callout-${itemKey}`,
               });
               return;
+            }
+
+            // 0c. Custom Uploaded File Attachment block (sniFile)
+            const fileNode = el.hasAttribute('data-sni-file')
+              ? el
+              : el.querySelector?.('[data-sni-file]');
+            if (fileNode) {
+              const rawUrl = fileNode.getAttribute('data-url') || '';
+              if (rawUrl) {
+                flush(`html-${itemKey}`);
+                out.push({
+                  type: 'file',
+                  url: rawUrl,
+                  downloadUrl: fileNode.getAttribute('data-download-url') || rawUrl,
+                  name: fileNode.getAttribute('data-name') || 'Attached File',
+                  sizeLabel: fileNode.getAttribute('data-size') || '',
+                  typeLabel: fileNode.getAttribute('data-type') || 'FILE',
+                  mimeType: fileNode.getAttribute('data-mime') || '',
+                  key: `file-${itemKey}`,
+                });
+                return;
+              }
             }
 
             // 1. Direct <video> or BlockNote video block container
@@ -547,6 +570,51 @@ export default function RichContentRenderer({
                     style={seg.customWidth ? { width: seg.customWidth, maxWidth: '100%' } : undefined}
                   >
                     <NotionLinkPreview url={seg.url} />
+                  </div>
+                );
+              }
+              if (seg.type === 'file') {
+                const fInfo = classifyFile({ name: seg.name, mimeType: seg.mimeType });
+                return (
+                  <div
+                    key={seg.key}
+                    className="my-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 shadow-2xs"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-xl shrink-0">
+                        {fInfo.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#0F294A] break-words">{seg.name}</div>
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mt-0.5">
+                          <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[#0F294A] text-[10px] font-bold">
+                            {seg.typeLabel || fInfo.label}
+                          </span>
+                          {seg.sizeLabel && <span>{seg.sizeLabel}</span>}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <a
+                        href={seg.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[#0F294A] text-xs font-bold no-underline transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Open</span>
+                      </a>
+                      <a
+                        href={seg.downloadUrl || seg.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={seg.name || 'file'}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold no-underline transition"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
+                      </a>
+                    </div>
                   </div>
                 );
               }

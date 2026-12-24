@@ -55,12 +55,16 @@ import {
   BookOpen,
   CalendarDays,
   Video,
+  Paperclip,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import NotionEmbed from './notion/NotionEmbed';
 import NotionLinkPreview from './notion/NotionLinkPreview';
 import BlockToolsPalette from './notion/BlockToolsPalette';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
+import { uploadEditorFile, classifyFile } from '../utils/editorFileUpload';
 
 function compressImageFile(file) {
   return new Promise((resolve) => {
@@ -629,7 +633,123 @@ const createSniCallout = createReactBlockSpec(
   }
 );
 
-// 4. Custom Inline Notion Mention Chip (`Paste as -> Mention`)
+// 4. Custom Uploaded File Attachment Block (PDF, Word, Excel, PPT, ZIP, TXT, CSV, APK, etc.)
+const createSniFile = createReactBlockSpec(
+  {
+    type: 'sniFile',
+    propSchema: {
+      url: { default: '' },
+      downloadUrl: { default: '' },
+      name: { default: 'Attached File' },
+      sizeLabel: { default: '' },
+      typeLabel: { default: 'FILE' },
+      mimeType: { default: '' },
+    },
+    content: 'none',
+  },
+  {
+    render: ({ block, editor }) => {
+      const info = classifyFile({
+        name: block.props.name,
+        mimeType: block.props.mimeType,
+      });
+      const openHref = block.props.url || '#';
+      const downloadHref = block.props.downloadUrl || block.props.url || '#';
+      return (
+        <div
+          contentEditable={false}
+          data-sni-file="true"
+          className="sni-custom-block-ui my-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:border-amber-300/80 transition select-none"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-white border border-slate-200 shadow-2xs flex items-center justify-center text-xl shrink-0">
+              {info.icon}
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-[#0F294A] truncate">
+                {block.props.name || 'Attached File'}
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mt-0.5">
+                <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[#0F294A] text-[10px] font-bold">
+                  {block.props.typeLabel || info.label}
+                </span>
+                {block.props.sizeLabel && <span>{block.props.sizeLabel}</span>}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href={openHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-[#0F294A] text-xs font-bold no-underline transition"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Open</span>
+            </a>
+            <a
+              href={downloadHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              download={block.props.name || 'file'}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold no-underline transition"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download</span>
+            </a>
+            {editor.isEditable && (
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    editor.removeBlocks([block]);
+                  } catch (e) {
+                    console.warn('Could not remove file block:', e);
+                  }
+                }}
+                className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-500 cursor-pointer transition"
+                title="Remove file"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      );
+    },
+    parse: (element) => {
+      if (element?.hasAttribute?.('data-sni-file')) {
+        return {
+          url: element.getAttribute('data-url') || '',
+          downloadUrl: element.getAttribute('data-download-url') || element.getAttribute('data-url') || '',
+          name: element.getAttribute('data-name') || 'Attached File',
+          sizeLabel: element.getAttribute('data-size') || '',
+          typeLabel: element.getAttribute('data-type') || 'FILE',
+          mimeType: element.getAttribute('data-mime') || '',
+        };
+      }
+      return undefined;
+    },
+    toExternalHTML: ({ block }) => (
+      <div
+        data-sni-file="true"
+        data-url={block.props.url}
+        data-download-url={block.props.downloadUrl || block.props.url}
+        data-name={block.props.name}
+        data-size={block.props.sizeLabel || ''}
+        data-type={block.props.typeLabel || 'FILE'}
+        data-mime={block.props.mimeType || ''}
+      >
+        <a href={block.props.url} target="_blank" rel="noopener noreferrer">
+          {`${block.props.name || 'Attached File'}${block.props.sizeLabel ? ` (${block.props.sizeLabel})` : ''}`}
+        </a>
+      </div>
+    ),
+  }
+);
+
+// 5. Custom Inline Notion Mention Chip (`Paste as -> Mention`)
 const createSniMention = createReactInlineContentSpec(
   {
     type: 'sniMention',
@@ -844,6 +964,7 @@ const sniSchema = withMultiColumn(
       sniEmbed: createSniEmbed(),
       sniBookmark: createSniBookmark(),
       sniCallout: createSniCallout(),
+      sniFile: createSniFile(),
     },
     inlineContentSpecs: {
       sniMention: createSniMention,
@@ -960,6 +1081,11 @@ const NotionEditor = forwardRef(function NotionEditor(
   // shape: { url, blockId, isVideo, isImage, isAudio, top, left, activeIndex }
 
   const imageFileInputRef = useRef(null);
+  const videoFileInputRef = useRef(null);
+  const allFileInputRef = useRef(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [uploadStatusText, setUploadStatusText] = useState('');
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const containerRef = useRef(null);
   const pasteMenuRef = useRef(null);
   const rawEditorId = useId();
@@ -1162,6 +1288,74 @@ const NotionEditor = forwardRef(function NotionEditor(
     [syncHtmlOutput]
   );
 
+  const insertFileBlock = useCallback((meta) => {
+    if (!meta?.url) return;
+    if (meta.kind === 'image') {
+      insertImage(meta.url, '');
+      return;
+    }
+    if (meta.kind === 'video' || meta.kind === 'audio' || meta.kind === 'pdf') {
+      insertBlockAtCursor({
+        type: 'sniEmbed',
+        props: {
+          url: meta.url,
+          width: '',
+          align: 'center',
+        },
+      });
+      return;
+    }
+    insertBlockAtCursor({
+      type: 'sniFile',
+      props: {
+        url: meta.url,
+        downloadUrl: meta.downloadUrl || meta.url,
+        name: meta.name || 'Attached File',
+        sizeLabel: meta.sizeLabel || '',
+        typeLabel: meta.typeLabel || 'FILE',
+        mimeType: meta.mimeType || '',
+      },
+    });
+  }, [insertBlockAtCursor, insertImage]);
+
+  const handleUploadAnyFiles = useCallback(async (fileList) => {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
+    setIsUploadingFile(true);
+    let successCount = 0;
+    let lastError = '';
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        setUploadStatusText(
+          files.length > 1
+            ? `Uploading (${i + 1}/${files.length}): ${f.name}...`
+            : `Uploading: ${f.name}...`
+        );
+        try {
+          const meta = await uploadEditorFile(f, { subFolder: 'Articles' });
+          insertFileBlock(meta);
+          successCount += 1;
+        } catch (err) {
+          lastError = err?.message || `Failed to upload ${f.name}`;
+        }
+      }
+      if (successCount > 0) {
+        showToolNotice(
+          successCount === 1
+            ? `Uploaded & inserted 1 file`
+            : `Uploaded & inserted ${successCount} files`
+        );
+        setActivePopover(null);
+      } else if (lastError) {
+        showToolNotice(lastError);
+      }
+    } finally {
+      setIsUploadingFile(false);
+      setUploadStatusText('');
+    }
+  }, [insertFileBlock, showToolNotice]);
+
   const handleSelectTool = useCallback(
     async (tool) => {
       const ed = editorRef.current;
@@ -1173,6 +1367,8 @@ const NotionEditor = forwardRef(function NotionEditor(
             setActivePopover('image');
           } else if (tool.payload === 'video') {
             setActivePopover('video');
+          } else if (tool.payload === 'file') {
+            setActivePopover('file');
           } else if (tool.payload === 'link-bookmark') {
             setLinkMode('bookmark');
             setActivePopover('link');
@@ -1724,6 +1920,18 @@ const NotionEditor = forwardRef(function NotionEditor(
     const defaultItems = getDefaultReactSlashMenuItems(ed);
     const customItems = [
       {
+        title: 'Upload File (Any Type)',
+        subtext: 'PDF, Word, Excel, PPT, Video, Audio, Image, ZIP...',
+        group: 'Media & Embeds',
+        icon: <Paperclip className="w-4 h-4 text-emerald-600" />,
+        aliases: ['file', 'upload', 'attach', 'pdf', 'doc', 'docx', 'excel', 'zip', 'audio', 'mp3', 'ppt'],
+        onItemClick: () => {
+          setDismissedTemplates(true);
+          setActivePopover('file');
+          setInputUrl('');
+        },
+      },
+      {
         title: 'Callout',
         subtext: 'Highlight key verse, takeaway, or notice box',
         group: 'SNI Blocks',
@@ -2031,6 +2239,23 @@ const NotionEditor = forwardRef(function NotionEditor(
               >
                 <Play className="w-3.5 h-3.5" />
                 <span>Video</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePopover(activePopover === 'file' ? null : 'file');
+                  setInputUrl('');
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  activePopover === 'file'
+                    ? 'bg-[#0F294A] text-white border-[#0F294A]'
+                    : 'bg-amber-50 hover:bg-amber-100 text-[#0F294A] border-amber-300'
+                }`}
+                title="Upload any type of file (PDF, Word, Excel, PPT, Audio, Video, Image, ZIP, etc.)"
+              >
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>File</span>
               </button>
 
               <button
@@ -2411,7 +2636,8 @@ const NotionEditor = forwardRef(function NotionEditor(
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#0F294A]">
                   {activePopover === 'image' && 'Insert Image into Note'}
-                  {activePopover === 'video' && 'Embed Video Player (YouTube / Vimeo / MP4)'}
+                  {activePopover === 'video' && 'Upload or Embed Video (MP4 / YouTube / Vimeo)'}
+                  {activePopover === 'file' && 'Upload Any File (All Formats Supported)'}
                   {activePopover === 'link' && 'Add Website Bookmark Card or Live Embed'}
                 </span>
                 <button
@@ -2481,26 +2707,105 @@ const NotionEditor = forwardRef(function NotionEditor(
               )}
 
               {activePopover === 'video' && (
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                   <input
-                    type="url"
-                    value={inputUrl}
-                    onChange={(e) => setInputUrl(e.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=... or Vimeo / MP4 link"
-                    className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F294A]/20"
+                    ref={videoFileInputRef}
+                    type="file"
+                    accept="video/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const files = e.target.files;
+                      e.target.value = '';
+                      if (files?.length) await handleUploadAnyFiles(files);
+                    }}
                   />
                   <button
                     type="button"
-                    disabled={!inputUrl.trim()}
-                    onClick={() => {
-                      insertVideo(inputUrl);
-                      setActivePopover(null);
-                      setInputUrl('');
-                    }}
-                    className="px-4 py-2 rounded-lg bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer shrink-0"
+                    disabled={isUploadingFile}
+                    onClick={() => videoFileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-[#0F294A] border border-amber-300 text-xs font-bold cursor-pointer shrink-0 disabled:opacity-60"
                   >
-                    Embed Video
+                    {isUploadingFile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                    <span>{isUploadingFile ? 'Uploading...' : 'Upload Video'}</span>
                   </button>
+                  <span className="text-[11px] text-slate-400 text-center">or</span>
+                  <div className="flex flex-1 gap-2">
+                    <input
+                      type="url"
+                      value={inputUrl}
+                      onChange={(e) => setInputUrl(e.target.value)}
+                      placeholder="https://www.youtube.com/watch?v=... or Vimeo / MP4 link"
+                      className="flex-1 px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0F294A]/20"
+                    />
+                    <button
+                      type="button"
+                      disabled={!inputUrl.trim()}
+                      onClick={() => {
+                        insertVideo(inputUrl);
+                        setActivePopover(null);
+                        setInputUrl('');
+                      }}
+                      className="px-4 py-2 rounded-lg bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-semibold disabled:opacity-40 cursor-pointer shrink-0"
+                    >
+                      Embed Video
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {activePopover === 'file' && (
+                <div className="space-y-2.5">
+                  <input
+                    ref={allFileInputRef}
+                    type="file"
+                    accept="*/*"
+                    multiple
+                    className="hidden"
+                    onChange={async (e) => {
+                      const files = e.target.files;
+                      e.target.value = '';
+                      if (files?.length) await handleUploadAnyFiles(files);
+                    }}
+                  />
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDraggingFiles(true);
+                    }}
+                    onDragLeave={() => setIsDraggingFiles(false)}
+                    onDrop={async (e) => {
+                      e.preventDefault();
+                      setIsDraggingFiles(false);
+                      if (e.dataTransfer?.files?.length) {
+                        await handleUploadAnyFiles(e.dataTransfer.files);
+                      }
+                    }}
+                    onClick={() => !isUploadingFile && allFileInputRef.current?.click()}
+                    className={`rounded-xl border-2 border-dashed p-5 text-center transition cursor-pointer ${
+                      isDraggingFiles
+                        ? 'border-[#C59B27] bg-amber-50'
+                        : 'border-slate-300 hover:border-[#0F294A] bg-slate-50/70'
+                    }`}
+                  >
+                    {isUploadingFile ? (
+                      <div className="flex flex-col items-center gap-2 text-[#0F294A]">
+                        <Loader2 className="w-6 h-6 animate-spin text-[#C59B27]" />
+                        <p className="text-xs font-bold">{uploadStatusText || 'Uploading file...'}</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="w-10 h-10 rounded-full bg-white border border-slate-200 shadow-2xs mx-auto flex items-center justify-center">
+                          <Paperclip className="w-5 h-5 text-[#0F294A]" />
+                        </div>
+                        <p className="text-xs font-bold text-[#0F294A]">
+                          Click to browse or drag &amp; drop any files here
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Supports PDF, Word, Excel, PowerPoint, Images, Videos, Audio, ZIP, TXT, CSV &amp; more (multiple files allowed)
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

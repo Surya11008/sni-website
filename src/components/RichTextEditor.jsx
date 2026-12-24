@@ -34,7 +34,10 @@ import {
   Heading3,
   Pilcrow,
   CheckSquare,
+  Paperclip,
+  Loader2,
 } from 'lucide-react';
+import { uploadEditorFile, buildUploadedFileHtml } from '../utils/editorFileUpload';
 
 // ==============================================================
 // TELUGU & STANDARD FONTS
@@ -155,6 +158,13 @@ const SLASH_BLOCKS = [
     cmd: (editor) => editor.insertDivider(),
   },
   {
+    id: 'file',
+    label: 'Upload File (Any Type)',
+    desc: 'Upload PDF, Word, Excel, PPT, Video, Audio, Image, ZIP...',
+    icon: '📎',
+    cmd: (editor) => editor.triggerFileUpload(),
+  },
+  {
     id: 'image',
     label: 'Image',
     desc: 'Embed an image with a web URL',
@@ -190,6 +200,8 @@ export default function RichTextEditor({
   isNotionStyle = true,
 }) {
   const editorRef = useRef(null);
+  const fileUploadInputRef = useRef(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
 
   // States
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -550,6 +562,31 @@ export default function RichTextEditor({
     setShowImageModal(true);
   };
 
+  const triggerFileUpload = () => {
+    fileUploadInputRef.current?.click();
+  };
+
+  const handleUploadFiles = async (e) => {
+    const files = Array.from(e.target.files || []).filter(Boolean);
+    e.target.value = '';
+    if (!files.length) return;
+    setIsUploadingFile(true);
+    try {
+      for (const file of files) {
+        try {
+          const meta = await uploadEditorFile(file, { subFolder: 'Articles' });
+          const html = buildUploadedFileHtml(meta);
+          execCmd('insertHTML', html);
+        } catch (err) {
+          console.warn('File upload error:', err);
+          alert(err?.message || `Failed to upload ${file.name}`);
+        }
+      }
+    } finally {
+      setIsUploadingFile(false);
+    }
+  };
+
   const applyImage = (e) => {
     e.preventDefault();
     if (!imageUrl) return;
@@ -594,6 +631,7 @@ export default function RichTextEditor({
       insertDivider,
       openImageModal,
       openLinkModal,
+      triggerFileUpload,
     };
     block.cmd(editorActions);
   };
@@ -1161,6 +1199,29 @@ export default function RichTextEditor({
               title="Insert Image"
             >
               <ImageIcon className="w-4 h-4" />
+            </button>
+
+            <input
+              ref={fileUploadInputRef}
+              type="file"
+              accept="*/*"
+              multiple
+              className="hidden"
+              onChange={handleUploadFiles}
+            />
+            <button
+              type="button"
+              disabled={isUploadingFile}
+              onClick={triggerFileUpload}
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-[#071B3B] font-semibold border border-amber-200/80 transition cursor-pointer text-xs disabled:opacity-60"
+              title="Upload any file (PDF, Word, Excel, PPT, Video, Audio, Image, ZIP, etc.)"
+            >
+              {isUploadingFile ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C59B27]" />
+              ) : (
+                <Paperclip className="w-3.5 h-3.5 text-[#C59B27]" />
+              )}
+              <span>{isUploadingFile ? 'Uploading...' : 'File'}</span>
             </button>
 
             <button

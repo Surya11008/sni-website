@@ -56,8 +56,20 @@ export function getEmbedInfo(url = '') {
     };
   }
 
-  // 2c. Direct Video File / Data Video
-  if (trimmed.startsWith('data:video/') || /\.(mp4|webm|ogg|mov|m4v|mkv|avi)(\?.*)?$/i.test(trimmed)) {
+  // 2c. Direct Video File / Data Video / Drive Video tagged by SNI uploader
+  if (
+    trimmed.startsWith('data:video/') ||
+    /[?&]sni_type=video\b/i.test(trimmed) ||
+    /\.(mp4|webm|ogg|mov|m4v|mkv|avi)(\?.*)?$/i.test(trimmed)
+  ) {
+    const driveVideoMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (driveVideoMatch) {
+      return {
+        type: 'pdf',
+        embedUrl: `https://drive.google.com/file/d/${driveVideoMatch[1]}/preview`,
+        rawUrl: trimmed,
+      };
+    }
     return {
       type: 'video-file',
       embedUrl: trimmed,
@@ -78,6 +90,13 @@ export function getEmbedInfo(url = '') {
   if (trimmed.includes('drive.google.com/file/d/')) {
     const fileId = trimmed.match(/file\/d\/([a-zA-Z0-9_-]+)/)?.[1];
     if (fileId) {
+      if (/[?&]sni_type=audio\b/i.test(trimmed)) {
+        return {
+          type: 'audio',
+          embedUrl: `https://drive.google.com/uc?export=download&id=${fileId}`,
+          rawUrl: trimmed,
+        };
+      }
       return {
         type: 'pdf',
         embedUrl: `https://drive.google.com/file/d/${fileId}/preview`,
@@ -94,16 +113,16 @@ export function getEmbedInfo(url = '') {
     };
   }
 
-  // 5. Direct Audio (mp3, wav, ogg, m4a)
-  if (/\.(mp3|wav|ogg|m4a|aac)(\?.*)?$/i.test(trimmed)) {
+  // 5. Direct Audio (mp3, wav, ogg, m4a, data:audio)
+  if (trimmed.startsWith('data:audio/') || /\.(mp3|wav|ogg|m4a|aac|flac|opus|wma)(\?.*)?$/i.test(trimmed)) {
     return {
       type: 'audio',
       embedUrl: trimmed,
     };
   }
 
-  // 6. Direct PDF
-  if (/\.pdf(\?.*)?$/i.test(trimmed)) {
+  // 6. Direct PDF / Data PDF
+  if (trimmed.startsWith('data:application/pdf') || /\.pdf(\?.*)?$/i.test(trimmed)) {
     return {
       type: 'pdf',
       embedUrl: trimmed,

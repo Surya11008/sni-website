@@ -817,8 +817,18 @@ export function getBlockToolsCatalog() {
     },
 
     // =========================================================================
-    // 6. MEDIA & EMBEDS (10)
+    // 6. MEDIA & EMBEDS (11)
     // =========================================================================
+    {
+      id: 'med-upload-file',
+      title: 'Upload Any File',
+      description: 'PDF, Word, Excel, PPT, Video, Audio, Image, ZIP & more',
+      category: 'media',
+      emoji: '📎',
+      keywords: ['file', 'upload', 'attach', 'pdf', 'doc', 'docx', 'excel', 'ppt', 'zip', 'audio', 'video', 'all'],
+      kind: 'popover',
+      payload: 'file',
+    },
     {
       id: 'med-image',
       title: 'Insert / Upload Image',
