@@ -13,21 +13,18 @@ import SniLoader from './components/SniLoader';
 import ContentProtectionGuard from './components/ContentProtectionGuard';
 import PushNotificationListener from './components/PushNotificationListener';
 
-// Keep Home eager for instant first paint; lazy-load all other routes and prefetch them on idle
+// Keep primary navigation routes eager for instant 0ms single-click transitions; lazy-load secondary/heavy routes
 import Home from './pages/Home';
+import DynamicPage from './pages/DynamicPage';
+import CategoryPage from './pages/CategoryPage';
+import ContentDetailPage from './pages/ContentDetailPage';
 const loadDashboard = () => import('./pages/Dashboard');
 const loadAdminPanel = () => import('./pages/AdminPanel');
-const loadDynamicPage = () => import('./pages/DynamicPage');
-const loadCategoryPage = () => import('./pages/CategoryPage');
-const loadContentDetailPage = () => import('./pages/ContentDetailPage');
 const loadEcosystemAppPage = () => import('./pages/EcosystemAppPage');
 const loadGalleryPage = () => import('./pages/GalleryPage');
 
 const Dashboard = lazy(loadDashboard);
 const AdminPanel = lazy(loadAdminPanel);
-const DynamicPage = lazy(loadDynamicPage);
-const CategoryPage = lazy(loadCategoryPage);
-const ContentDetailPage = lazy(loadContentDetailPage);
 const EcosystemAppPage = lazy(loadEcosystemAppPage);
 const GalleryPage = lazy(loadGalleryPage);
 
@@ -92,7 +89,7 @@ function AppRoutes() {
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] font-sans text-slate-900 antialiased selection:bg-amber-200 selection:text-[#0F294A]">
       <Navbar />
       <main className="flex-1">
-        <Suspense fallback={<RouteLoader />}>
+        <Suspense key={location.pathname} fallback={<RouteLoader />}>
         <Routes location={location}>
           {/* Authentication Routes */}
           <Route path="/signin" element={<RedirectToAuthSignIn />} />
@@ -223,12 +220,9 @@ export default function App() {
     }
   }, []);
 
-  // Silently prefetch ALL route chunks immediately so clicking ANY page opens at 0ms
+  // Silently prefetch secondary lazy route chunks immediately so clicking ANY page opens at 0ms
   useEffect(() => {
     const prefetchAll = () => {
-      loadDynamicPage().catch(() => {});
-      loadCategoryPage().catch(() => {});
-      loadContentDetailPage().catch(() => {});
       loadGalleryPage().catch(() => {});
       loadDashboard().catch(() => {});
       loadEcosystemAppPage().catch(() => {});
@@ -305,7 +299,7 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <PortalProvider>
-          <BrowserRouter useTransitions={false}>
+          <BrowserRouter>
             <AppRoutes />
           </BrowserRouter>
         </PortalProvider>

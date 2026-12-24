@@ -369,8 +369,8 @@ export default function ContentDetailPage() {
       const cat = cap(data.categorySlug || paramCategorySlug || 'worship');
       const page = cap(data.pageSlug || paramPageSlug || 'sermons');
       const desiredUrl = `/Home/${cat}/${page}/${data.id}`;
-      if (window.location.pathname !== desiredUrl) {
-        window.history.replaceState(null, '', desiredUrl);
+      if (location.pathname !== desiredUrl) {
+        navigate(desiredUrl, { replace: true, state: location.state });
       }
       setLoading(false);
     };
@@ -1391,6 +1391,7 @@ export default function ContentDetailPage() {
         {isAdmin && isEditing && (
           <EditorErrorBoundary onClose={() => setIsEditing(false)}>
             <Suspense
+              key={article?.id || 'edit-post'}
               fallback={
                 <div className="fixed inset-0 z-[100] bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 text-center">
                   <SniLoader label="Opening editor..." size="lg" />
@@ -1667,7 +1668,8 @@ export default function ContentDetailPage() {
                       } catch {
                         window.scrollTo(0, 0);
                       }
-                      navigate(`/Home/${post.categorySlug || currentCategorySlug}/${post.pageSlug || article.pageSlug || 'sermons'}/${post.id}`);
+                      const capSeg = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+                      navigate(`/Home/${capSeg(post.categorySlug || currentCategorySlug)}/${capSeg(post.pageSlug || article.pageSlug || 'sermons')}/${post.id}`);
                     }}
                     className="relative group cursor-pointer space-y-2.5 text-left"
                   >

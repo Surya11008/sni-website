@@ -182,6 +182,10 @@ export default function DynamicPage() {
     getPageBreadcrumbChain,
   } = usePortal();
   const navigate = useNavigate();
+  const buildPostUrl = (cat, page, id) => {
+    const capSeg = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+    return `/Home/${capSeg(cat || 'worship')}/${capSeg(page || 'sermons')}/${id}`;
+  };
 
   // Initialize pageInfo synchronously on frame 1
   const pageInfo = (getPageInfo ? getPageInfo(categorySlug, pageSlug) : null) || { category: null, page: null };
@@ -1287,7 +1291,7 @@ export default function DynamicPage() {
                         return (
                           <article
                             key={item.id}
-                            onClick={() => navigate(`/Home/${categorySlug}/${pageSlug}/${item.id}`)}
+                            onClick={() => navigate(buildPostUrl(categorySlug, pageSlug, item.id))}
                             className="group flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-7 cursor-pointer"
                           >
                             <div className="relative w-full sm:w-64 md:w-[272px] aspect-video overflow-hidden rounded-sm shrink-0 bg-slate-100">
@@ -1499,7 +1503,7 @@ export default function DynamicPage() {
                             return (
                               <article
                                 key={item.id}
-                                onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
+                                onClick={() => navigate(buildPostUrl(categorySlug, subPage.pageSlug, item.id))}
                                 className="group cursor-pointer flex flex-col"
                               >
                                 <div className="relative aspect-video w-full overflow-hidden rounded-sm bg-slate-100">
@@ -1553,7 +1557,7 @@ export default function DynamicPage() {
                               return (
                                 <article
                                   key={item.id}
-                                  onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
+                                  onClick={() => navigate(buildPostUrl(categorySlug, subPage.pageSlug, item.id))}
                                   className="group cursor-pointer flex flex-col"
                                 >
                                   <div className="relative aspect-video w-full overflow-hidden rounded-sm bg-slate-100">
@@ -1609,7 +1613,7 @@ export default function DynamicPage() {
                           return (
                             <article
                               key={item.id}
-                              onClick={() => navigate(`/Home/${categorySlug}/${subPage.pageSlug}/${item.id}`)}
+                              onClick={() => navigate(buildPostUrl(categorySlug, subPage.pageSlug, item.id))}
                               className="group flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-7 cursor-pointer"
                             >
                               <div className="relative w-full sm:w-64 md:w-[272px] aspect-video overflow-hidden rounded-sm shrink-0 bg-slate-100">
@@ -1695,7 +1699,7 @@ export default function DynamicPage() {
                     selectedEventType={calendarEventType}
                     onChangeEventType={setCalendarEventType}
                     onOpenAddSchedule={(dStr) => handleOpenAddForm(dStr)}
-                    onOpenArticle={(item) => navigate(`/Home/${categorySlug || 'worship'}/${pageSlug || 'sermons'}/${item.id}`)}
+                    onOpenArticle={(item) => navigate(buildPostUrl(categorySlug, pageSlug, item.id))}
                     isAdmin={isAdmin}
                     isTelugu={isTelugu}
                     viewMode={viewMode}
@@ -1837,7 +1841,7 @@ export default function DynamicPage() {
                 return (
                   <article
                     key={item.id}
-                    onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${pageSlug || 'sermons'}/${item.id}`)}
+                    onClick={() => navigate(buildPostUrl(categorySlug, pageSlug, item.id))}
                     className="group cursor-pointer flex flex-col relative"
                   >
                     <div className="relative aspect-video w-full overflow-hidden rounded-sm bg-slate-100">
@@ -1945,7 +1949,7 @@ export default function DynamicPage() {
                   return (
                     <article
                       key={item.id}
-                      onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${pageSlug || 'sermons'}/${item.id}`)}
+                      onClick={() => navigate(buildPostUrl(categorySlug, pageSlug, item.id))}
                       className="py-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-7 cursor-pointer group"
                     >
                       <div className="relative w-full sm:w-64 md:w-[272px] aspect-video overflow-hidden rounded-sm bg-slate-100 shrink-0">
@@ -2038,7 +2042,7 @@ export default function DynamicPage() {
                       return (
                         <tr
                           key={item.id}
-                          onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${pageSlug || 'sermons'}/${item.id}`)}
+                          onClick={() => navigate(buildPostUrl(categorySlug, pageSlug, item.id))}
                           className="hover:bg-amber-50/30 transition cursor-pointer group"
                         >
                           {/* Pin Toggle */}
@@ -2164,7 +2168,7 @@ export default function DynamicPage() {
                   return (
                     <div
                       key={item.id}
-                      onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${pageSlug || 'sermons'}/${item.id}`)}
+                      onClick={() => navigate(buildPostUrl(categorySlug, pageSlug, item.id))}
                       className="flex items-center justify-between px-4 py-3 bg-white rounded-xl border border-slate-200 hover:border-amber-400 hover:bg-amber-50/20 transition group cursor-pointer gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -2299,7 +2303,7 @@ export default function DynamicPage() {
                       return (
                         <div
                           key={item.id}
-                          onClick={() => navigate(`/Home/${categorySlug || 'worship'}/${pageSlug || 'sermons'}/${item.id}`)}
+                          onClick={() => navigate(buildPostUrl(categorySlug, pageSlug, item.id))}
                           className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between group cursor-pointer hover:-translate-y-1 hover:border-[#C59B27]/60"
                         >
                           <div className="space-y-3">
