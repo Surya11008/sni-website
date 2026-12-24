@@ -761,6 +761,7 @@ export default function ContentDetailPage() {
       date: postData.date || null,
       time: postData.time || null,
       visible: postData.visible !== false,
+      fullWidth: Boolean(postData.fullWidth),
       videoUrl: article?.videoUrl || null,
       audioUrl: article?.audioUrl || null,
       fileUrl: article?.fileUrl || null,
@@ -1175,11 +1176,13 @@ export default function ContentDetailPage() {
         </div>
       </div>
 
-      {/* 3. Centered Editorial Reading Container */}
+      {/* 3. Centered or Full-Width Editorial Reading Container */}
       <main
-        className="w-full max-w-[800px] mx-auto px-4 sm:px-6 pt-6 pb-8 space-y-8 transition-[max-width] duration-150"
+        className={`w-full mx-auto pt-6 pb-8 space-y-8 transition-[max-width] duration-150 ${
+          article.fullWidth ? 'max-w-full px-4 sm:px-8 md:px-12' : 'max-w-[800px] px-4 sm:px-6'
+        }`}
         style={
-          textZoom < 1
+          !article.fullWidth && textZoom < 1
             ? { maxWidth: `${Math.min(1280, Math.round(800 / textZoom))}px` }
             : undefined
         }

@@ -659,6 +659,7 @@ export default function DynamicPage() {
       embedUrls: Array.isArray(postData.embedUrls) ? postData.embedUrls : [],
       date: postData.date || null,
       time: postData.time || null,
+      fullWidth: Boolean(postData.fullWidth),
       visible: postData.visible !== false,
       videoUrl: editingItem?.videoUrl || null,
       audioUrl: editingItem?.audioUrl || null,

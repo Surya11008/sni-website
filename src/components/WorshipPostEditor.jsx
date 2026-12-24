@@ -4,7 +4,7 @@ import {
   AlignCenter, AlignLeft, AlignRight, ArrowRight, Baseline, Bold, CaseSensitive,
   Highlighter, Italic, Link2, List, ListOrdered, Minus, MoveRight, Plus,
   RemoveFormatting, Strikethrough, Underline, Unlink, Code2, Trash2,
-  Eye, EyeOff, Image as ImageIcon, Upload, X,
+  Eye, EyeOff, Image as ImageIcon, Upload, X, ArrowLeftRight,
 } from 'lucide-react';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import { cleanObjectReplacementChars } from '../utils/fontManager';
@@ -531,6 +531,7 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initialTime);
   const [visible, setVisible] = useState(initialPost ? initialPost.visible !== false : true);
+  const [fullWidth, setFullWidth] = useState(Boolean(initialPost?.fullWidth));
 
   const [uploadingImage, setUploadingImage] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -628,6 +629,7 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
         date: date || defaults.date,
         time: time || defaults.time,
         visible,
+        fullWidth,
       });
       onClose?.();
     } catch (err) {
@@ -727,6 +729,59 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={fullWidth}
+              onClick={() => setFullWidth((v) => !v)}
+              title="Toggle full width page layout"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                padding: '5px 8px 5px 10px',
+                borderRadius: '8px',
+                border: '1px solid #e2e8f0',
+                background: fullWidth ? '#f8fafc' : '#f1f5f9',
+                color: '#37352f',
+                fontSize: '13px',
+                fontWeight: 500,
+                cursor: 'pointer',
+                transition: 'background 0.15s ease',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <ArrowLeftRight size={14} />
+                <span>Full width</span>
+              </span>
+              <span
+                aria-hidden="true"
+                style={{
+                  position: 'relative',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  width: '30px',
+                  height: '18px',
+                  borderRadius: '999px',
+                  background: fullWidth ? '#2383e2' : '#c7c5c1',
+                  transition: 'background 0.18s ease',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: '14px',
+                    height: '14px',
+                    borderRadius: '50%',
+                    background: '#ffffff',
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
+                    transform: fullWidth ? 'translateX(14px)' : 'translateX(2px)',
+                    transition: 'transform 0.18s ease',
+                  }}
+                />
+              </span>
+            </button>
             <button
               type="button"
               className="wd-btn-secondary wd-btn-sm"
@@ -911,7 +966,15 @@ export default function WorshipPostEditorModal({ open = true, initialPost = null
             )}
 
             {/* Full-Width Free-Note Block Page Editor */}
-            <div style={{ width: '100%', minHeight: '68vh' }}>
+            <div
+              style={{
+                width: '100%',
+                maxWidth: fullWidth ? '100%' : '900px',
+                margin: '0 auto',
+                minHeight: '68vh',
+                transition: 'max-width 0.2s ease',
+              }}
+            >
               <NotionEditor
                 key={initialPost?.id || 'new-post'}
                 ref={notionEditorRef}
