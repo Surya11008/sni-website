@@ -186,8 +186,8 @@
       holdUntil = Math.max(holdUntil, Date.now() + holdMs);
       clearTimeout(shieldTimer);
       shieldTimer = setTimeout(function () {
-        if (document.hasFocus() && document.visibilityState === 'visible') {
-          holdUntil = 0;
+        holdUntil = 0;
+        if (document.visibilityState === 'visible') {
           document.documentElement.classList.remove('sni-capture-locked');
         }
       }, holdMs);
@@ -196,7 +196,7 @@
 
   function releaseCurtainIfReady() {
     if (Date.now() < holdUntil) return;
-    if (document.visibilityState === 'visible' && document.hasFocus()) {
+    if (document.visibilityState === 'visible') {
       document.documentElement.classList.remove('sni-capture-locked');
     }
   }
@@ -388,30 +388,9 @@
   window.addEventListener('keydown', handleKeyDown, true);
   window.addEventListener('keyup', handleKeyUp, true);
 
-  // Focus / visibility / pagehide locking for non-admin users & guests
-  window.addEventListener(
-    'blur',
-    function () {
-      if (isAdmin) return;
-      var activeTag = document.activeElement && document.activeElement.tagName;
-      if (activeTag === 'IFRAME' || activeTag === 'SELECT') return;
-      engageCurtain(
-        'PROHIBITED — Screen Protection Active',
-        'Content is hidden while window/app is inactive. Screenshots and screen recording are prohibited on SNI.',
-        0
-      );
-    },
-    true
-  );
-
-  window.addEventListener(
-    'focus',
-    function () {
-      setTimeout(releaseCurtainIfReady, 140);
-    },
-    true
-  );
-
+  // Visibility / pagehide protection for non-admin users & guests
+  // Note: Do NOT lock on window 'blur' — mobile keyboards, address bars, OS popups,
+  // iframes, and video players trigger blur during normal use and cause false black screens.
   document.addEventListener(
     'visibilitychange',
     function () {
@@ -423,11 +402,43 @@
           0
         );
       } else {
-        setTimeout(releaseCurtainIfReady, 140);
+        releaseCurtainIfReady();
+        setTimeout(releaseCurtainIfReady, 120);
       }
     },
     true
   );
+
+  window.addEventListener(
+    'focus',
+    function () {
+      releaseCurtainIfReady();
+      setTimeout(releaseCurtainIfReady, 120);
+    },
+    true
+  );
+
+  window.addEventListener(
+    'pageshow',
+    function () {
+      clearCurtainLock();
+    },
+    true
+  );
+
+  // Failsafe: if the user interacts with a visible page after any temporary hold expires,
+  // ensure the curtain is never stuck black.
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (evtName) {
+    window.addEventListener(
+      evtName,
+      function () {
+        if (document.documentElement.classList.contains('sni-capture-locked')) {
+          releaseCurtainIfReady();
+        }
+      },
+      { capture: true, passive: true }
+    );
+  });
 
   window.addEventListener(
     'pagehide',
