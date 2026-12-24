@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth, isAdminAccount } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { DEFAULT_PORTAL_STRUCTURE, mergePortalStructure } from '../config/portalStructure';
@@ -204,6 +204,7 @@ export default function AdminPanel() {
   const [userStatusFilter, setUserStatusFilter] = useState('all'); // 'all', 'pending', 'approved'
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [userSortBy, setUserSortBy] = useState('newest'); // 'newest' | 'oldest' | 'name_asc' | 'name_desc' | 'role' | 'status'
+  const location = useLocation();
   const [showPendingPopup, setShowPendingPopup] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -212,6 +213,16 @@ export default function AdminPanel() {
       return false;
     }
   });
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(location.search);
+      if (params.get('pending') === '1') {
+        setShowPendingPopup(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [location.search]);
   const [updatingUserId, setUpdatingUserId] = useState(null);
 
   // 2. Roles State
@@ -2634,21 +2645,20 @@ export default function AdminPanel() {
 
   const pendingUsersList = usersList.filter(isUserPending);
   const pendingUsersCount = pendingUsersList.length;
+  const pendingUsersSig = pendingUsersList.map((u) => u.id).sort().join('|');
   const unverifiedUsersCount = usersList.filter(isUserUnverified).length;
 
   useEffect(() => {
-    if (pendingUsersCount <= 0) return;
-    const sig = pendingUsersList.map((u) => u.id).sort().join('|');
+    if (pendingUsersCount <= 0 || !pendingUsersSig) return;
     try {
-      if (sessionStorage.getItem('sni_seen_pending_sig') !== sig) {
-        sessionStorage.setItem('sni_seen_pending_sig', sig);
+      if (sessionStorage.getItem('sni_seen_pending_sig') !== pendingUsersSig) {
+        sessionStorage.setItem('sni_seen_pending_sig', pendingUsersSig);
         setShowPendingPopup(true);
       }
     } catch {
       setShowPendingPopup(true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingUsersCount]);
+  }, [pendingUsersCount, pendingUsersSig]);
   const parseUserTimestamp = (val) => {
     if (!val) return 0;
     if (typeof val?.toDate === 'function') {

@@ -12,6 +12,7 @@ import ScrollToTopButton from './components/ScrollToTopButton';
 import SniLoader from './components/SniLoader';
 import ContentProtectionGuard from './components/ContentProtectionGuard';
 import PushNotificationListener from './components/PushNotificationListener';
+import GlobalApprovalPopup from './components/GlobalApprovalPopup';
 
 // Keep primary navigation routes eager for instant 0ms single-click transitions; lazy-load secondary/heavy routes
 import Home from './pages/Home';
@@ -203,6 +204,7 @@ function AppRoutes() {
       <InstallPopupBanner />
       <ContentProtectionGuard />
       <PushNotificationListener />
+      <GlobalApprovalPopup />
     </div>
   );
 }
