@@ -131,7 +131,7 @@ function AppRoutes() {
           <Route
             path="/page/:categorySlug/:pageSlug"
             element={
-              <ProtectedRoute key={location.pathname}>
+              <ProtectedRoute>
                 <DynamicPage key={location.pathname} />
               </ProtectedRoute>
             }
@@ -139,7 +139,7 @@ function AppRoutes() {
           <Route
             path="/Home/:categorySlug/:pageSlug"
             element={
-              <ProtectedRoute key={location.pathname}>
+              <ProtectedRoute>
                 <DynamicPage key={location.pathname} />
               </ProtectedRoute>
             }
@@ -147,7 +147,7 @@ function AppRoutes() {
           <Route
             path="/home/:categorySlug/:pageSlug"
             element={
-              <ProtectedRoute key={location.pathname}>
+              <ProtectedRoute>
                 <DynamicPage key={location.pathname} />
               </ProtectedRoute>
             }

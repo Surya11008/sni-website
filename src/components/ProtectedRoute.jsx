@@ -1,13 +1,31 @@
-import { Navigate, useLocation, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import PendingApprovalView from './PendingApprovalView';
 import { ShieldAlert, Loader2, ArrowLeft } from 'lucide-react';
 
 export default function ProtectedRoute({ children, requiredRole }) {
   const { currentUser, userProfile, isAdmin: authIsAdmin, loading } = useAuth();
-  const location = useLocation();
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
 
-  if (loading) {
+  // Only redirect to /signin inside an effect (never during render) and give
+  // Firebase Auth a short grace window so transient hydration states never bounce
+  // a signed-in user to the login page on single-click navigation.
+  useEffect(() => {
+    if (loading || currentUser) {
+      setConfirmingSignOut(false);
+      return undefined;
+    }
+
+    setConfirmingSignOut(true);
+    const timer = setTimeout(() => {
+      window.location.replace('/signin');
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [loading, currentUser]);
+
+  if (loading || (!currentUser && confirmingSignOut)) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-600">
         <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />
@@ -18,9 +36,8 @@ export default function ProtectedRoute({ children, requiredRole }) {
     );
   }
 
-  // 1. Not logged in -> redirect directly to /signin
+  // 1. Not logged in -> waiting for effect redirect to /signin
   if (!currentUser) {
-    window.location.replace('/signin');
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center p-6 text-slate-600">
         <Loader2 className="w-10 h-10 animate-spin text-[#9A6B16] mb-3" />

@@ -239,6 +239,18 @@ export const AuthProvider = ({ children }) => {
           setLoading(false);
         }
       } else {
+        if (typeof auth.authStateReady === 'function') {
+          try {
+            await auth.authStateReady();
+          } catch {
+            // ignore
+          }
+          // If Firebase restored the user while awaiting readiness, do NOT clear session
+          if (auth.currentUser) {
+            setCurrentUser(auth.currentUser);
+            return;
+          }
+        }
         if (unsubscribeFirestore) {
           unsubscribeFirestore();
           unsubscribeFirestore = null;
