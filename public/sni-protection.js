@@ -172,9 +172,6 @@
     if (curtainMsgEl && msg) curtainMsgEl.textContent = msg;
 
     try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText('').catch(function () {});
-      }
       if (window.getSelection) {
         window.getSelection() && window.getSelection().removeAllRanges();
       }

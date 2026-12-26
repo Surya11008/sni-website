@@ -6,8 +6,11 @@ import WorshipIcon from '../components/WorshipIcon';
 import InfoIcon from '../components/InfoIcon';
 import DaysIcon from '../components/DaysIcon';
 import PbclIcon from '../components/PbclIcon';
+import SurveyIcon from '../components/SurveyIcon';
+import AttIcon from '../components/AttIcon';
+import CareIcon from '../components/CareIcon';
 
-export { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon, DaysIcon, PbclIcon };
+export { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon, DaysIcon, PbclIcon, SurveyIcon, AttIcon, CareIcon };
 
 export const ECOSYSTEM_APPS = [
   {
@@ -119,6 +122,36 @@ export const ECOSYSTEM_APPS = [
     fullBleed: true,
     isExternalHost: true,
   },
+  {
+    slug: 'survey',
+    name: 'Survey Pro',
+    iframeSrc: 'https://s.sni.org.in',
+    standaloneUrl: 'https://s.sni.org.in',
+    icon: SurveyIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
+    isExternalHost: true,
+  },
+  {
+    slug: 'attendance',
+    name: 'Attendance',
+    iframeSrc: 'https://att.sni.org.in',
+    standaloneUrl: 'https://att.sni.org.in',
+    icon: AttIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
+    isExternalHost: true,
+  },
+  {
+    slug: 'care',
+    name: 'Care',
+    iframeSrc: 'https://care.sni.org.in',
+    standaloneUrl: 'https://care.sni.org.in',
+    icon: CareIcon,
+    color: 'bg-transparent overflow-hidden',
+    fullBleed: true,
+    isExternalHost: true,
+  },
 ];
 
 // Kept for backward compatibility of existing /app/wordsearch bookmarks & free-game links
@@ -160,5 +193,8 @@ export function resolveEcosystemRoute(url = '') {
   if (normalized.includes('info.sni.org.in')) return '/app/info';
   if (normalized.includes('days.sni.org.in')) return '/app/days';
   if (normalized.includes('pbcl.sni.org.in')) return '/app/pbcl';
+  if (normalized.includes('s.sni.org.in')) return '/app/survey';
+  if (normalized.includes('att.sni.org.in')) return '/app/attendance';
+  if (normalized.includes('care.sni.org.in')) return '/app/care';
   return null;
 }

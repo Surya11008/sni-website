@@ -138,7 +138,11 @@ export default function PendingApprovalsModal({
             </div>
           ) : (
             visiblePending.map((u) => {
-              const selectedRole = roleDrafts[u.id] ?? u.role ?? 'MEM';
+              const effectiveRoles = rolesList.length > 0 ? rolesList : [{ id: 'MEM', nameEn: 'Member (MEM)' }];
+              const rawSelectedRole = roleDrafts[u.id] || u.role || 'MEM';
+              const selectedRole = effectiveRoles.some((r) => r.id === rawSelectedRole)
+                ? rawSelectedRole
+                : (effectiveRoles.find((r) => r.id.toLowerCase() === String(rawSelectedRole).toLowerCase())?.id || effectiveRoles[0].id);
               const isBusy = updatingUserId === u.id || loading;
               const isVerified = Boolean(
                 u.phoneVerified || u.emailVerified || u.contactVerified || u.isVerified
@@ -216,7 +220,7 @@ export default function PendingApprovalsModal({
                         disabled={isBusy}
                         className="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 cursor-pointer"
                       >
-                        {rolesList.map((r) => (
+                        {effectiveRoles.map((r) => (
                           <option key={r.id} value={r.id}>
                             {r.nameEn || r.name || r.id}
                           </option>

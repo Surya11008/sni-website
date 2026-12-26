@@ -5,7 +5,6 @@ import {
   doc,
   onSnapshot,
   setDoc,
-  updateDoc,
   deleteDoc,
   serverTimestamp,
 } from 'firebase/firestore';
@@ -14,6 +13,24 @@ import { useAuth, isAdminAccount } from '../context/AuthContext';
 import PendingApprovalsModal from './PendingApprovalsModal';
 
 const SESSION_SEEN_KEY = 'sni_global_seen_pending_sig';
+const RTDB_BASE = 'https://sni-org-in-default-rtdb.firebaseio.com';
+
+const OFFICIAL_ROLES = [
+  { id: 'MEM', name: 'Member (MEM) — Default', nameEn: 'Member (MEM)' },
+  { id: 'EVA', name: 'Evangelist (EVA)', nameEn: 'Evangelist (EVA)' },
+  { id: 'CW', name: 'Co-Worker (CW)', nameEn: 'Co-Worker (CW)' },
+  { id: 'UL', name: 'Unit Leader (UL)', nameEn: 'Unit Leader (UL)' },
+  { id: 'GL', name: 'Group Leader (GL)', nameEn: 'Group Leader (GL)' },
+  { id: 'PTS', name: 'Pre-Theological Student (PTS)', nameEn: 'Pre-Theological Student (PTS)' },
+  { id: 'TS', name: 'Theological Student (TS)', nameEn: 'Theological Student (TS)' },
+  { id: 'PBCL', name: 'Pre-Branch Church Leader (PBCL)', nameEn: 'Pre-Branch Church Leader (PBCL)' },
+  { id: 'DEA', name: 'Deacon / Deaconess (DEA)', nameEn: 'Deacon / Deaconess (DEA)' },
+  { id: '(D) OS', name: 'Deputy Overseer ((D) OS)', nameEn: 'Deputy Overseer ((D) OS)' },
+  { id: 'OS', name: 'Overseer (OS)', nameEn: 'Overseer (OS)' },
+  { id: 'ADMIN', name: 'Administrator (ADMIN)', nameEn: 'Administrator (ADMIN)' },
+];
+
+const toRtdbKey = (key) => String(key || '').trim().replace(/[.#$\[\]/]/g, '_');
 
 function isUserApproved(u) {
   if (!u) return false;
@@ -47,7 +64,7 @@ export default function GlobalApprovalPopup() {
   const isOnAdminPage = (location.pathname || '').toLowerCase().startsWith('/admin');
 
   const [pendingUsers, setPendingUsers] = useState([]);
-  const [rolesList, setRolesList] = useState([]);
+  const [rolesList, setRolesList] = useState(OFFICIAL_ROLES);
   const [open, setOpen] = useState(false);
   const [updatingUserId, setUpdatingUserId] = useState(null);
   const [busyAll, setBusyAll] = useState(false);
@@ -106,9 +123,24 @@ export default function GlobalApprovalPopup() {
     const u3 = onSnapshot(
       collection(db, 'roles'),
       (snap) => {
-        const roles = [];
-        snap.forEach((d) => roles.push({ id: d.id, ...d.data() }));
-        setRolesList(roles);
+        const items = OFFICIAL_ROLES.map((r) => ({ ...r }));
+        snap.forEach((d) => {
+          const docId = d.id;
+          const data = d.data() || {};
+          const existingIdx = items.findIndex(
+            (r) => r.id.toLowerCase() === docId.toLowerCase()
+          );
+          if (existingIdx >= 0) {
+            items[existingIdx] = {
+              ...items[existingIdx],
+              ...data,
+              id: items[existingIdx].id,
+            };
+          } else {
+            items.push({ id: docId, ...data });
+          }
+        });
+        setRolesList(items);
       },
       () => {}
     );
@@ -157,26 +189,72 @@ export default function GlobalApprovalPopup() {
 
   if (!isAdmin || isOnAdminPage) return null;
 
-  const handleApprove = async (userObj, chosenRole = 'MEM') => {
+  const resolveUserTarget = (userOrId) => {
+    if (!userOrId) return null;
+    if (typeof userOrId === 'string') {
+      const found = pendingUsers.find(
+        (u) => u.id === userOrId || u.userId === userOrId || u.username === userOrId
+      );
+      return found || { id: userOrId };
+    }
+    return userOrId?.id ? userOrId : null;
+  };
+
+  const getCleanIds = (userObj) =>
+    Array.from(new Set([userObj?.id, userObj?.userId, userObj?.username].filter(Boolean)));
+
+  const handleApprove = async (userOrId, chosenRole = 'MEM') => {
+    const userObj = resolveUserTarget(userOrId);
     if (!userObj?.id) return;
     setUpdatingUserId(userObj.id);
     try {
       const finalRole = chosenRole || userObj.role || 'MEM';
-      await setDoc(
-        doc(db, 'users', userObj.id),
-        {
-          email: userObj.email || '',
-          displayName: userObj.displayName || userObj.fullName || '',
-          fullName: userObj.fullName || userObj.displayName || '',
-          role: finalRole,
-          status: 'approved',
-          isVerified: true,
-          approvedAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-      await deleteDoc(doc(db, 'pending_registrations', userObj.id)).catch(() => {});
+      const cleanIds = getCleanIds(userObj);
+
+      for (const id of cleanIds) {
+        await setDoc(
+          doc(db, 'users', id),
+          {
+            ...(userObj.email ? { email: userObj.email } : {}),
+            ...(userObj.displayName || userObj.fullName
+              ? {
+                  displayName: userObj.displayName || userObj.fullName,
+                  fullName: userObj.fullName || userObj.displayName,
+                }
+              : {}),
+            role: finalRole,
+            status: 'approved',
+            isVerified: true,
+            contactVerified: true,
+            approvedAt: serverTimestamp(),
+            approvedBy: currentUser?.email || 'admin',
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+
+        try {
+          const cleanKey = toRtdbKey(id);
+          if (cleanKey) {
+            await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                status: 'approved',
+                role: finalRole,
+                isVerified: true,
+                contactVerified: true,
+                approvedAt: new Date().toISOString(),
+                approvedBy: currentUser?.email || 'admin',
+              }),
+            });
+          }
+        } catch (rtdbErr) {
+          console.warn('Error syncing approval to RTDB:', rtdbErr);
+        }
+
+        await deleteDoc(doc(db, 'pending_registrations', id)).catch(() => {});
+      }
     } catch (err) {
       console.error('Failed to approve user:', err);
     } finally {
@@ -184,19 +262,36 @@ export default function GlobalApprovalPopup() {
     }
   };
 
-  const handleReject = async (userObj) => {
+  const handleReject = async (userOrId) => {
+    const userObj = resolveUserTarget(userOrId);
     if (!userObj?.id) return;
     setUpdatingUserId(userObj.id);
     try {
-      await setDoc(
-        doc(db, 'users', userObj.id),
-        {
-          status: 'rejected',
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-      await deleteDoc(doc(db, 'pending_registrations', userObj.id)).catch(() => {});
+      const cleanIds = getCleanIds(userObj);
+      for (const id of cleanIds) {
+        await setDoc(
+          doc(db, 'users', id),
+          {
+            status: 'rejected',
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        try {
+          const cleanKey = toRtdbKey(id);
+          if (cleanKey) {
+            await fetch(`${RTDB_BASE}/users/${encodeURIComponent(cleanKey)}.json`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                status: 'rejected',
+                rejectedAt: new Date().toISOString(),
+              }),
+            });
+          }
+        } catch {}
+        await deleteDoc(doc(db, 'pending_registrations', id)).catch(() => {});
+      }
     } catch (err) {
       console.error('Failed to reject user:', err);
     } finally {
@@ -204,12 +299,16 @@ export default function GlobalApprovalPopup() {
     }
   };
 
-  const handleDelete = async (userObj) => {
+  const handleDelete = async (userOrId) => {
+    const userObj = resolveUserTarget(userOrId);
     if (!userObj?.id) return;
     setUpdatingUserId(userObj.id);
     try {
-      await deleteDoc(doc(db, 'users', userObj.id)).catch(() => {});
-      await deleteDoc(doc(db, 'pending_registrations', userObj.id)).catch(() => {});
+      const cleanIds = getCleanIds(userObj);
+      for (const id of cleanIds) {
+        await deleteDoc(doc(db, 'users', id)).catch(() => {});
+        await deleteDoc(doc(db, 'pending_registrations', id)).catch(() => {});
+      }
     } catch (err) {
       console.error('Failed to delete user:', err);
     } finally {
@@ -217,15 +316,23 @@ export default function GlobalApprovalPopup() {
     }
   };
 
-  const handleVerifyContact = async (userObj) => {
+  const handleVerifyContact = async (userOrId) => {
+    const userObj = resolveUserTarget(userOrId);
     if (!userObj?.id) return;
     setUpdatingUserId(userObj.id);
     try {
-      await updateDoc(doc(db, 'users', userObj.id), {
-        isVerified: true,
-        contactVerified: true,
-        updatedAt: serverTimestamp(),
-      }).catch(() => {});
+      const cleanIds = getCleanIds(userObj);
+      for (const id of cleanIds) {
+        await setDoc(
+          doc(db, 'users', id),
+          {
+            isVerified: true,
+            contactVerified: true,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        ).catch(() => {});
+      }
     } finally {
       setUpdatingUserId(null);
     }

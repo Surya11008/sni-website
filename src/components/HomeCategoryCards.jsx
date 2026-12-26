@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import PortalIcon from './PortalIcon';
-import { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon, DaysIcon, PbclIcon } from '../config/ecosystemApps';
+import { ExamIcon, CountIcon, GameIcon, WorshipIcon, InfoIcon, DaysIcon, PbclIcon, SurveyIcon, AttIcon, CareIcon } from '../config/ecosystemApps';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
 import {
   ArrowRight,
@@ -292,6 +292,36 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       fullBleed: true,
       image: 'https://pbcl.sni.org.in/og-image.png',
       fallbackBg: 'from-violet-600 via-indigo-700 to-slate-950',
+    },
+    {
+      slug: 'survey',
+      title: 'Survey Pro',
+      desc: 'Create, manage, and analyze SNI surveys and forms at s.sni.org.in.',
+      url: '/app/survey',
+      external: true,
+      icon: SurveyIcon,
+      fullBleed: true,
+      fallbackBg: 'from-indigo-600 via-blue-700 to-slate-950',
+    },
+    {
+      slug: 'attendance',
+      title: 'Attendance',
+      desc: 'Colorful, fast multi-management & multi-year attendance analytics workspace at att.sni.org.in.',
+      url: '/app/attendance',
+      external: true,
+      icon: AttIcon,
+      fullBleed: true,
+      fallbackBg: 'from-indigo-500 via-purple-600 to-cyan-600',
+    },
+    {
+      slug: 'care',
+      title: 'Care',
+      desc: 'Community & Ministry Care Tracker for member follow-ups and pastoral support at care.sni.org.in.',
+      url: '/app/care',
+      external: true,
+      icon: CareIcon,
+      fullBleed: true,
+      fallbackBg: 'from-pink-500 via-rose-500 to-violet-700',
     },
   ];
   const visibleOfficialApps = officialApps.filter((app) =>
