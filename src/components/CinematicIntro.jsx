@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
+import { playIntroSound, stopIntroSound } from '../utils/introAudio';
 
 const INTRO_STYLES = `
 @keyframes sniCineRaySpin {
@@ -171,12 +173,20 @@ function shouldAutoPlayIntro() {
   }
 }
 
+const REOPEN_MIN_HIDDEN_MS = 2000;
+
 export default function CinematicIntro() {
   const [visible, setVisible] = useState(() => shouldAutoPlayIntro());
   const [exiting, setExiting] = useState(false);
   const [playKey, setPlayKey] = useState(0);
+  const [soundState, setSoundState] = useState('idle'); // 'idle' | 'playing' | 'blocked' | 'muted'
   const canvasRef = useRef(null);
   const timersRef = useRef([]);
+  const exitingRef = useRef(false);
+  const mutedRef = useRef(false);
+  const soundStateRef = useRef('idle');
+  const hiddenAtRef = useRef(0);
+  const filePickerGraceRef = useRef(0);
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => clearTimeout(id));
@@ -184,23 +194,61 @@ export default function CinematicIntro() {
   }, []);
 
   const triggerExit = useCallback(() => {
-    setExiting((prev) => {
-      if (prev) return prev;
-      const doneId = setTimeout(() => {
-        setVisible(false);
-        setExiting(false);
-      }, 820);
-      timersRef.current.push(doneId);
-      return true;
-    });
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    stopIntroSound({ fadeMs: 420 });
+    setExiting(true);
+    const doneId = setTimeout(() => {
+      exitingRef.current = false;
+      setVisible(false);
+      setExiting(false);
+    }, 820);
+    timersRef.current.push(doneId);
   }, []);
 
+  const updateSoundState = useCallback((next) => {
+    soundStateRef.current = next;
+    setSoundState(next);
+  }, []);
+
+  const startSound = useCallback(async () => {
+    if (mutedRef.current) {
+      updateSoundState('muted');
+      return;
+    }
+    const res = await playIntroSound();
+    if (res?.state === 'playing') {
+      updateSoundState('playing');
+    } else if (res?.state === 'blocked') {
+      updateSoundState('blocked');
+    } else {
+      updateSoundState('unsupported');
+    }
+  }, [updateSoundState]);
+
+  const toggleSound = useCallback(async (e) => {
+    e.stopPropagation();
+    if (soundStateRef.current === 'playing') {
+      mutedRef.current = true;
+      stopIntroSound({ fadeMs: 140 });
+      updateSoundState('muted');
+      return;
+    }
+    mutedRef.current = false;
+    await startSound();
+  }, [startSound, updateSoundState]);
+
   const replayIntro = useCallback(() => {
+    if (!shouldAutoPlayIntro()) return;
     clearTimers();
+    stopIntroSound({ fadeMs: 60 });
+    exitingRef.current = false;
+    mutedRef.current = false;
     setExiting(false);
+    updateSoundState('idle');
     setPlayKey((k) => k + 1);
     setVisible(true);
-  }, [clearTimers]);
+  }, [clearTimers, updateSoundState]);
 
   // Expose helper for preview/testing without cluttering navigation chrome
   useEffect(() => {
@@ -213,10 +261,66 @@ export default function CinematicIntro() {
     };
   }, [replayIntro]);
 
-  // Main timeline: ~3.25s theatrical reveal, then ~0.82s cinema dissolve into live app
+  // Replay intro EVERY time the user reopens/returns to the app (PWA resume, tab return, bfcache)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    // Avoid interrupting OS file upload pickers
+    const onPointerClick = (e) => {
+      const target = e.target;
+      if (
+        target instanceof HTMLInputElement &&
+        target.type === 'file'
+      ) {
+        filePickerGraceRef.current = Date.now() + 20000;
+      } else if (target && typeof target.closest === 'function') {
+        const label = target.closest('label');
+        if (label && label.querySelector && label.querySelector('input[type="file"]')) {
+          filePickerGraceRef.current = Date.now() + 20000;
+        }
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+        stopIntroSound({ fadeMs: 120 });
+      } else if (document.visibilityState === 'visible') {
+        const hiddenFor = hiddenAtRef.current ? Date.now() - hiddenAtRef.current : 0;
+        hiddenAtRef.current = 0;
+        if (Date.now() < filePickerGraceRef.current) return;
+        if (window.__SNI_SKIP_NEXT_INTRO_REPLAY__) {
+          window.__SNI_SKIP_NEXT_INTRO_REPLAY__ = false;
+          return;
+        }
+        if (hiddenFor >= REOPEN_MIN_HIDDEN_MS) {
+          replayIntro();
+        }
+      }
+    };
+
+    const onPageShow = (e) => {
+      if (e.persisted) {
+        replayIntro();
+      }
+    };
+
+    document.addEventListener('click', onPointerClick, true);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pageshow', onPageShow);
+
+    return () => {
+      document.removeEventListener('click', onPointerClick, true);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [replayIntro]);
+
+  // Main timeline: ~3.25s theatrical reveal with synchronized Web Audio soundtrack, then ~0.82s dissolve
   useEffect(() => {
     if (!visible) return undefined;
     clearTimers();
+    exitingRef.current = false;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -226,6 +330,41 @@ export default function CinematicIntro() {
     const exitId = setTimeout(triggerExit, exitAt);
     timersRef.current.push(exitId);
 
+    let active = true;
+    const kickOffSound = () => {
+      if (mutedRef.current || exitingRef.current || !active) return;
+      playIntroSound().then((res) => {
+        if (!active || exitingRef.current || mutedRef.current) return;
+        if (res?.state === 'playing') {
+          updateSoundState('playing');
+        } else if (res?.state === 'blocked') {
+          updateSoundState('blocked');
+        } else {
+          updateSoundState('unsupported');
+        }
+      });
+    };
+
+    // Attempt autoplay immediately on every launch
+    kickOffSound();
+
+    // If the browser blocks autoplay until first gesture, unlock sound immediately on first touch/click/key
+    const onUnlockGesture = (e) => {
+      if (mutedRef.current || exitingRef.current || soundStateRef.current === 'playing') return;
+      const target = e.target;
+      if (
+        target &&
+        typeof target.closest === 'function' &&
+        (target.closest('[data-sni-intro-sound-btn="true"]') ||
+          target.closest('[data-sni-intro-skip-btn="true"]'))
+      ) {
+        return;
+      }
+      kickOffSound();
+    };
+    window.addEventListener('pointerdown', onUnlockGesture, { once: true, capture: true });
+    window.addEventListener('touchstart', onUnlockGesture, { once: true, capture: true });
+
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -233,16 +372,22 @@ export default function CinematicIntro() {
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         triggerExit();
+      } else if (!mutedRef.current && !exitingRef.current && soundStateRef.current !== 'playing') {
+        kickOffSound();
       }
     };
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
+      active = false;
       clearTimers();
+      stopIntroSound({ fadeMs: 120 });
+      window.removeEventListener('pointerdown', onUnlockGesture, { capture: true });
+      window.removeEventListener('touchstart', onUnlockGesture, { capture: true });
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = prevOverflow;
     };
-  }, [visible, playKey, clearTimers, triggerExit]);
+  }, [visible, playKey, clearTimers, triggerExit, updateSoundState]);
 
   // Golden embers & atmospheric cinema bokeh particles on GPU-friendly canvas
   useEffect(() => {
@@ -521,9 +666,9 @@ export default function CinematicIntro() {
         style={{ transform: exiting ? 'translateY(-100%)' : 'translateY(0)' }}
       />
 
-      {/* Bottom Widescreen Cinema Letterbox Bar + Subtle Golden Progress Line + Skip Pill */}
+      {/* Bottom Widescreen Cinema Letterbox Bar + Subtle Golden Progress Line + Sound & Skip Controls */}
       <div
-        className="sni-cine-letterbox-bar fixed bottom-0 left-0 right-0 z-20 bg-black flex items-center justify-end px-4 sm:px-8"
+        className="sni-cine-letterbox-bar fixed bottom-0 left-0 right-0 z-20 bg-black flex items-center justify-between px-4 sm:px-8"
         style={{ transform: exiting ? 'translateY(100%)' : 'translateY(0)' }}
       >
         {/* Ultra-thin golden film timeline */}
@@ -539,8 +684,39 @@ export default function CinematicIntro() {
           />
         </div>
 
+        {/* Sound Toggle / Autoplay Unlock Button */}
+        {soundState !== 'unsupported' ? (
+          <button
+            type="button"
+            data-sni-intro-sound-btn="true"
+            onClick={toggleSound}
+            aria-label={soundState === 'playing' ? 'Mute intro sound' : 'Play intro sound'}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-semibold tracking-wider uppercase transition cursor-pointer backdrop-blur-xs ${
+              soundState === 'blocked'
+                ? 'bg-amber-400/20 hover:bg-amber-400/30 border-amber-300/60 text-amber-200 animate-pulse'
+                : 'bg-white/10 hover:bg-white/20 border-white/15 text-amber-100/85 hover:text-white'
+            }`}
+          >
+            {soundState === 'playing' ? (
+              <Volume2 className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>
+              {soundState === 'blocked'
+                ? 'Tap for Sound'
+                : soundState === 'playing'
+                ? 'Sound On'
+                : 'Sound Off'}
+            </span>
+          </button>
+        ) : (
+          <span />
+        )}
+
         <button
           type="button"
+          data-sni-intro-skip-btn="true"
           onClick={triggerExit}
           className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold tracking-wider uppercase text-amber-100/85 hover:text-white transition cursor-pointer backdrop-blur-xs"
         >
