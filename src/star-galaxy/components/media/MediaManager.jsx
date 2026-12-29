@@ -276,7 +276,7 @@ export default function MediaManager({ onBack }) {
               </span>
             </div>
             <p className="text-xs text-purple-100 font-bold mt-0.5">
-              Special, Children & Fellowship Categories
+              Special, Children & Community Categories
             </p>
           </div>
         </div>
@@ -528,7 +528,7 @@ export default function MediaManager({ onBack }) {
                 )}
 
                 <div className="text-[11px] text-slate-400 font-bold mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                  <span>{item.date || 'Fellowship Media'}</span>
+                  <span>{item.date || 'Community Media'}</span>
                   <span>{item.mediaItems?.length || 1} Media Files</span>
                 </div>
 
@@ -635,7 +635,7 @@ export default function MediaManager({ onBack }) {
           <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border-2 border-purple-300 max-h-[90vh] overflow-y-auto">
             <h3 className="text-base sm:text-lg font-black text-purple-950 mb-3 flex items-center gap-2">
               <ImageIcon className="w-5 h-5 text-purple-600" />
-              <span>{editingId ? 'Edit Media' : 'Add Fellowship Media'}</span>
+              <span>{editingId ? 'Edit Media' : 'Add Community Media'}</span>
             </h3>
 
             <form onSubmit={handleSaveMedia} className="space-y-3.5">
@@ -669,7 +669,7 @@ export default function MediaManager({ onBack }) {
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Fellowship Gathering, Zion Choir, Sabbath Bible Lesson..."
+                  placeholder="e.g. Zion Gathering, Zion Choir, Sabbath Bible Lesson..."
                   className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
                 />
               </div>

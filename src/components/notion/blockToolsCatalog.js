@@ -1095,14 +1095,14 @@ export function getBlockToolsCatalog() {
     },
     {
       id: 'min-youth-agenda',
-      title: 'Youth / Fellowship Agenda',
+      title: 'Youth / Gathering Agenda',
       description: 'Icebreaker, worship, study & closing',
       category: 'ministry',
       emoji: '👥',
-      keywords: ['youth', 'fellowship', 'group', 'meeting'],
+      keywords: ['youth', 'gathering', 'group', 'meeting'],
       kind: 'blocks',
       payload: () => [
-        heading(3, '👥 Fellowship Agenda'),
+        heading(3, '👥 Gathering Agenda'),
         numbered('Welcome & Icebreaker (10 min)'),
         numbered('Worship & Songs (15 min)'),
         numbered('Word & Discussion (30 min)'),

@@ -756,7 +756,7 @@ export default function GalleryAlbumsRoom() {
                       type="text"
                       value={albumTitleInput}
                       onChange={(e) => setAlbumTitleInput(e.target.value)}
-                      placeholder="e.g., Passover 2026, Sabbath Fellowship..."
+                      placeholder="e.g., Passover 2026, Sabbath Gathering..."
                       className="w-full p-2.5 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
                       required
                     />

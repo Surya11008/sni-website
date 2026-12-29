@@ -172,7 +172,7 @@ export default function AdminAllStatusFeed() {
 
             const milestoneText = completedMilestones.length > 0
               ? `Restored Steps (${completedMilestones.length}): ${completedMilestones.join(', ')}`
-              : 'Lost Sheep fellowship in progress';
+              : 'Lost Sheep outreach in progress';
 
             const notesText = ls.notes ? ` • Notes: ${ls.notes}` : '';
 
@@ -187,7 +187,7 @@ export default function AdminAllStatusFeed() {
               date: dStr,
               time: '',
               content: `Lost Sheep: ${soulName} • ${milestoneText}${notesText}`,
-              status: checksObj.found ? 'Found Soul (⭐)' : (completedMilestones.length > 0 ? `${completedMilestones.length} Restored` : 'In Fellowship'),
+              status: checksObj.found ? 'Found Soul (⭐)' : (completedMilestones.length > 0 ? `${completedMilestones.length} Restored` : 'In Progress'),
               statusType: 'completed',
             });
           });

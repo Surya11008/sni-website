@@ -87,7 +87,7 @@ const TIME_PRESETS = [
 ];
 
 const VENUE_PRESETS = [
-  'Main Fellowship Hall',
+  'Main Prayer Hall',
   'Upper Room Sanctuary',
   'Prayer Hall',
   'Youth Center',
@@ -319,7 +319,7 @@ function EventEditorModal({ open, initialEvent, prefillDate, onClose, onSave }) 
                 type="text"
                 value={eventLocation}
                 onChange={(e) => setEventLocation(e.target.value)}
-                placeholder="Main Fellowship Hall / Online"
+                placeholder="Main Prayer Hall / Online"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold mb-1.5"
               />
               <div className="flex flex-wrap gap-1">

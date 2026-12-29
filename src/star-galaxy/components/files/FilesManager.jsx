@@ -887,7 +887,7 @@ export default function FilesManager({ onBack }) {
                   required
                   value={formTitle}
                   onChange={(e) => handleTitleChange(e.target.value)}
-                  placeholder="e.g. Weekly Fellowship Study Guide"
+                  placeholder="e.g. Weekly Study Guide"
                   className="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 font-bold text-slate-800"
                 />
               </div>

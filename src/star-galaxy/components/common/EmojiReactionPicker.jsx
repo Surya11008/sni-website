@@ -265,7 +265,7 @@ export default function EmojiReactionPicker({ reactions = {}, onReact, currentUs
                     All Reactions Received ({totalReactionsCount})
                   </h3>
                   <p className="text-[11px] text-slate-500 font-semibold">
-                    Brethren fellowship reactions overview
+                    Brethren reactions overview
                   </p>
                 </div>
               </div>

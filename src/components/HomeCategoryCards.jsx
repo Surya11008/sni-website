@@ -169,7 +169,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       title: isTelugu ? 'నూతన కీర్తనలు & మీడియా' : 'New Songs & Media Archive',
       desc: isTelugu
         ? 'భక్తి గీతాలు, వీడియో సందేశాలు మరియు సువార్త డైరీ విశేషాలను వీక్షించండి.'
-        : 'Listen to praise collections, sermons, and video recordings shared across fellowships.',
+        : 'Listen to praise collections, sermons, and video recordings shared across Zion.',
       url: '/page/worship/new-songs',
       badge: 'Media',
       accent: 'bg-emerald-50 text-emerald-700',
@@ -192,7 +192,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
     {
       slug: 'star-galaxy',
       title: 'Star Galaxy',
-      desc: 'Explore interactive spiritual milestones, fellowship coordination, and Star Galaxy tools.',
+      desc: 'Explore interactive spiritual milestones, team coordination, and Star Galaxy tools.',
       url: '/app/star-galaxy',
       external: false,
       icon: Sparkles,
@@ -212,7 +212,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
     {
       slug: 'diary',
       title: 'Gospel Diary',
-      desc: 'Record testimonies, daily spiritual reflections, and ministry goals alongside fellowship events.',
+      desc: 'Record testimonies, daily spiritual reflections, and ministry goals alongside community events.',
       url: '/app/diary',
       external: false,
       icon: BookOpen,
@@ -222,7 +222,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
     {
       slug: 'videos',
       title: 'SNI Videos Archive',
-      desc: 'Watch curated sermons, worship sessions, choir recordings, and featured fellowship videos.',
+      desc: 'Watch curated sermons, worship sessions, choir recordings, and featured SNI videos.',
       url: '/app/videos',
       external: false,
       icon: Tv,
@@ -349,7 +349,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
       url: '/category/bible-truth',
     },
     {
-      title: isTelugu ? 'కుటుంబ సహవాసం' : 'Family & Fellowship',
+      title: isTelugu ? 'కుటుంబ సహవాసం' : 'Family & Unity',
       desc: isTelugu
         ? 'కుటుంబ ఆత్మీయ ఐక్యత, యువత మరియు సంఘ సహవాస వనరులు.'
         : 'Unity among members, testimonies, family wisdom, and mutual encouragement.',
@@ -463,7 +463,7 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
     },
     {
       title: isTelugu ? 'అన్ని విభాగాలు' : 'All Portal Sections',
-      desc: 'Navigate every active category, year archive, and fellowship calendar.',
+      desc: 'Navigate every active category, year archive, and community calendar.',
       image: CATEGORY_IMAGES.program,
       url: '/category/program',
       tint: 'from-slate-50 to-sky-50/60',

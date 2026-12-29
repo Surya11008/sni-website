@@ -655,7 +655,7 @@ export default function CinematicIntro() {
             animation: 'sniCineTaglineIn 0.95s cubic-bezier(0.22, 1, 0.36, 1) 1.62s both',
           }}
         >
-          Worship • Truth • Sermons • Fellowship
+          Worship • Truth • Sermons • Unity
         </p>
       </div>
 

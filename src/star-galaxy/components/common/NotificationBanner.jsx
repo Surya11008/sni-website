@@ -37,7 +37,7 @@ export default function NotificationBanner({ notification, onClose, onClick }) {
               <span className="text-[10px] text-slate-400 font-medium">Just now</span>
             </div>
             <h4 className="text-xs sm:text-sm font-bold text-slate-800 truncate mt-0.5">
-              {notification.title || (isNotice ? 'New Announcement' : 'New Fellowship Moment')}
+              {notification.title || (isNotice ? 'New Announcement' : 'New Community Moment')}
             </h4>
             <p className="text-[11px] text-slate-500 truncate flex items-center gap-1">
               <span>{notification.author ? `by ${notification.author} • ` : ''}Tap to view</span>

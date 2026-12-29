@@ -3787,7 +3787,7 @@ export function AppProvider({ children }) {
     }));
   };
 
-  // Children Fellowship Media
+  // Children Media
   const addChildrenMedia = (item) => {
     const items = Array.isArray(item.mediaItems) && item.mediaItems.length > 0
       ? item.mediaItems

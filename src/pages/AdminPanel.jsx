@@ -4212,7 +4212,7 @@ export default function AdminPanel() {
                         onChange={(e) =>
                           setNewPage({ ...newPage, customCategoryTitle: e.target.value })
                         }
-                        placeholder="e.g. Fellowship"
+                        placeholder="e.g. Community"
                         className="w-full p-2 rounded-xl border border-slate-300 bg-white"
                       />
                     </div>
@@ -5226,7 +5226,7 @@ export default function AdminPanel() {
                           onChange={(e) =>
                             setNewPage({ ...newPage, customCategoryTitle: e.target.value })
                           }
-                          placeholder="e.g. Fellowship"
+                          placeholder="e.g. Community"
                           className="w-full p-2 rounded-xl border border-slate-300 bg-white"
                         />
                       </div>
@@ -5241,7 +5241,7 @@ export default function AdminPanel() {
                         required
                         value={newPage.title}
                         onChange={(e) => setNewPage({ ...newPage, title: e.target.value })}
-                        placeholder="e.g. Youth Fellowship, Testimonies..."
+                        placeholder="e.g. Youth Gathering, Testimonies..."
                         className="w-full p-2.5 rounded-xl border border-slate-300 text-xs bg-white"
                       />
                     </div>
@@ -5254,7 +5254,7 @@ export default function AdminPanel() {
                         type="text"
                         value={newPage.pageSlug}
                         onChange={(e) => setNewPage({ ...newPage, pageSlug: e.target.value })}
-                        placeholder="e.g. youth-fellowship"
+                        placeholder="e.g. youth-gathering"
                         className="w-full p-2.5 rounded-xl border border-slate-300 font-mono text-xs bg-white"
                       />
                       <p className="text-[10px] text-slate-400 mt-1">

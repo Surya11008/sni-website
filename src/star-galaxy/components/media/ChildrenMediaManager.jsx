@@ -211,7 +211,7 @@ export default function ChildrenMediaManager({ onBack }) {
               </span>
             </div>
             <p className="text-xs text-teal-100 font-bold mt-0.5">
-              Children Fellowship Photos, Bible Lessons & Takeaways
+              Children Photos, Bible Lessons & Takeaways
             </p>
           </div>
         </div>
@@ -283,7 +283,7 @@ export default function ChildrenMediaManager({ onBack }) {
           <p className="text-xs text-slate-400 font-bold mt-1">
             {currentUser?.role === 'admin'
               ? 'Click "+ Add Children Media" above to upload photos, videos, or songs.'
-              : 'Children fellowship photos and videos will appear here.'}
+              : 'Children photos and videos will appear here.'}
           </p>
         </div>
       ) : (
@@ -392,7 +392,7 @@ export default function ChildrenMediaManager({ onBack }) {
                 )}
 
                 <div className="text-[11px] text-slate-400 font-bold mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-                  <span>{item.date || 'Children Fellowship'}</span>
+                  <span>{item.date || 'Children Media'}</span>
                   <span>{item.mediaItems?.length || 1} Media Files</span>
                 </div>
 

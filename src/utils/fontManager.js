@@ -37,7 +37,7 @@ export const CURATED_GOOGLE_FONTS = [
   // Handwriting, Calligraphy & Expressive
   { name: 'Caveat', category: 'Handwriting', description: 'Warm natural handwriting', sample: 'Remember His covenant forever' },
   { name: 'Dancing Script', category: 'Handwriting', description: 'Lively cursive script', sample: 'Sing praises unto His holy name' },
-  { name: 'Pacifico', category: 'Handwriting', description: 'Bold friendly brush script', sample: 'Rejoice always in fellowship' },
+  { name: 'Pacifico', category: 'Handwriting', description: 'Bold friendly brush script', sample: 'Rejoice always in unity' },
   { name: 'Great Vibes', category: 'Handwriting', description: 'Formal flowing calligraphy', sample: 'Peace and grace be multiplied' },
 
   // Telugu Google Fonts

@@ -1021,7 +1021,7 @@ const STARTER_TEMPLATES = [
       {
         type: 'sniCallout',
         props: { icon: '📌', tone: 'blue' },
-        content: 'Date, time, and location details for fellowship members...',
+        content: 'Date, time, and location details for community members...',
       },
       { type: 'bulletListItem', content: 'Topic / Worship Order' },
       { type: 'bulletListItem', content: 'Special Announcements' },

@@ -35,7 +35,7 @@ export default function MoreTab() {
     }).length;
   }, [data.sharedFiles, currentUser]);
 
-  // Calculate visible Fellowship Media count (combining galleryMedia and any legacy childrenMedia)
+  // Calculate visible Community Media count (combining galleryMedia and any legacy childrenMedia)
   const visibleMediaCount = useMemo(() => {
     const all = data.galleryMedia || [];
     if (currentUser?.role === 'admin') return all.length;
@@ -60,7 +60,7 @@ export default function MoreTab() {
     );
   }
 
-  // If user opened Fellowship Media, show full Media view
+  // If user opened Community Media, show full Media view
   if (isMediaOpen) {
     return (
       <div className="pb-24 pt-2 animate-in fade-in duration-300">
@@ -157,7 +157,7 @@ export default function MoreTab() {
                 </span>
               </div>
               <p className="text-[11px] font-bold text-purple-800 mt-0.5">
-                Fellowship Photos, Children Activities, Videos & Spiritual Realizations
+                Community Photos, Children Activities, Videos & Spiritual Realizations
               </p>
             </div>
           </div>

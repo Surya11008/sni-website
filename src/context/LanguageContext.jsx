@@ -23,7 +23,7 @@ export const translations = {
     // Hero
     heroBadge: 'Super Natural Intelligence • Official Hub',
     heroTitle: 'Welcome to Super Natural Intelligence',
-    heroSubtitle: 'A centralized sanctuary of fellowship, broadcast archives, and ministerial applications.',
+    heroSubtitle: 'A centralized sanctuary of worship, broadcast archives, and ministerial applications.',
     heroBtnExplore: 'Explore More',
     heroBtnMedia: 'Watch Media & Sermons',
     heroBtnPortal: 'Member Area',

@@ -31,7 +31,7 @@ export const EVENT_TYPES = [
   { id: 'Sacred Feast', labelEn: 'Sacred Feast', labelTe: 'పవిత్ర పండుగ', color: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-600', icon: '🌾' },
   { id: 'Prayer Watch', labelEn: 'Prayer Watch', labelTe: 'ప్రార్థనా సమయం', color: 'bg-cyan-50 text-cyan-700 border-cyan-200', dot: 'bg-cyan-600', icon: '🕯️' },
   { id: 'Choir & Music', labelEn: 'Choir & Music', labelTe: 'గాన సాధన & స్తుతి', color: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-600', icon: '🎶' },
-  { id: 'Youth Fellowship', labelEn: 'Youth Fellowship', labelTe: 'యువజన కూటం', color: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-600', icon: '🌟' },
+  { id: 'Youth Gathering', labelEn: 'Youth Gathering', labelTe: 'యువజన కూటం', color: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-600', icon: '🌟' },
   { id: 'Pastoral Notice', labelEn: 'Pastoral Notice', labelTe: 'సంఘ ప్రకటన', color: 'bg-slate-100 text-slate-700 border-slate-300', dot: 'bg-slate-600', icon: '📢' },
 ];
 

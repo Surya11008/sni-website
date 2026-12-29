@@ -331,7 +331,7 @@ export default function DynamicPage() {
   ];
 
   const STANDARD_VENUES = [
-    'Main Fellowship Hall',
+    'Main Prayer Hall',
     'Upper Room Sanctuary',
     'Prayer Hall',
     'Youth Center',

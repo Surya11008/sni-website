@@ -71,7 +71,7 @@ function MainApp() {
         setActiveNotification({
           type: 'news',
           id,
-          title: postToAlert.title || 'New Fellowship Moment',
+          title: postToAlert.title || 'New Community Moment',
           author: postToAlert.author || postToAlert.authorName || 'Fellow Member',
           item: postToAlert,
         });

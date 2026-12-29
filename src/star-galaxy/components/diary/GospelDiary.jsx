@@ -393,7 +393,7 @@ export default function GospelDiary({ onBack }) {
               required
               value={entryTitle}
               onChange={(e) => setEntryTitle(e.target.value)}
-              placeholder="e.g. Joyful preaching fellowship at community hall..."
+              placeholder="e.g. Joyful preaching gathering at community hall..."
               className="w-full px-3.5 py-2 text-xs sm:text-sm font-semibold border border-slate-200 rounded-xl focus:ring-2 focus:ring-amber-400"
             />
           </div>

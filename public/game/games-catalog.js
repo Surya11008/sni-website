@@ -44,7 +44,7 @@ window.SNI_GAMES_CATALOG = [
     title: 'Verse Memory Match',
     subtitle: 'Pairs, Promise Cards & Recall Rounds',
     description:
-      'Upcoming scripture memory card game built for youth fellowship, study groups, and Sabbath warmups.',
+      'Upcoming scripture memory card game built for youth groups, study circles, and Sabbath warmups.',
     category: 'memory',
     categoryLabel: 'Memory & Puzzle',
     status: 'soon',
@@ -53,7 +53,7 @@ window.SNI_GAMES_CATALOG = [
     thumbnail: '',
     accentFrom: '#059669',
     accentTo: '#0d9488',
-    badges: ['Coming Soon', 'Memory', 'Fellowship'],
+    badges: ['Coming Soon', 'Memory', 'Unity'],
     modes: ['Classic Match', 'Timed Recall'],
   },
 ];

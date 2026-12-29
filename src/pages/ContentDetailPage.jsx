@@ -177,7 +177,7 @@ export default function ContentDetailPage() {
   const [loading, setLoading] = useState(() => !cachedMatch?.item);
   const [error, setError] = useState('');
 
-  // Comments & Fellowship state
+  // Comments & Discussion state
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);

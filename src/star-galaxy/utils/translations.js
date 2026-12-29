@@ -116,7 +116,7 @@ export const TRANSLATIONS = {
     actSimplePreaching: 'Simple Preaching',
     actSimplePreachingSub: '100 count = 10 Stars',
     actConnections: 'Connections',
-    actConnectionsSub: 'Zion visits & fellowship steps',
+    actConnectionsSub: 'Zion visits & outreach steps',
     actFruits: 'Fruits 🍇',
     actFruitsSub: 'New Life & 5 steps',
     actLostSheep: 'Lost Sheep 🐑',
@@ -146,7 +146,7 @@ export const TRANSLATIONS = {
     // News
     newsTitle: 'News & Moments',
     postsCount: 'Posts',
-    newsSubtitle: 'Share inspiring photos, videos, and fellowship moments',
+    newsSubtitle: 'Share inspiring photos, videos, and community moments',
     postNewsBtn: 'Post News',
     uploadPhotoVideo: 'Upload Photo or Video',
     orEmbedLink: 'Or Paste Web Link / YouTube Embed',
