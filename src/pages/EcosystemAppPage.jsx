@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { syncSSOSession } from '../utils/sso';
 import { findEcosystemAppBySlug } from '../config/ecosystemApps';
+import { updatePageOgMeta, formatRoyalDescription, SITE_ORIGIN, ROYAL_SITE_NAME } from '../utils/shareHelpers';
 
 export default function EcosystemAppPage() {
   const { appSlug } = useParams();
@@ -22,7 +23,19 @@ export default function EcosystemAppPage() {
   useEffect(() => {
     syncSSOSession(currentUser, userProfile);
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [appSlug, currentUser, userProfile]);
+    if (app) {
+      updatePageOgMeta({
+        title: app.name,
+        description: formatRoyalDescription({
+          badge: 'SNI Ecosystem App',
+          excerpt: `Open ${app.name} on SNI Official Portal (sni.org.in).`,
+        }),
+        url: `${SITE_ORIGIN}/app/${app.slug}/`,
+        type: 'website',
+        siteName: ROYAL_SITE_NAME,
+      });
+    }
+  }, [appSlug, app, currentUser, userProfile]);
 
   useEffect(() => {
     if (!app?.healthCheckUrl || !app?.fallbackIframeSrc) {

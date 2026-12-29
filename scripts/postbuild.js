@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { generateGalleryShareArtifacts } from './generateGallerySharePages.mjs';
 import { generatePostShareArtifacts } from './generatePostSharePages.mjs';
+import { generateSectionShareArtifacts } from './generateSectionSharePages.mjs';
 
 const distDir = path.resolve('dist');
 const distAssetsDir = path.join(distDir, 'assets');
@@ -90,7 +91,7 @@ if (fs.existsSync(publicProtectionJs)) {
   fs.copyFileSync(publicProtectionJs, path.join(distDir, 'sni-protection.js'));
 }
 
-function injectProtectionScriptIntoHtmlFiles(baseDir, skipDirs = new Set(['node_modules', '.git', 'scratch', 'g', 'og-images', 'content', 'Home', 'home'])) {
+function injectProtectionScriptIntoHtmlFiles(baseDir, skipDirs = new Set(['node_modules', '.git', 'scratch', 'g', 'og-images', 'content', 'Home', 'home', 'category', 'page', 'app', 'dashboard'])) {
   if (!fs.existsSync(baseDir)) return 0;
   let updated = 0;
   const entries = fs.readdirSync(baseDir, { withFileTypes: true });
@@ -119,11 +120,20 @@ if (injectedCount > 0) {
   console.log(`[postbuild] Injected /sni-protection.js into ${injectedCount} HTML pages`);
 }
 
-// 6. Generate static /gallery and /g/album/* + /g/photo/* OpenGraph embed pages
-await generateGalleryShareArtifacts(distDir);
+// 6. Generate static /gallery and /g/album/* + /g/photo/* royal OpenGraph embed pages
+const gallerySummary = await generateGalleryShareArtifacts(distDir);
 
-// 7. Generate static /content/* and /Home/<Cat>/<Page>/* OpenGraph embed pages for all posts
-await generatePostShareArtifacts(distDir);
+// 7. Generate static /content/* and /Home/<Cat>/<Page>/* royal OpenGraph embed pages for all posts
+const postSummary = await generatePostShareArtifacts(distDir);
+
+// 7b. Generate static /category/*, /page/*, /app/*, /dashboard royal embed pages + unified share-manifest.json
+await generateSectionShareArtifacts(distDir, {
+  posts: postSummary?.posts || {},
+  albums: gallerySummary?.albums || {},
+  photos: gallerySummary?.photos || {},
+  categoryImages: postSummary?.categoryImages || {},
+  pageImages: postSummary?.pageImages || {},
+});
 
 // 8. Safety sync: ensure any existing static share HTML pages always point to the current build's JS/CSS hashes
 if (fs.existsSync(distIndex)) {
@@ -155,7 +165,7 @@ if (fs.existsSync(distIndex)) {
         }
       }
     };
-    ['Home', 'content', 'gallery', 'g'].forEach((folder) => syncShareHtmlAssets(path.resolve(folder)));
+    ['Home', 'content', 'gallery', 'g', 'category', 'page', 'app', 'dashboard'].forEach((folder) => syncShareHtmlAssets(path.resolve(folder)));
     if (syncedPages > 0) {
       console.log(`[postbuild] Synced latest asset hashes into ${syncedPages} share HTML pages`);
     }

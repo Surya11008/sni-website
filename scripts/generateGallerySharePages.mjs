@@ -2,9 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import {
   DEFAULT_GALLERY_PREVIEW_IMG,
+  ROYAL_GALLERY_SITE_NAME,
   SITE_ORIGIN,
   applyOgMetaTags,
   escapeHtml,
+  formatRoyalDescription,
+  formatRoyalTitle,
   resolveAndSaveOgImage,
 } from './ogEmbedUtils.mjs';
 
@@ -52,9 +55,12 @@ function buildRedirectSharePage({ title, description, shareUrl, targetUrl, image
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#071B3B" />
   <title>${safeTitle}</title>
+  <link rel="canonical" href="${safeShareUrl}" />
   <meta name="description" content="${safeDesc}" />
-  <meta property="og:site_name" content="SNI Visual Gallery" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:site_name" content="${escapeHtml(ROYAL_GALLERY_SITE_NAME)}" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="${safeTitle}" />
   <meta property="og:description" content="${safeDesc}" />
@@ -67,11 +73,16 @@ function buildRedirectSharePage({ title, description, shareUrl, targetUrl, image
   <meta name="twitter:title" content="${safeTitle}" />
   <meta name="twitter:description" content="${safeDesc}" />
   <meta name="twitter:image" content="${safeImg}" />
+  <meta name="twitter:image:alt" content="${safeTitle}" />
   <meta http-equiv="refresh" content="0; url=${escapeHtml(targetUrl)}" />
   <script>window.location.replace(${JSON.stringify(targetUrl)});</script>
 </head>
-<body style="font-family:system-ui,sans-serif;background:#071B3B;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;">
-  <p>Opening <a href="${escapeHtml(targetUrl)}" style="color:#F4B942;">${safeTitle}</a>...</p>
+<body style="font-family:system-ui,sans-serif;background:radial-gradient(circle at 50% 40%,#0f2c58 0%,#071b3b 55%,#030916 100%);color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;padding:24px;">
+  <div style="border:1px solid rgba(244,185,66,0.35);background:rgba(7,27,59,0.72);border-radius:20px;padding:28px 34px;max-width:420px;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+    <div style="font-size:28px;margin-bottom:10px;">👑</div>
+    <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.2em;text-transform:uppercase;color:#F4B942;font-weight:700;">SNI Official Gallery</p>
+    <p style="margin:0;font-size:15px;color:#E2E8F0;">Opening <a href="${escapeHtml(targetUrl)}" style="color:#F4B942;font-weight:700;text-decoration:none;">${safeTitle}</a>...</p>
+  </div>
 </body>
 </html>
 `;
@@ -115,15 +126,20 @@ async function fetchGalleryDocs() {
 export async function generateGalleryShareArtifacts(distDir) {
   const rootDir = path.resolve('.');
   const indexHtmlPath = path.join(distDir, 'index.html');
-  if (!fs.existsSync(indexHtmlPath)) return;
+  if (!fs.existsSync(indexHtmlPath)) {
+    return { albums: {}, photos: {} };
+  }
   const baseIndexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
 
-  // 1. Write /gallery/index.html (200 OK Gallery SPA entry with bespoke OG embed card)
+  // 1. Write /gallery/index.html (200 OK Gallery SPA entry with royal OG embed card)
   const galleryHtml = applyOgMetaTags(baseIndexHtml, {
-    title: 'SNI Visual Gallery • Event Albums & Photos',
-    description: 'View sacred moments, event photo albums & HD highlights at sni.org.in.',
+    title: formatRoyalTitle('Visual Gallery • Event Albums & HD Photos', 'SNI'),
+    description: formatRoyalDescription({
+      badge: 'Official Visual Gallery',
+      excerpt: 'Explore sacred moments, event photo albums & HD highlights at sni.org.in.',
+    }),
     url: `${SITE_ORIGIN}/gallery/`,
-    siteName: 'SNI Visual Gallery',
+    siteName: ROYAL_GALLERY_SITE_NAME,
     ogType: 'website',
     image: {
       url: DEFAULT_GALLERY_PREVIEW_IMG,
@@ -152,7 +168,6 @@ export async function generateGalleryShareArtifacts(distDir) {
   const manifest = { albums: {}, photos: {}, generatedAt: new Date().toISOString() };
   const albumsMap = new Map();
 
-  // Clean existing /g and /og-images/photo directories to stay in sync
   for (const dirToClean of [
     path.join(distDir, 'g'),
     path.join(rootDir, 'g'),
@@ -213,14 +228,14 @@ export async function generateGalleryShareArtifacts(distDir) {
 
     if (safePhotoSlug) {
       manifest.photos[photoId] = safePhotoSlug;
-      const pTitle = explicitTitle
-        ? `${explicitTitle} • SNI Gallery`
-        : albumTitle
-        ? `${albumTitle} • SNI Visual Gallery`
-        : 'SNI Visual Gallery Photo';
-      const pDesc = albumTitle
-        ? `${albumTitle}${albumDate ? ` (${albumDate})` : ''} • Open fullscreen gallery on sni.org.in`
-        : 'Open fullscreen HD photo in SNI Visual Gallery.';
+      const pTitle = formatRoyalTitle(
+        explicitTitle || (albumTitle ? `${albumTitle} Photo` : 'Visual Gallery Photo'),
+        'SNI Gallery'
+      );
+      const pDesc = formatRoyalDescription({
+        badge: albumTitle ? `${albumTitle}${albumDate ? ` • ${albumDate}` : ''}` : 'Official Visual Gallery',
+        excerpt: 'Open fullscreen HD photo in SNI Visual Gallery (sni.org.in).',
+      });
       const targetQuery = new URLSearchParams({ photo: photoId });
       if (albumId) targetQuery.set('album', albumId);
       if (targetPage && targetPage !== 'home') targetQuery.set('page', targetPage);
@@ -246,10 +261,11 @@ export async function generateGalleryShareArtifacts(distDir) {
     if (!safeAlbumSlug) continue;
     manifest.albums[album.id] = safeAlbumSlug;
 
-    const aTitle = `${album.title} • SNI Event Album`;
-    const aDesc = `${album.count} ${album.count === 1 ? 'Photo' : 'Photos'}${
-      album.date ? ` • ${album.date}` : ''
-    }${album.desc ? ` — ${album.desc}` : ' • View album in SNI Visual Gallery'}`;
+    const aTitle = formatRoyalTitle(`${album.title} • Event Album`, 'SNI');
+    const aDesc = formatRoyalDescription({
+      badge: `${album.count} ${album.count === 1 ? 'Photo' : 'Photos'}${album.date ? ` • ${album.date}` : ''}`,
+      excerpt: album.desc || 'View full HD event album in SNI Visual Gallery.',
+    });
     const targetQuery = new URLSearchParams({ album: album.id });
     if (album.targetPage && album.targetPage !== 'home') targetQuery.set('page', album.targetPage);
 
@@ -289,4 +305,6 @@ export async function generateGalleryShareArtifacts(distDir) {
       Object.keys(manifest.photos).length
     } photo share pages (${savedRealPhotos} real OG photos)`
   );
+
+  return { albums: manifest.albums, photos: manifest.photos };
 }

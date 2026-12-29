@@ -25,6 +25,13 @@ import { NotionCover, NotionToolbar, NotionEmpty, NotionLinkPreview, NotionEmbed
 import AllEmojisPicker from '../components/common/AllEmojisPicker';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
+import {
+  loadShareManifest,
+  buildSmartPostShareUrl,
+  updatePageOgMeta,
+  formatRoyalDescription,
+  SITE_ORIGIN,
+} from '../utils/shareHelpers';
 const WorshipPostEditorModal = lazy(() => import('../components/WorshipPostEditor'));
 import NewUpdatesHub from '../components/home/NewUpdatesHub';
 import EventsHub from '../components/home/EventsHub';
@@ -189,6 +196,28 @@ export default function DynamicPage() {
 
   // Initialize pageInfo synchronously on frame 1
   const pageInfo = (getPageInfo ? getPageInfo(categorySlug, pageSlug) : null) || { category: null, page: null };
+
+  // Keep Open Graph & document title royal and synced for every page / subpage
+  useEffect(() => {
+    if (!categorySlug || !pageSlug) return;
+    const catTitle = (isTelugu ? pageInfo.category?.titleTe : pageInfo.category?.titleEn) || formatSlugToTitle(categorySlug);
+    const pgTitle = (isTelugu ? pageInfo.page?.titleTe : pageInfo.page?.titleEn) || formatSlugToTitle(pageSlug);
+    const pgDesc = (isTelugu ? pageInfo.page?.descTe : pageInfo.page?.descEn) || `Open ${pgTitle} on SNI Official Portal.`;
+    const firstImg = (pageContents || []).find(
+      (p) =>
+        (p.categorySlug || '').toLowerCase() === categorySlug.toLowerCase() &&
+        (p.pageSlug || '').toLowerCase() === pageSlug.toLowerCase() &&
+        p.imageUrl &&
+        !String(p.imageUrl).startsWith('data:')
+    )?.imageUrl;
+    updatePageOgMeta({
+      title: `${pgTitle} • ${catTitle}`,
+      description: formatRoyalDescription({ badge: `${catTitle} › ${pgTitle}`, excerpt: pgDesc }),
+      image: firstImg,
+      url: `${SITE_ORIGIN}/page/${categorySlug}/${pageSlug}/`,
+      type: 'website',
+    });
+  }, [categorySlug, pageSlug, pageInfo.category, pageInfo.page, pageContents, isTelugu]);
 
   // Recursively gather all descendant subpage slugs under a page for folder hierarchy aggregation
   const getDescendantSlugs = (parentSlug) => {
@@ -1225,15 +1254,25 @@ export default function DynamicPage() {
               </button>
 
               <button
-                onClick={() => {
+                onClick={async () => {
+                  const manifest = await loadShareManifest();
+                  const articleTitle = getText(activeArticle, 'title') || pageTitle;
+                  const shareUrl = buildSmartPostShareUrl({
+                    postId: activeArticle?.id || '',
+                    categorySlug: activeArticle?.categorySlug || categorySlug,
+                    pageSlug: activeArticle?.pageSlug || pageSlug,
+                    manifest,
+                  });
+                  const shareTitle = `👑 ${articleTitle} — SNI`;
                   if (navigator.share) {
                     navigator.share({
-                      title: getText(activeArticle, 'title'),
-                      url: window.location.href,
+                      title: shareTitle,
+                      text: shareTitle,
+                      url: shareUrl,
                     }).catch(() => {});
                   } else {
-                    navigator.clipboard.writeText(window.location.href);
-                    alert('Page link copied to clipboard!');
+                    navigator.clipboard.writeText(shareUrl);
+                    alert('Link copied to clipboard!');
                   }
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition cursor-pointer"

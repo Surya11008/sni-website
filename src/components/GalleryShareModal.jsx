@@ -108,7 +108,7 @@ export default function GalleryShareModal({ open, onClose, shareItem, isTelugu =
 
   const handleWhatsAppShare = () => {
     if (!shareUrl) return;
-    const text = `${itemTitle}\n${shareUrl}`;
+    const text = `👑 ${itemTitle}\n${itemSubtitle}\n${shareUrl}`;
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 

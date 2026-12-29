@@ -20,6 +20,12 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
+import {
+  loadShareManifest,
+  buildSmartPostShareUrl,
+  updatePageOgMeta,
+  formatRoyalDescription,
+} from '../utils/shareHelpers';
 let worshipEditorModulePromise = null;
 function loadWorshipEditor() {
   if (!worshipEditorModulePromise) {
@@ -176,6 +182,37 @@ export default function ContentDetailPage() {
   const [sourceCollection, setSourceCollection] = useState(() => cachedMatch?.col || 'page_contents');
   const [loading, setLoading] = useState(() => !cachedMatch?.item);
   const [error, setError] = useState('');
+  const [shareManifest, setShareManifest] = useState(null);
+
+  useEffect(() => {
+    loadShareManifest().then((m) => {
+      if (m) setShareManifest(m);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!article) return;
+    const rawTitle = article.title || article.titleEn || article.titleTe || 'SNI Post';
+    const rawBody = article.desc || article.content || article.descEn || article.descTe || '';
+    const excerpt = stripHtmlPlain(rawBody).slice(0, 155);
+    const catSeg = article.categorySlug || paramCategorySlug || 'worship';
+    const pgSeg = article.pageSlug || paramPageSlug || 'sermons';
+    const sectionBadge = `${formatSlugToTitle(catSeg)} › ${formatSlugToTitle(pgSeg)}`;
+    const targetUrl = buildSmartPostShareUrl({
+      postId: article.id || contentId,
+      categorySlug: catSeg,
+      pageSlug: pgSeg,
+      manifest: shareManifest,
+    });
+    updatePageOgMeta({
+      title: rawTitle,
+      description: formatRoyalDescription({ badge: sectionBadge, excerpt }),
+      image: article.imageUrl || article.coverImage || '',
+      url: targetUrl,
+      type: 'article',
+      section: sectionBadge,
+    });
+  }, [article, contentId, paramCategorySlug, paramPageSlug, shareManifest]);
 
   // Comments & Discussion state
   const [comments, setComments] = useState([]);
@@ -1087,17 +1124,12 @@ export default function ContentDetailPage() {
     );
   }
 
-  const shareUrl = (() => {
-    if (typeof window === 'undefined') return 'https://sni.org.in/';
-    const origin =
-      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        ? window.location.origin
-        : 'https://sni.org.in';
-    const rawPath = window.location.pathname.endsWith('/')
-      ? window.location.pathname
-      : `${window.location.pathname}/`;
-    return `${origin}${rawPath}`;
-  })();
+  const shareUrl = buildSmartPostShareUrl({
+    postId: article?.id || contentId,
+    categorySlug: article?.categorySlug || paramCategorySlug || 'worship',
+    pageSlug: article?.pageSlug || paramPageSlug || 'sermons',
+    manifest: shareManifest,
+  });
 
   const shareExcerpt = stripHtmlPlain(articleDesc).slice(0, 160);
   const currentCategorySlug = article?.categorySlug || paramCategorySlug || 'worship';
@@ -1536,7 +1568,7 @@ export default function ContentDetailPage() {
             </button>
             <button
               type="button"
-              onClick={() => window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(articleTitle + ' ' + shareUrl)}`, '_blank')}
+              onClick={() => window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(`👑 ${articleTitle}\n${shareUrl}`)}`, '_blank')}
               className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 hover:text-emerald-600 flex items-center justify-center text-xs transition"
               title="WhatsApp"
             >

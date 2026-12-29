@@ -15,6 +15,7 @@ import { uploadToSniDriveOrFallback } from '../utils/googleDriveUpload';
 import FullscreenPhotoLightbox from './FullscreenPhotoLightbox';
 import { AutoSlidingAlbumCard } from './PhotoGalleryManager';
 import { upgradeToFullHdUrl } from './notion/NotionCover';
+import { buildGalleryShareUrl, loadGalleryShareManifest } from '../utils/galleryHelpers';
 import {
   Camera,
   FolderOpen,
@@ -382,10 +383,17 @@ export default function GalleryAlbumsRoom() {
 
   const handleShareAlbum = async (album, e) => {
     if (e) e.stopPropagation();
-    const shareUrl = `${window.location.origin}/gallery?album=${encodeURIComponent(album.id)}`;
+    const manifest = await loadGalleryShareManifest();
+    const shareUrl = buildGalleryShareUrl({
+      type: 'album',
+      albumId: album.id,
+      targetPage: 'home',
+      manifest,
+    });
+    const shareText = `👑 ${album.title} — SNI Event Album`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: album.title, url: shareUrl });
+        await navigator.share({ title: shareText, text: shareText, url: shareUrl });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl);
         alert(isTelugu ? 'ఆల్బమ్ లింక్ కాపీ చేయబడింది!' : 'Album link copied!');
@@ -690,10 +698,18 @@ export default function GalleryAlbumsRoom() {
           onChangeIndex={(idx) => setLightboxIndex(idx)}
           isAdmin={isAdmin}
           isTelugu={isTelugu}
-          onSharePhoto={(p) => {
-            const url = `${window.location.origin}/gallery?photo=${encodeURIComponent(p.id)}`;
+          onSharePhoto={async (p) => {
+            const manifest = await loadGalleryShareManifest();
+            const url = buildGalleryShareUrl({
+              type: 'photo',
+              albumId: p.albumId || p.albumTitle || '',
+              photoId: p.id,
+              targetPage: p.targetPage || 'home',
+              manifest,
+            });
+            const shareTitle = `👑 ${p.title || p.albumTitle || 'SNI Visual Gallery Photo'}`;
             if (navigator.share) {
-              navigator.share({ title: p.title || p.albumTitle || 'SNI Photo', url }).catch(() => {});
+              navigator.share({ title: shareTitle, text: shareTitle, url }).catch(() => {});
             } else if (navigator.clipboard) {
               navigator.clipboard.writeText(url).catch(() => {});
             }

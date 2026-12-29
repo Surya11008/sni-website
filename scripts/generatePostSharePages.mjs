@@ -2,8 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import {
   DEFAULT_POST_PREVIEW_IMG,
+  ROYAL_SITE_NAME,
   SITE_ORIGIN,
   applyOgMetaTags,
+  formatRoyalDescription,
+  formatRoyalTitle,
   resolveAndSaveOgImage,
   stripHtmlToExcerpt,
 } from './ogEmbedUtils.mjs';
@@ -13,6 +16,11 @@ const PROJECT_ID = 'sni-org-in';
 function cap(str = '') {
   const s = String(str || '').trim();
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+}
+
+function humanizeSlug(str = '') {
+  const s = String(str || '').trim().replace(/[-_]+/g, ' ');
+  return s ? s.replace(/\b\w/g, (ch) => ch.toUpperCase()) : '';
 }
 
 function sanitizeSlug(str = '') {
@@ -51,19 +59,37 @@ function writeSpaEmbedPage(baseDirs, relUrlPath, html) {
   }
 }
 
+function extractPublishedTime(docObj) {
+  const f = docObj?.fields || {};
+  const ts =
+    f.publishedAt?.timestampValue ||
+    f.createdAt?.timestampValue ||
+    f.updatedAt?.timestampValue ||
+    docObj?.createTime ||
+    '';
+  if (ts) return String(ts);
+  const dateStr = f.date?.stringValue || '';
+  if (dateStr) {
+    const d = new Date(dateStr);
+    if (!Number.isNaN(d.getTime())) return d.toISOString();
+  }
+  return '';
+}
+
 /**
- * Generates static full-SPA HTML pages with exact per-post Open Graph / Twitter Card
- * metadata AND extracted static `og-images/post/<id>.<ext>` images for every post in
+ * Generates static full-SPA HTML pages with royal Open Graph / Twitter Card
+ * metadata AND extracted static `og-images/post/<id>.<ext>` thumbnails for every post in
  * `page_contents` and `announcements`.
  *
- * Covers both:
- *  - `/content/<id>/`
- *  - `/Home/<Category>/<Page>/<id>/` (matches `ContentDetailPage.jsx` canonical URL)
+ * Returns a summary map of posts, category thumbnails, and page thumbnails so
+ * `generateSectionSharePages.mjs` and `share-manifest.json` can reuse them.
  */
 export async function generatePostShareArtifacts(distDir) {
   const rootDir = path.resolve('.');
   const indexHtmlPath = path.join(distDir, 'index.html');
-  if (!fs.existsSync(indexHtmlPath)) return;
+  if (!fs.existsSync(indexHtmlPath)) {
+    return { posts: {}, categoryImages: {}, pageImages: {} };
+  }
   const baseIndexHtml = fs.readFileSync(indexHtmlPath, 'utf8');
 
   const fields = [
@@ -80,6 +106,9 @@ export async function generatePostShareArtifacts(distDir) {
     'categorySlug',
     'pageSlug',
     'targetPages',
+    'date',
+    'createdAt',
+    'updatedAt',
   ];
 
   let pageContentDocs = [];
@@ -91,7 +120,7 @@ export async function generatePostShareArtifacts(distDir) {
     ]);
   } catch (err) {
     console.warn('[post-share] Could not fetch Firestore posts:', err?.message || err);
-    return;
+    return { posts: {}, categoryImages: {}, pageImages: {} };
   }
 
   // Deduplicate by doc ID (page_contents wins over announcements)
@@ -124,6 +153,10 @@ export async function generatePostShareArtifacts(distDir) {
   let realImageCount = 0;
   let routeFileCount = 0;
 
+  const postManifest = {};
+  const categoryImages = {};
+  const pageImages = {};
+
   for (const [postId, { doc: d }] of docsById.entries()) {
     const safeId = sanitizeSlug(postId);
     if (!safeId) continue;
@@ -137,7 +170,13 @@ export async function generatePostShareArtifacts(distDir) {
     )
       .replace(/\uFFFC/g, '')
       .trim();
-    const title = rawTitle ? `${rawTitle} • SNI` : 'SNI';
+    const title = formatRoyalTitle(rawTitle || 'SNI Post', 'SNI');
+
+    const rawCat = String(f.categorySlug?.stringValue || 'worship').trim() || 'worship';
+    const rawPage = String(f.pageSlug?.stringValue || 'sermons').trim() || 'sermons';
+    const safeCatCap = sanitizeSlug(cap(rawCat)) || 'Worship';
+    const safePageCap = sanitizeSlug(cap(rawPage)) || 'Sermons';
+    const sectionLabel = `${humanizeSlug(rawCat)} › ${humanizeSlug(rawPage)}`;
 
     const rawBody =
       f.desc?.stringValue ||
@@ -145,13 +184,12 @@ export async function generatePostShareArtifacts(distDir) {
       f.descEn?.stringValue ||
       f.descTe?.stringValue ||
       '';
-    const excerpt = stripHtmlToExcerpt(rawBody, 165);
-    const description = excerpt || 'Read on SNI Official Portal (sni.org.in).';
-
-    const rawCat = String(f.categorySlug?.stringValue || 'worship').trim() || 'worship';
-    const rawPage = String(f.pageSlug?.stringValue || 'sermons').trim() || 'sermons';
-    const safeCatCap = sanitizeSlug(cap(rawCat)) || 'Worship';
-    const safePageCap = sanitizeSlug(cap(rawPage)) || 'Sermons';
+    const excerpt = stripHtmlToExcerpt(rawBody, 155);
+    const description = formatRoyalDescription({
+      badge: sectionLabel,
+      excerpt,
+      fallback: 'Read on SNI Official Portal (sni.org.in).',
+    });
 
     const canonicalRelPath = `/Home/${safeCatCap}/${safePageCap}/${safeId}/`;
     const canonicalUrl = `${SITE_ORIGIN}${canonicalRelPath}`;
@@ -168,14 +206,22 @@ export async function generatePostShareArtifacts(distDir) {
       rootDir,
       fallbackUrl: DEFAULT_POST_PREVIEW_IMG,
     });
-    if (!image.isDefault) realImageCount += 1;
+    if (!image.isDefault) {
+      realImageCount += 1;
+      const catKey = rawCat.toLowerCase();
+      const pageKey = `${catKey}/${rawPage.toLowerCase()}`;
+      if (!categoryImages[catKey]) categoryImages[catKey] = image;
+      if (!pageImages[pageKey]) pageImages[pageKey] = image;
+    }
 
     const html = applyOgMetaTags(baseIndexHtml, {
       title,
       description,
       url: canonicalUrl,
-      siteName: 'SNI',
+      siteName: ROYAL_SITE_NAME,
       ogType: 'article',
+      section: sectionLabel,
+      publishedTime: extractPublishedTime(d),
       image,
     });
 
@@ -184,7 +230,6 @@ export async function generatePostShareArtifacts(distDir) {
       `/Home/${safeCatCap}/${safePageCap}/${safeId}`,
     ]);
 
-    // Also include any targetPages slugs that differ from the primary page
     const tpValues = f.targetPages?.arrayValue?.values || [];
     for (const v of tpValues) {
       const tp = sanitizeSlug(cap(v?.stringValue || ''));
@@ -198,10 +243,13 @@ export async function generatePostShareArtifacts(distDir) {
       routeFileCount += 1;
     }
 
+    postManifest[postId] = canonicalRelPath;
     postCount += 1;
   }
 
   console.log(
     `[post-share] Generated ${postCount} posts (${routeFileCount} route pages, ${realImageCount} real OG photos)`
   );
+
+  return { posts: postManifest, categoryImages, pageImages };
 }

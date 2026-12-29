@@ -5,6 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import WATVSubNav from '../components/WATVSubNav';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
+import { updatePageOgMeta, formatRoyalDescription, SITE_ORIGIN } from '../utils/shareHelpers';
 import {
   ArrowLeft,
   Lock,
@@ -69,6 +70,24 @@ export default function CategoryPage() {
       navigate('/', { replace: true });
     }
   }, [categorySlug, navigate]);
+
+  // Keep Open Graph & document title royal and synced per category
+  useEffect(() => {
+    if (!categorySlug || categorySlug === 'home') return;
+    const cat = portalStructure.find((c) => c.categorySlug === categorySlug);
+    const title = (isTelugu ? cat?.titleTe : cat?.titleEn) || categorySlug.toUpperCase();
+    const desc = (isTelugu ? cat?.descriptionTe : cat?.descriptionEn) || `Explore ${title} resources on SNI Official Portal.`;
+    const firstImg = (pageContents || []).find(
+      (p) => (p.categorySlug || '').toLowerCase() === categorySlug.toLowerCase() && p.imageUrl && !String(p.imageUrl).startsWith('data:')
+    )?.imageUrl;
+    updatePageOgMeta({
+      title,
+      description: formatRoyalDescription({ badge: 'SNI Category', excerpt: desc }),
+      image: firstImg,
+      url: `${SITE_ORIGIN}/category/${categorySlug}/`,
+      type: 'website',
+    });
+  }, [categorySlug, portalStructure, pageContents, isTelugu]);
 
   // Find the category object in structure
   const currentCategory = portalStructure.find(

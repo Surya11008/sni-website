@@ -2,6 +2,11 @@ import fs from 'fs';
 import path from 'path';
 
 export const SITE_ORIGIN = 'https://sni.org.in';
+export const ROYAL_SITE_NAME = 'SNI • Official Royal Portal';
+export const ROYAL_GALLERY_SITE_NAME = 'SNI • Official Visual Gallery';
+export const ROYAL_APPS_SITE_NAME = 'SNI • Official Ecosystem';
+export const ROYAL_THEME_COLOR = '#071B3B';
+
 export const DEFAULT_POST_PREVIEW_IMG = `${SITE_ORIGIN}/Images/social-preview.png?v=2`;
 export const DEFAULT_GALLERY_PREVIEW_IMG = `${SITE_ORIGIN}/Images/gallery-preview.png?v=1`;
 
@@ -44,7 +49,7 @@ export function decodeHtmlEntities(str = '') {
     });
 }
 
-export function stripHtmlToExcerpt(raw = '', maxLen = 165) {
+export function stripHtmlToExcerpt(raw = '', maxLen = 160) {
   const plain = decodeHtmlEntities(
     String(raw || '')
       .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -64,6 +69,30 @@ export function stripHtmlToExcerpt(raw = '', maxLen = 165) {
   return `${(lastSpace > maxLen * 0.6 ? slice.slice(0, lastSpace) : slice).trim()}...`;
 }
 
+export function formatRoyalTitle(rawTitle = '', suffix = 'SNI') {
+  const clean = String(rawTitle || '')
+    .replace(/\uFFFC/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return '👑 SNI — Official Royal Portal';
+  return `👑 ${clean} — ${suffix}`;
+}
+
+export function formatRoyalDescription({ badge = '', excerpt = '', fallback = 'Explore on SNI Official Portal (sni.org.in).' } = {}) {
+  const cleanBadge = String(badge || '').trim();
+  const cleanExcerpt = String(excerpt || '').trim();
+  if (cleanBadge && cleanExcerpt) {
+    return `✦ ${cleanBadge} • ${cleanExcerpt}`;
+  }
+  if (cleanBadge) {
+    return `✦ ${cleanBadge} — ${fallback}`;
+  }
+  if (cleanExcerpt) {
+    return `${cleanExcerpt} — sni.org.in`;
+  }
+  return `✦ ${fallback}`;
+}
+
 export function guessMimeFromUrl(url = '') {
   const clean = String(url).split('?')[0].split('#')[0].toLowerCase();
   const m = clean.match(/\.([a-z0-9]+)$/);
@@ -80,13 +109,25 @@ export function extractYouTubeId(url = '') {
   return match ? match[1] : '';
 }
 
+/**
+ * Optimizes Google Drive & lh3.googleusercontent.com URLs to `=w1200` so WhatsApp,
+ * Telegram, Facebook, X, and Discord fetch crisp thumbnails quickly within size limits.
+ */
 export function normalizeGoogleDriveImageUrl(url = '') {
   const raw = String(url || '').trim();
   if (!raw) return '';
+
   const fileMatch = raw.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
   if (fileMatch) return `https://lh3.googleusercontent.com/d/${fileMatch[1]}=w1200`;
-  const idMatch = raw.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([A-Za-z0-9_-]+)/i);
+
+  const idMatch = raw.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?[^#]*\bid=([A-Za-z0-9_-]+)/i);
   if (idMatch) return `https://lh3.googleusercontent.com/d/${idMatch[1]}=w1200`;
+
+  if (/^https?:\/\/lh3\.googleusercontent\.com\/d\/[A-Za-z0-9_-]+/i.test(raw)) {
+    const clean = raw.split('?')[0].replace(/=[sw]\d+(-h\d+)?(-c|-rw|-no)?$/i, '');
+    return `${clean}=w1200`;
+  }
+
   return raw;
 }
 
@@ -102,7 +143,7 @@ export function extractFirstImageSrcFromHtml(html = '') {
  * WhatsApp, Telegram, Facebook, X, Discord, and LinkedIn Open Graph embeds.
  *
  * If the source is a `data:image/...;base64,...` URI (which crawlers ignore),
- * this decodes it and writes a real static file to:
+ * decodes and saves a static file to:
  *   - `<distDir>/og-images/<bucket>/<safeId>.<ext>`
  *   - `<rootDir>/og-images/<bucket>/<safeId>.<ext>`
  */
@@ -130,7 +171,7 @@ export function resolveAndSaveOgImage({
       if (m && safeId) {
         const rawSubtype = m[1].toLowerCase().replace('+xml', '');
         const ext = SUBTYPE_TO_EXT[rawSubtype];
-        if (!ext) continue; // skip svg+xml etc. for OG compatibility
+        if (!ext) continue;
         const mime = EXT_TO_MIME[ext] || 'image/jpeg';
         const base64Data = m[2].replace(/\s+/g, '');
         try {
@@ -175,7 +216,7 @@ export function resolveAndSaveOgImage({
     }
   }
 
-  // Case 4: YouTube video thumbnail fallback
+  // Case 4: YouTube video thumbnail fallback (prefer maxresdefault? hqdefault is always guaranteed 480x360)
   const ytId = extractYouTubeId(videoUrl);
   if (ytId) {
     return {
@@ -185,7 +226,7 @@ export function resolveAndSaveOgImage({
     };
   }
 
-  // Case 5: Default site preview banner
+  // Case 5: Default royal site preview banner
   return {
     url: fallbackUrl,
     type: guessMimeFromUrl(fallbackUrl),
@@ -196,9 +237,9 @@ export function resolveAndSaveOgImage({
 }
 
 /**
- * Replaces title / Open Graph / Twitter Card meta tags inside a built SPA index.html.
- * Preserves fixed 1200x630 dimensions ONLY for default preview banners so real photos
- * render with their natural aspect ratio across WhatsApp, Telegram, Facebook, and X.
+ * Replaces title / Open Graph / Twitter Card / Royal theme-color meta tags inside a built SPA index.html.
+ * Preserves fixed 1200x630 dimensions ONLY for default preview banners so real photos render with
+ * their natural aspect ratio across WhatsApp, Telegram, Facebook, Discord, and X.
  */
 export function applyOgMetaTags(
   indexHtml,
@@ -206,8 +247,10 @@ export function applyOgMetaTags(
     title,
     description,
     url,
-    siteName = 'SNI',
+    siteName = ROYAL_SITE_NAME,
     ogType = 'website',
+    section = '',
+    publishedTime = '',
     image,
   }
 ) {
@@ -220,6 +263,7 @@ export function applyOgMetaTags(
 
   let html = indexHtml
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
+    .replace(/<meta name="theme-color"[^>]*>/i, `<meta name="theme-color" content="${ROYAL_THEME_COLOR}" />`)
     .replace(/<meta name="description"[^>]*>/i, `<meta name="description" content="${safeDesc}" />`)
     .replace(/<meta property="og:site_name"[^>]*>/i, `<meta property="og:site_name" content="${safeSiteName}" />`)
     .replace(/<meta property="og:type"[^>]*>/i, `<meta property="og:type" content="${escapeHtml(ogType)}" />`)
@@ -251,5 +295,27 @@ export function applyOgMetaTags(
       );
   }
 
+  // Inject royal extra meta tags (canonical, og:locale, article:section, article:published_time) cleanly once
+  const extraLines = [
+    `  <link rel="canonical" href="${safeUrl}" />`,
+    `  <meta property="og:locale" content="en_IN" />`,
+    `  <meta name="twitter:image:alt" content="${safeTitle}" />`,
+  ];
+  if (ogType === 'article' && section) {
+    extraLines.push(`  <meta property="article:section" content="${escapeHtml(section)}" />`);
+  }
+  if (ogType === 'article' && publishedTime) {
+    extraLines.push(`  <meta property="article:published_time" content="${escapeHtml(publishedTime)}" />`);
+  }
+
+  // Remove any previously injected copies before adding fresh ones
+  html = html
+    .replace(/^\s*<link rel="canonical"[^>]*>\r?\n?/gim, '')
+    .replace(/^\s*<meta property="og:locale"[^>]*>\r?\n?/gim, '')
+    .replace(/^\s*<meta name="twitter:image:alt"[^>]*>\r?\n?/gim, '')
+    .replace(/^\s*<meta property="article:section"[^>]*>\r?\n?/gim, '')
+    .replace(/^\s*<meta property="article:published_time"[^>]*>\r?\n?/gim, '');
+
+  html = html.replace(/<\/title>/i, `</title>\n${extraLines.join('\n')}`);
   return html;
 }
