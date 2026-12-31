@@ -482,9 +482,16 @@ export default function AdminNotificationCentre() {
         'https://sni-push-dispatcher.admin11008.workers.dev';
       if (activeDispatchUrl) {
         const fcmTokens = devices.map((d) => d.fcmToken).filter(Boolean);
+        const idToken =
+          currentUser && typeof currentUser.getIdToken === 'function'
+            ? await currentUser.getIdToken().catch(() => '')
+            : '';
         fetch(activeDispatchUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+          },
           body: JSON.stringify({
             notificationId: docRef.id,
             title: payload.title,
@@ -494,7 +501,7 @@ export default function AdminNotificationCentre() {
             tokens: fcmTokens,
           }),
         }).catch((err) => {
-          console.warn('External push dispatch call failed:', err);
+          console.warn('External push dispatch call failed:', err?.message || err);
         });
       }
 

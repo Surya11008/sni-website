@@ -4,6 +4,7 @@ import { NotionLinkPreview, NotionEmbed, getEmbedInfo } from './notion';
 import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManager';
 import { TELUGU_FONTS_CATALOG, loadTeluguGoogleFont } from '../utils/teluguFonts';
 import { classifyFile } from '../utils/editorFileUpload';
+import { sanitizeHtml } from '../utils/security';
 
 /**
  * RichContentRenderer
@@ -636,7 +637,7 @@ export default function RichContentRenderer({
                     <span className="text-xl leading-none select-none shrink-0 mt-0.5">{seg.icon}</span>
                     <div
                       className="rich-html-chunk flex-1 min-w-0"
-                      dangerouslySetInnerHTML={{ __html: seg.html }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(seg.html) }}
                     />
                   </div>
                 );
@@ -645,7 +646,7 @@ export default function RichContentRenderer({
                 <div
                   key={seg.key}
                   className="rich-html-chunk"
-                  dangerouslySetInnerHTML={{ __html: seg.html }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(seg.html) }}
                 />
               );
             });

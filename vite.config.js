@@ -11,8 +11,9 @@ export default defineConfig({
     __SNI_BUILD_VERSION__: JSON.stringify(BUILD_VERSION),
   },
   build: {
+    sourcemap: false,
     chunkSizeWarningLimit: 900,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return;

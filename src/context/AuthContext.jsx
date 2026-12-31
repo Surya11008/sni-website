@@ -13,6 +13,13 @@ import {
 import { doc, setDoc, updateDoc, onSnapshot, getDoc } from 'firebase/firestore';
 import { auth, db } from '../firebase/config';
 import { syncSSOSession } from '../utils/sso';
+import { createRateLimiter } from '../utils/security';
+
+const authActionLimiter = createRateLimiter({
+  key: 'sni_auth_rl',
+  maxAttempts: 8,
+  windowMs: 60_000,
+});
 
 export const ADMIN_EMAILS = ['admin11008@gmail.com'];
 export const ADMIN_UIDS = ['2hJsRQTi2CRcUF9krYGj4dcWocs1'];
@@ -283,20 +290,32 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  // Login with Email & Password
+  // Login with Email & Password (with rate limiting)
   const login = async (email, password) => {
+    const rate = authActionLimiter.check(`login:${String(email || '').toLowerCase()}`);
+    if (!rate.allowed) {
+      throw new Error(`Too many sign-in attempts. Please wait ${rate.retryAfterSec}s.`);
+    }
     return signInWithEmailAndPassword(auth, email, password);
   };
 
   // Login with Google Popup
   const loginWithGoogle = async () => {
+    const rate = authActionLimiter.check('google');
+    if (!rate.allowed) {
+      throw new Error(`Too many sign-in attempts. Please wait ${rate.retryAfterSec}s.`);
+    }
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     return signInWithPopup(auth, provider);
   };
 
-  // Password Reset Email
+  // Password Reset Email (rate limited)
   const resetPassword = async (email) => {
+    const rate = authActionLimiter.check(`reset:${String(email || '').toLowerCase()}`);
+    if (!rate.allowed) {
+      throw new Error(`Please wait ${rate.retryAfterSec}s before requesting another reset email.`);
+    }
     return sendPasswordResetEmail(auth, email);
   };
 
@@ -323,8 +342,12 @@ export const AuthProvider = ({ children }) => {
     return { user: tempUser };
   };
 
-  // Register new account with optional role and initial profile
-  const signup = async (email, password, displayName, role = 'member', phone = '') => {
+  // Register new account with optional role and initial profile (rate limited & least privilege)
+  const signup = async (email, password, displayName, role = 'MEM', phone = '') => {
+    const rate = authActionLimiter.check('signup');
+    if (!rate.allowed) {
+      throw new Error(`Too many signup attempts. Please wait ${rate.retryAfterSec}s.`);
+    }
     const cred = await createUserWithEmailAndPassword(auth, email, password);
     const user = cred.user;
 
@@ -332,7 +355,7 @@ export const AuthProvider = ({ children }) => {
       await updateProfile(user, { displayName });
     }
 
-    const isAdmin = isAdminAccount({ email }, { role });
+    const isAdmin = isAdminAccount({ uid: user.uid, email: user.email }, null);
 
     const newProfile = {
       uid: user.uid,
@@ -340,10 +363,10 @@ export const AuthProvider = ({ children }) => {
       email: user.email || email,
       displayName: displayName || email.split('@')[0],
       phone: phone || '',
-      role: isAdmin ? 'admin' : role || 'member',
+      role: isAdmin ? 'admin' : 'MEM',
       status: isAdmin ? 'approved' : 'pending',
-      isVerified: true,
-      contactVerified: true,
+      isVerified: false,
+      contactVerified: false,
       createdAt: new Date().toISOString(),
     };
 

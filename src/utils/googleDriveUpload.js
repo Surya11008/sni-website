@@ -1,5 +1,12 @@
 import { doc, onSnapshot, setDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { db } from '../firebase/config';
+import { auth, db } from '../firebase/config';
+import { validateUploadFile, sanitizeFilename, createRateLimiter } from './security';
+
+const driveUploadLimiter = createRateLimiter({
+  key: 'sni_drive_upload_rl',
+  maxAttempts: 20,
+  windowMs: 60_000,
+});
 
 export const SNI_DRIVE_OWNER_EMAIL = 'admin11008@gmail.com';
 export const SNI_DRIVE_ROOT_FOLDER = 'SNI';
@@ -298,17 +305,25 @@ async function uploadViaOAuth(token, normalized, subFolder = '') {
 }
 
 async function uploadViaAppsScript(scriptUrl, normalized, subFolder = '') {
+  const idToken = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => '') : '';
+  if (!idToken) {
+    throw new Error('Authentication required for Google Drive upload.');
+  }
+
+  const safeFileName = sanitizeFilename(normalized.fileName);
+  const safeSubFolder = sanitizeFilename(subFolder || '', 'Uploads').slice(0, 60);
+
   const res = await fetch(scriptUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     redirect: 'follow',
     body: JSON.stringify({
       action: 'upload',
-      targetEmail: SNI_DRIVE_OWNER_EMAIL,
+      idToken,
       folderName: SNI_DRIVE_ROOT_FOLDER,
       folderId: cachedDriveConfig.folderId || '',
-      subFolder: (subFolder || '').trim(),
-      fileName: normalized.fileName,
+      subFolder: safeSubFolder,
+      fileName: safeFileName,
       mimeType: normalized.mimeType,
       base64Data: normalized.base64Data,
     }),
@@ -374,7 +389,16 @@ export async function uploadToSniDriveOrFallback(
   }
 
   try {
+    const rate = driveUploadLimiter.check('drive');
+    if (!rate.allowed) {
+      throw new Error(`Upload limit reached. Retry in ${rate.retryAfterSec}s.`);
+    }
+
     const normalized = await normalizeInputFile(fileOrDataUrl, { fileName, mimeType });
+    const validated = validateUploadFile(normalized.fileName, normalized.mimeType, normalized.size);
+    normalized.fileName = validated.safeName;
+    normalized.mimeType = validated.mimeType;
+
     const result = scriptUrl
       ? await uploadViaAppsScript(scriptUrl, normalized, subFolder)
       : await uploadViaOAuth(oauthToken, normalized, subFolder);
@@ -386,7 +410,7 @@ export async function uploadToSniDriveOrFallback(
     return {
       url: fallbackDataUrl || (typeof fileOrDataUrl === 'string' ? fileOrDataUrl : ''),
       storedInDrive: false,
-      error: err?.message || 'Drive upload failed',
+      error: 'Drive upload failed. Please try again.',
     };
   }
 }
@@ -395,74 +419,162 @@ export async function uploadToSniDriveOrFallback(
  * Ready-to-deploy Google Apps Script for admin11008@gmail.com
  * Deploy as Web App -> Execute as: Me (admin11008@gmail.com) -> Who has access: Anyone
  */
-export const SNI_DRIVE_APPS_SCRIPT_CODE = `// SNI Website Google Drive Uploader (Owner: ${SNI_DRIVE_OWNER_EMAIL})
+export const SNI_DRIVE_APPS_SCRIPT_CODE = `// SNI Website Hardened Google Drive Uploader (Owner: ${SNI_DRIVE_OWNER_EMAIL})
 // Deploy as Web App -> Execute as: Me (${SNI_DRIVE_OWNER_EMAIL}) -> Who has access: Anyone
+// REQUIRED Script Properties (Project Settings -> Script Properties):
+//   FIREBASE_WEB_API_KEY : Your Firebase Web API key (for server-side ID Token verification)
+//   ADMIN_EMAILS         : Comma-separated allowlist, e.g. ${SNI_DRIVE_OWNER_EMAIL}
+// SECURITY: Verifies Firebase ID Token on EVERY POST request (never trusts raw email params),
+//           enforces strict MIME/extension allowlist, max 25 MB size, and sanitizes filenames.
+
+var MAX_UPLOAD_BYTES_ = 25 * 1024 * 1024;
+var ALLOWED_EXTENSIONS_ = {
+  jpg: true, jpeg: true, png: true, gif: true, webp: true, bmp: true, avif: true,
+  mp3: true, wav: true, m4a: true, aac: true, ogg: true, flac: true, opus: true,
+  mp4: true, webm: true, mov: true, m4v: true,
+  pdf: true, doc: true, docx: true, xls: true, xlsx: true, ppt: true, pptx: true,
+  txt: true, csv: true, zip: true
+};
+var BLOCKED_MIME_PREFIXES_ = ['text/html', 'application/javascript', 'text/javascript', 'image/svg', 'application/x-php', 'application/x-sh', 'application/x-msdownload'];
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sanitizeName_(raw, fallback) {
+  var base = String(raw || '').replace(/\\0/g, '').replace(/\\\\/g, '/').split('/').pop() || '';
+  var cleaned = base.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_{2,}/g, '_').replace(/^\\.+/, '').slice(0, 100);
+  return cleaned || (fallback + '_' + Date.now());
+}
+
+function getExt_(name) {
+  var idx = String(name || '').lastIndexOf('.');
+  if (idx < 0 || idx === name.length - 1) return '';
+  return name.slice(idx + 1).toLowerCase();
+}
+
+function neutralizeFormula_(val) {
+  var s = String(val == null ? '' : val);
+  return /^[=+\\-@\\t\\r]/.test(s) ? "'" + s : s;
+}
+
+function verifyFirebaseIdToken_(idToken) {
+  if (!idToken || typeof idToken !== 'string' || idToken.length < 40) {
+    throw new Error('Missing or invalid authentication token.');
+  }
+  var props = PropertiesService.getScriptProperties();
+  var apiKey = props.getProperty('FIREBASE_WEB_API_KEY') || '';
+  var allowRaw = props.getProperty('ADMIN_EMAILS') || '${SNI_DRIVE_OWNER_EMAIL}';
+  if (!apiKey) {
+    throw new Error('Server misconfiguration: FIREBASE_WEB_API_KEY script property not set.');
+  }
+  var allowedEmails = allowRaw.split(',').map(function (e) { return e.trim().toLowerCase(); }).filter(Boolean);
+
+  var res = UrlFetchApp.fetch(
+    'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey),
+    {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ idToken: idToken }),
+      muteHttpExceptions: true
+    }
+  );
+  if (res.getResponseCode() !== 200) {
+    throw new Error('Invalid or expired ID token.');
+  }
+  var data = JSON.parse(res.getContentText() || '{}');
+  var user = data && data.users && data.users[0];
+  if (!user || !user.email || !user.emailVerified) {
+    throw new Error('Verified email identity required.');
+  }
+  var email = String(user.email).trim().toLowerCase();
+  if (allowedEmails.indexOf(email) === -1) {
+    throw new Error('Forbidden: account is not authorized to upload.');
+  }
+  return { uid: user.localId, email: email };
+}
 
 function getOrCreateFolder_(parent, name) {
-  var it = parent.getFoldersByName(name);
+  var safeName = sanitizeName_(name, 'SNI');
+  var it = parent.getFoldersByName(safeName);
   if (it.hasNext()) return it.next();
-  return parent.createFolder(name);
+  return parent.createFolder(safeName);
 }
 
 function doGet() {
-  var root = getOrCreateFolder_(DriveApp.getRootFolder(), '${SNI_DRIVE_ROOT_FOLDER}');
-  return ContentService.createTextOutput(JSON.stringify({
+  return jsonResponse_({
     ok: true,
-    owner: '${SNI_DRIVE_OWNER_EMAIL}',
-    folderName: '${SNI_DRIVE_ROOT_FOLDER}',
-    folderId: root.getId(),
-    folderUrl: root.getUrl()
-  })).setMimeType(ContentService.MimeType.JSON);
+    service: 'sni-drive-uploader',
+    authRequired: true
+  });
 }
 
 function doPost(e) {
   try {
     var payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    var rootName = payload.folderName || '${SNI_DRIVE_ROOT_FOLDER}';
+    verifyFirebaseIdToken_(payload.idToken);
+
     var rootFolder = null;
     if (payload.folderId) {
-      try { rootFolder = DriveApp.getFolderById(payload.folderId); } catch (err) {}
+      try { rootFolder = DriveApp.getFolderById(String(payload.folderId)); } catch (err) {}
     }
     if (!rootFolder) {
-      rootFolder = getOrCreateFolder_(DriveApp.getRootFolder(), rootName);
+      rootFolder = getOrCreateFolder_(DriveApp.getRootFolder(), '${SNI_DRIVE_ROOT_FOLDER}');
     }
 
     if (payload.action === 'ensureFolder') {
-      return ContentService.createTextOutput(JSON.stringify({
+      return jsonResponse_({
         ok: true,
         folderName: rootFolder.getName(),
         folderId: rootFolder.getId(),
         folderUrl: rootFolder.getUrl()
-      })).setMimeType(ContentService.MimeType.JSON);
+      });
+    }
+
+    var safeFileName = sanitizeName_(payload.fileName, 'sni_upload');
+    var ext = getExt_(safeFileName);
+    if (!ALLOWED_EXTENSIONS_[ext]) {
+      return jsonResponse_({ ok: false, error: 'File type not allowed.' });
+    }
+    var mimeType = String(payload.mimeType || 'application/octet-stream').toLowerCase().trim();
+    for (var i = 0; i < BLOCKED_MIME_PREFIXES_.length; i++) {
+      if (mimeType.indexOf(BLOCKED_MIME_PREFIXES_[i]) === 0) {
+        return jsonResponse_({ ok: false, error: 'MIME type blocked.' });
+      }
+    }
+
+    var base64Data = String(payload.base64Data || '');
+    if (!base64Data) {
+      return jsonResponse_({ ok: false, error: 'Missing file data.' });
+    }
+    var bytes = Utilities.base64Decode(base64Data);
+    if (bytes.length > MAX_UPLOAD_BYTES_) {
+      return jsonResponse_({ ok: false, error: 'File exceeds 25 MB limit.' });
     }
 
     var targetFolder = rootFolder;
     if (payload.subFolder) {
-      targetFolder = getOrCreateFolder_(rootFolder, String(payload.subFolder).trim());
+      targetFolder = getOrCreateFolder_(rootFolder, sanitizeName_(payload.subFolder, 'Uploads'));
     }
 
-    var bytes = Utilities.base64Decode(payload.base64Data || '');
-    var blob = Utilities.newBlob(
-      bytes,
-      payload.mimeType || 'application/octet-stream',
-      payload.fileName || ('sni_upload_' + Date.now())
-    );
+    var uniqueName = Utilities.getUuid().slice(0, 8) + '_' + safeFileName;
+    var blob = Utilities.newBlob(bytes, mimeType, uniqueName);
     var file = targetFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
-    return ContentService.createTextOutput(JSON.stringify({
+    return jsonResponse_({
       ok: true,
       fileId: file.getId(),
-      fileName: file.getName(),
+      fileName: neutralizeFormula_(file.getName()),
       folderId: rootFolder.getId(),
       folderName: rootFolder.getName(),
       webViewLink: 'https://drive.google.com/file/d/' + file.getId() + '/view'
-    })).setMimeType(ContentService.MimeType.JSON);
+    });
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({
+    return jsonResponse_({
       ok: false,
-      error: err && err.message ? err.message : String(err)
-    })).setMimeType(ContentService.MimeType.JSON);
+      error: 'Upload rejected or unauthorized.'
+    });
   }
 }
 `;

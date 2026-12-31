@@ -96,7 +96,14 @@
       '  -webkit-touch-callout: none !important;',
       '}',
       '#sni-member-watermark {',
-      '  display: none !important;',
+      '  position: fixed;',
+      '  inset: 0;',
+      '  z-index: 2147483640;',
+      '  pointer-events: none !important;',
+      '  user-select: none !important;',
+      '  background-repeat: repeat;',
+      '  background-position: 0 0;',
+      '  opacity: 0.055;',
       '}',
       '@media print {',
       '  html.sni-protected-html body > *, body.sni-protected-content > * { display: none !important; visibility: hidden !important; }',
@@ -124,17 +131,57 @@
     return true;
   }
 
+  function escapeXml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  var activeIdentity = initialIdentity;
+
   function ensureWatermarkNode() {
     if (!document.body) return false;
-    // Silent background protection: do not display visible watermark overlay
-    document.documentElement.classList.remove('sni-watermark-active');
-    var stale = document.getElementById('sni-member-watermark');
-    if (stale) stale.remove();
+    var existing = document.getElementById('sni-member-watermark');
+    if (isAdmin || (!activeIdentity.email && !activeIdentity.uid)) {
+      document.documentElement.classList.remove('sni-watermark-active');
+      if (existing) existing.remove();
+      return true;
+    }
+
+    var label = escapeXml(
+      (activeIdentity.email || activeIdentity.displayName || 'SNI Member') +
+        (activeIdentity.uid ? ' • ' + String(activeIdentity.uid).slice(0, 8) : '')
+    );
+    var svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="190" viewBox="0 0 320 190">' +
+      '<text x="16" y="105" transform="rotate(-24 160 95)" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="600" fill="#0F294A">' +
+      label +
+      '</text></svg>';
+    var bgUrl = 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")';
+
+    if (!existing) {
+      existing = document.createElement('div');
+      existing.id = 'sni-member-watermark';
+      existing.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(existing);
+    }
+    existing.style.backgroundImage = bgUrl;
+    document.documentElement.classList.add('sni-watermark-active');
     return true;
   }
 
+  var watermarkObserver = null;
   function attachWatermarkGuard() {
-    // Silent mode: no visible watermark node to observe
+    if (watermarkObserver || typeof MutationObserver === 'undefined' || !document.body) return;
+    watermarkObserver = new MutationObserver(function () {
+      if (!isAdmin && (activeIdentity.email || activeIdentity.uid) && !document.getElementById('sni-member-watermark')) {
+        ensureWatermarkNode();
+      }
+    });
+    watermarkObserver.observe(document.body, { childList: true });
   }
 
   function clearCurtainLock() {
@@ -491,8 +538,15 @@
     setUser: function (info) {
       if (info && typeof info === 'object') {
         isAdmin = Boolean(info.isAdmin);
+        activeIdentity = {
+          isAdmin: isAdmin,
+          email: String(info.email || '').trim(),
+          displayName: String(info.displayName || '').trim(),
+          uid: String(info.uid || '').trim(),
+        };
       } else {
         isAdmin = false;
+        activeIdentity = { isAdmin: false, email: '', displayName: '', uid: '' };
       }
       applyBodyProtectionClass();
       if (isAdmin) {

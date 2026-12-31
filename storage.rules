@@ -1,0 +1,79 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == '2hJsRQTi2CRcUF9krYGj4dcWocs1' ||
+        (request.auth.token.email_verified == true &&
+          request.auth.token.email == 'admin11008@gmail.com') ||
+        request.auth.token.admin == true
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Strict MIME allowlist (blocks SVG, HTML, JS, PHP, EXE, SH, scripts)
+    function isSafeImage() {
+      return request.resource.contentType in [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'image/gif',
+        'image/avif'
+      ] && request.resource.size <= 10 * 1024 * 1024;
+    }
+
+    function isSafeDocument() {
+      return request.resource.contentType in [
+        'application/pdf',
+        'text/plain',
+        'text/csv',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/msword',
+        'application/vnd.ms-excel',
+        'application/vnd.ms-powerpoint'
+      ] && request.resource.size <= 25 * 1024 * 1024;
+    }
+
+    function isSafeMedia() {
+      return (
+        request.resource.contentType.matches('audio/.*') ||
+        request.resource.contentType.matches('video/(mp4|webm|ogg|quicktime)')
+      ) && request.resource.size <= 50 * 1024 * 1024;
+    }
+
+    // Public visual gallery images (read public, write admin-only with strict validation)
+    match /gallery/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin() && isSafeImage();
+      allow delete: if isAdmin();
+    }
+
+    // Admin portal content assets (posts, notices, documents, audio/video)
+    match /content/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && (isSafeImage() || isSafeDocument() || isSafeMedia());
+      allow delete: if isAdmin();
+    }
+
+    // Per-user private folder (avatars, diary attachments)
+    match /users/{userId}/{allPaths=**} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if (isOwner(userId) || isAdmin()) && (isSafeImage() || isSafeDocument());
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Default deny for everything else
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

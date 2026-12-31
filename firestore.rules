@@ -1,9 +1,948 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow full read and write access to all documents and subcollections
+
+    // =========================================================================
+    // Assumed Data Model (SNI Portal & Star Galaxy)
+    // =========================================================================
+    //
+    // Collection: users/{userId}
+    //   PII-containing user profile, approval status, ministerial role, and prefs.
+    //   Key fields:
+    //     - uid, id, userId: string (immutable for non-admins; must match docId)
+    //     - email, displayName, fullName, name, username, nickname, phone, contact: string
+    //     - photoURL: string (safe URL or bounded data URL)
+    //     - role: string (admin-controlled on update; 'MEM'|'member' on self-create)
+    //     - status: string (admin-controlled on update; 'pending' on self-create)
+    //     - sharedAccess, assignedMembers: list (admin-controlled)
+    //     - isAdmin, isManager, isVerified, emailVerified, contactVerified, phoneVerified: bool
+    //     - approvedAt, approvedBy, rejectedAt, revokedAt, verifiedAt, verifiedBy: admin-only
+    //     - tempPassword, tempPasswordExpiresAt: admin-set (owner may only clear to null)
+    //     - teluguFontPref, loaderStyleId, elohimAcademy: user preference / tracker data
+    //     - createdAt: timestamp|string (immutable for non-admins)
+    //     - updatedAt, lastActivityAt, registeredAt: timestamp|string
+    //
+    // Collection: pending_registrations/{regId}
+    //   Pending registration queue awaiting admin approval (status: 'pending').
+    //
+    // Collection: approved_registrations/{regId}
+    //   Admin-managed record preventing approved users from being re-queued.
+    //   Fields: id (string), status ('approved'), approvedAt (timestamp|string).
+    //
+    // Collection: roles/{roleId}
+    //   Ministerial role permission definitions (allowedCategories: list of strings).
+    //
+    // Collection: manager_roles/{roleId}
+    //   Leadership/manager assignments.
+    //   Fields: id (string), isManager (bool), role (string), assignedMembers (list), updatedAt.
+    //
+    // Collection: site_photos/{photoId}
+    //   Public Visual Gallery images & album metadata (world-readable for gallery & OG previews).
+    //
+    // Collection: page_contents/{contentId} & subcollection comments/{commentId}
+    //   Portal articles, events, schedules, sermons (approved members read, admins write).
+    //   Comments: contentId (string), userId/uid (string), authorName, authorEmail, authorRole,
+    //             text (string, 1..4000 chars), createdAt (timestamp|string).
+    //
+    // Collection: announcements/{annId} & subcollection comments/{commentId}
+    //   Portal announcements (approved members read, admins write; comments same as above).
+    //
+    // Collection: portal_pages/{pageId} & portal_order/{docId}
+    //   Navigation structure and custom pages (signed-in read, admins write).
+    //
+    // Collection: site_settings/{docId}
+    //   Site configuration. 'google_drive' is strictly ADMIN-ONLY read/write.
+    //   Other docs (e.g., home_hero, schedule_formats): signed-in read, admins write.
+    //
+    // Collection: system_settings/{docId}, system/{docId}, app_config/{docId}
+    //   App config (incl. public VAPID key in app_config/push). Signed-in read, admins write.
+    //
+    // Collection: drive_uploads/{uploadId}
+    //   Admin-only Google Drive upload audit log.
+    //
+    // Collection: push_notifications/{notifId}
+    //   Broadcast push notification feed (signed-in read, admins write).
+    //
+    // Collection: notification_devices/{deviceId}
+    //   Registered push notification devices (owner/admin read & delete; owner create/update).
+    //   Fields: deviceId, deviceLabel, isPwa, permission, uid, userId, email, userAgent,
+    //           fcmToken, lastSeenAt, updatedAt.
+    //
+    // Collection: activities/{docId} & gospel_diary/{docId}
+    //   Personal Star Galaxy activity tracking & diary entries (owner/admin).
+    //
+    // Collection: admin_notices/{docId}
+    //   Official notices (approved members read, admins write).
+    //
+    // Collection: news_posts/{docId}, gallery_media/{docId}, children_media/{docId},
+    //             encouragement_messages/{docId}, member_docs/{docId}, shared_files/{docId}
+    //   Approved-member workspace content (owner/admin delete; ownership fields protected).
+    //
+    // Collection: file_chunks/{docId} & post_media_chunks/{docId}
+    //   Chunked base64 payloads (< 700KB per chunk) for shared_files / news_posts.
+    //
+    // Collection: presence/{userId}
+    //   Online presence heartbeat (approved members read, owner/admin write).
+    //   Fields: userId (string), lastActiveMs (number >= 0), lastActiveAt (timestamp|string).
+    //
+    // =========================================================================
+
+    // =========================================================================
+    // Core Auth & Authorization Helpers
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Admin authority comes ONLY from trusted sources (never client doc data):
+    // verified bootstrap UID, verified admin email token claim, or custom claim.
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == '2hJsRQTi2CRcUF9krYGj4dcWocs1' ||
+        (
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true &&
+          'email' in request.auth.token &&
+          request.auth.token.email == 'admin11008@gmail.com'
+        ) ||
+        (
+          'admin' in request.auth.token &&
+          request.auth.token.admin == true
+        )
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isApprovedMember() {
+      return isAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'approved'
+      );
+    }
+
+    // Ownership checks for docs using either 'userId' or 'uid'
+    function isResourceOwner() {
+      return isSignedIn() && (
+        ('userId' in resource.data && resource.data.userId == request.auth.uid) ||
+        ('uid' in resource.data && resource.data.uid == request.auth.uid)
+      );
+    }
+
+    function isRequestOwnerSelf() {
+      return isSignedIn() && (
+        ('userId' in request.resource.data && request.resource.data.userId == request.auth.uid) ||
+        ('uid' in request.resource.data && request.resource.data.uid == request.auth.uid)
+      );
+    }
+
+    function isOwnerFieldsMatchSelf(data) {
+      return (!('userId' in data) || data.userId == request.auth.uid) &&
+             (!('uid' in data) || data.uid == request.auth.uid);
+    }
+
+    function isExistingOwnerOrUnowned() {
+      return (!('userId' in resource.data) || resource.data.userId == request.auth.uid) &&
+             (!('uid' in resource.data) || resource.data.uid == request.auth.uid);
+    }
+
+    // =========================================================================
+    // Generic Type, Size & Schema Helpers
+    // =========================================================================
+
+    function isNumber(val) {
+      return val is int || val is float;
+    }
+
+    function hasOnlyAllowedFields(data, allowedKeys) {
+      return data.keys().hasOnly(allowedKeys);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             data[field] is bool;
+    }
+
+    function isOptionalNonNegativeNumber(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             (isNumber(data[field]) && data[field] >= 0);
+    }
+
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isOptionalMap(data, field, maxKeys) {
+      return !(field in data) ||
+             data[field] == null ||
+             (data[field] is map && data[field].keys().size() <= maxKeys);
+    }
+
+    function isOptionalDateValue(data, field) {
+      return !(field in data) ||
+             data[field] == null ||
+             data[field] is timestamp ||
+             (data[field] is string && data[field].size() <= 64) ||
+             (isNumber(data[field]) && data[field] >= 0);
+    }
+
+    function isValidEmail(val) {
+      return val is string &&
+             val.size() <= 254 &&
+             val.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isSafeUrl(val, maxLen) {
+      return val is string &&
+             val.size() <= maxLen &&
+             (
+               val == '' ||
+               val == '/' ||
+               val.matches('^https?://.*') ||
+               val.matches('^/[^/].*')
+             );
+    }
+
+    function isOptionalSafeUrl(data, field, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             isSafeUrl(data[field], maxLen);
+    }
+
+    // Allows safe http(s), relative paths, and bounded non-HTML/non-SVG base64 data URLs
+    function isSafeMediaUrl(val, maxLen) {
+      return val is string &&
+             val.size() <= maxLen &&
+             (
+               val == '' ||
+               val == '/' ||
+               val.matches('^https?://.*') ||
+               val.matches('^/[^/].*') ||
+               val.matches('^data:(image/(jpeg|jpg|png|gif|webp|avif|bmp)|audio/[a-zA-Z0-9.+-]+|video/[a-zA-Z0-9.+-]+|application/pdf|text/(plain|csv));base64,.*')
+             );
+    }
+
+    function isOptionalSafeMediaUrl(data, field, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             isSafeMediaUrl(data[field], maxLen);
+    }
+
+    // =========================================================================
+    // Domain Validators (Used in BOTH create and update)
+    // =========================================================================
+
+    function isValidUserCommonFields(data) {
+      return data.keys().size() <= 60 &&
+             isOptionalString(data, 'uid', 128) &&
+             isOptionalString(data, 'id', 128) &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalString(data, 'username', 128) &&
+             isOptionalString(data, 'email', 254) &&
+             (!( 'email' in data ) || data.email == null || data.email == '' || isValidEmail(data.email)) &&
+             isOptionalString(data, 'displayName', 150) &&
+             isOptionalString(data, 'fullName', 150) &&
+             isOptionalString(data, 'name', 150) &&
+             isOptionalString(data, 'nickname', 100) &&
+             isOptionalString(data, 'phone', 40) &&
+             isOptionalString(data, 'contact', 100) &&
+             isOptionalString(data, 'provider', 40) &&
+             isOptionalString(data, 'role', 32) &&
+             isOptionalString(data, 'status', 32) &&
+             isOptionalString(data, 'loaderStyleId', 64) &&
+             isOptionalString(data, 'language', 16) &&
+             isOptionalString(data, 'theme', 32) &&
+             isOptionalString(data, 'bio', 1000) &&
+             isOptionalString(data, 'place', 200) &&
+             isOptionalString(data, 'moreDetails', 500) &&
+             isOptionalString(data, 'adminEmail', 254) &&
+             isOptionalSafeMediaUrl(data, 'photoURL', 100000) &&
+             isOptionalBool(data, 'isVerified') &&
+             isOptionalBool(data, 'emailVerified') &&
+             isOptionalBool(data, 'contactVerified') &&
+             isOptionalBool(data, 'phoneVerified') &&
+             isOptionalBool(data, 'isAdmin') &&
+             isOptionalBool(data, 'isManager') &&
+             isOptionalList(data, 'sharedAccess', 200) &&
+             isOptionalList(data, 'assignedMembers', 500) &&
+             isOptionalMap(data, 'teluguFontPref', 10) &&
+             isOptionalMap(data, 'preferences', 30) &&
+             isOptionalMap(data, 'elohimAcademy', 20) &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt') &&
+             isOptionalDateValue(data, 'lastActivityAt') &&
+             isOptionalDateValue(data, 'registeredAt') &&
+             isOptionalDateValue(data, 'approvedAt') &&
+             isOptionalDateValue(data, 'rejectedAt') &&
+             isOptionalDateValue(data, 'revokedAt') &&
+             isOptionalDateValue(data, 'verifiedAt') &&
+             isOptionalString(data, 'approvedBy', 254) &&
+             isOptionalString(data, 'verifiedBy', 254) &&
+             isOptionalString(data, 'tempPassword', 64) &&
+             isOptionalDateValue(data, 'tempPasswordExpiresAt');
+    }
+
+    function isValidUserSelfCreate(userId, data) {
+      return isValidUserCommonFields(data) &&
+             (!('uid' in data) || data.uid == userId) &&
+             (!('id' in data) || data.id == userId) &&
+             (!('userId' in data) || data.userId == userId) &&
+             // Prevent privilege escalation on signup
+             (!('role' in data) || data.role in ['MEM', 'member']) &&
+             (!('status' in data) || data.status == 'pending') &&
+             (!('sharedAccess' in data) || (data.sharedAccess is list && data.sharedAccess.size() == 0)) &&
+             (!('assignedMembers' in data) || (data.assignedMembers is list && data.assignedMembers.size() == 0)) &&
+             (!('isAdmin' in data) || data.isAdmin == false) &&
+             (!('isManager' in data) || data.isManager == false) &&
+             (!('approvedAt' in data) || data.approvedAt == null) &&
+             (!('approvedBy' in data) || data.approvedBy == null) &&
+             (!('rejectedAt' in data) || data.rejectedAt == null) &&
+             (!('revokedAt' in data) || data.revokedAt == null) &&
+             (!('verifiedAt' in data) || data.verifiedAt == null) &&
+             (!('verifiedBy' in data) || data.verifiedBy == null) &&
+             (!('tempPassword' in data) || data.tempPassword == null) &&
+             (!('tempPasswordExpiresAt' in data) || data.tempPasswordExpiresAt == null);
+    }
+
+    function isValidUserSelfUpdate(data) {
+      return isValidUserCommonFields(data) &&
+             // Users can update profile/prefs/font/loader/tracker, NEVER roles, status, or verification flags
+             areImmutableFieldsUnchanged([
+               'role', 'status', 'sharedAccess', 'assignedMembers',
+               'isAdmin', 'isManager',
+               'approvedAt', 'approvedBy', 'rejectedAt', 'revokedAt',
+               'verifiedAt', 'verifiedBy',
+               'isVerified', 'contactVerified', 'emailVerified', 'phoneVerified',
+               'uid', 'id', 'userId', 'createdAt'
+             ]) &&
+             // Non-admins may only clear temporary password fields to null (never set a new value)
+             (
+               !request.resource.data.diff(resource.data).affectedKeys().hasAny(['tempPassword', 'tempPasswordExpiresAt']) ||
+               (
+                 (!('tempPassword' in data) || data.tempPassword == null) &&
+                 (!('tempPasswordExpiresAt' in data) || data.tempPasswordExpiresAt == null)
+               )
+             );
+    }
+
+    function isValidPendingRegistration(data) {
+      return isValidUserCommonFields(data);
+    }
+
+    function isValidApprovedRegistration(data) {
+      return hasOnlyAllowedFields(data, ['id', 'uid', 'userId', 'status', 'approvedAt', 'approvedBy', 'email', 'role']) &&
+             isOptionalString(data, 'id', 128) &&
+             isOptionalString(data, 'uid', 128) &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalString(data, 'status', 32) &&
+             isOptionalString(data, 'approvedBy', 254) &&
+             isOptionalString(data, 'email', 254) &&
+             isOptionalString(data, 'role', 32) &&
+             isOptionalDateValue(data, 'approvedAt');
+    }
+
+    function isValidRoleDoc(data) {
+      return data.keys().size() <= 20 &&
+             isOptionalString(data, 'id', 64) &&
+             isOptionalString(data, 'name', 120) &&
+             isOptionalString(data, 'label', 120) &&
+             isOptionalString(data, 'description', 500) &&
+             isOptionalList(data, 'allowedCategories', 200) &&
+             isOptionalList(data, 'permissions', 200) &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidManagerRoleDoc(data) {
+      return hasOnlyAllowedFields(data, ['id', 'isManager', 'role', 'assignedMembers', 'updatedAt', 'createdAt']) &&
+             isOptionalString(data, 'id', 128) &&
+             isOptionalBool(data, 'isManager') &&
+             isOptionalString(data, 'role', 32) &&
+             isOptionalList(data, 'assignedMembers', 500) &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidSitePhoto(data) {
+      return data.keys().size() <= 35 &&
+             isOptionalString(data, 'title', 300) &&
+             isOptionalString(data, 'titleEn', 300) &&
+             isOptionalString(data, 'titleTe', 300) &&
+             isOptionalString(data, 'desc', 5000) &&
+             isOptionalString(data, 'caption', 2000) &&
+             isOptionalString(data, 'albumId', 150) &&
+             isOptionalString(data, 'albumTitle', 300) &&
+             isOptionalString(data, 'albumDesc', 2000) &&
+             isOptionalString(data, 'albumDate', 64) &&
+             isOptionalString(data, 'targetPage', 120) &&
+             isOptionalString(data, 'category', 120) &&
+             isOptionalString(data, 'authorEmail', 254) &&
+             isOptionalSafeMediaUrl(data, 'imageUrl', 900000) &&
+             isOptionalSafeMediaUrl(data, 'thumbnailUrl', 900000) &&
+             isOptionalSafeMediaUrl(data, 'url', 900000) &&
+             isOptionalBool(data, 'visible') &&
+             isOptionalBool(data, 'isPinned') &&
+             isOptionalNonNegativeNumber(data, 'order') &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidContentDoc(data) {
+      return data.keys().size() <= 55 &&
+             isOptionalString(data, 'categorySlug', 120) &&
+             isOptionalString(data, 'pageSlug', 120) &&
+             isOptionalList(data, 'targetPages', 100) &&
+             isOptionalString(data, 'title', 500) &&
+             isOptionalString(data, 'titleEn', 500) &&
+             isOptionalString(data, 'titleTe', 500) &&
+             isOptionalString(data, 'desc', 300000) &&
+             isOptionalString(data, 'descEn', 300000) &&
+             isOptionalString(data, 'descTe', 300000) &&
+             isOptionalString(data, 'content', 300000) &&
+             isOptionalString(data, 'icon', 32) &&
+             isOptionalString(data, 'fontFamily', 80) &&
+             isOptionalString(data, 'contentFontFamily', 80) &&
+             isOptionalString(data, 'contentFontSize', 24) &&
+             isOptionalString(data, 'authorEmail', 254) &&
+             isOptionalSafeMediaUrl(data, 'imageUrl', 900000) &&
+             isOptionalSafeMediaUrl(data, 'coverImage', 900000) &&
+             isOptionalSafeMediaUrl(data, 'thumbnailUrl', 900000) &&
+             isOptionalSafeUrl(data, 'videoUrl', 2048) &&
+             isOptionalSafeUrl(data, 'audioUrl', 2048) &&
+             isOptionalSafeMediaUrl(data, 'fileUrl', 900000) &&
+             isOptionalSafeUrl(data, 'downloadUrl', 2048) &&
+             isOptionalSafeUrl(data, 'websiteUrl', 2048) &&
+             isOptionalSafeUrl(data, 'embedUrl', 2048) &&
+             isOptionalList(data, 'embedUrls', 25) &&
+             isOptionalList(data, 'relatedIds', 50) &&
+             isOptionalList(data, 'likedBy', 2000) &&
+             isOptionalNonNegativeNumber(data, 'likesCount') &&
+             isOptionalString(data, 'date', 64) &&
+             isOptionalString(data, 'time', 64) &&
+             isOptionalString(data, 'eventDate', 64) &&
+             isOptionalString(data, 'eventTime', 64) &&
+             isOptionalString(data, 'eventType', 120) &&
+             isOptionalString(data, 'eventLocation', 300) &&
+             isOptionalString(data, 'recurrence', 64) &&
+             isOptionalBool(data, 'fullWidth') &&
+             isOptionalBool(data, 'visible') &&
+             isOptionalBool(data, 'isPinned') &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidComment(data) {
+      return hasOnlyAllowedFields(data, [
+               'contentId', 'userId', 'uid', 'authorName', 'authorEmail',
+               'authorRole', 'authorPhoto', 'text', 'createdAt', 'updatedAt'
+             ]) &&
+             data.text is string &&
+             data.text.size() >= 1 &&
+             data.text.size() <= 4000 &&
+             isOptionalString(data, 'contentId', 150) &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalString(data, 'uid', 128) &&
+             isOptionalString(data, 'authorName', 150) &&
+             isOptionalString(data, 'authorEmail', 254) &&
+             isOptionalString(data, 'authorRole', 40) &&
+             isOptionalSafeMediaUrl(data, 'authorPhoto', 2048) &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidPortalPage(data) {
+      return data.keys().size() <= 35 &&
+             isOptionalString(data, 'categorySlug', 120) &&
+             isOptionalString(data, 'categoryName', 200) &&
+             isOptionalString(data, 'categoryNameEn', 200) &&
+             isOptionalString(data, 'categoryNameTe', 200) &&
+             isOptionalString(data, 'pageSlug', 120) &&
+             isOptionalString(data, 'pageName', 200) &&
+             isOptionalString(data, 'pageNameEn', 200) &&
+             isOptionalString(data, 'pageNameTe', 200) &&
+             isOptionalString(data, 'title', 200) &&
+             isOptionalString(data, 'titleEn', 200) &&
+             isOptionalString(data, 'titleTe', 200) &&
+             isOptionalString(data, 'desc', 2000) &&
+             isOptionalString(data, 'icon', 64) &&
+             isOptionalString(data, 'parentSlug', 120) &&
+             isOptionalString(data, 'layout', 64) &&
+             isOptionalString(data, 'authorEmail', 254) &&
+             isOptionalBool(data, 'visible') &&
+             isOptionalBool(data, 'isCustom') &&
+             isOptionalNonNegativeNumber(data, 'order') &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidPortalOrder(data) {
+      return data.keys().size() <= 20 &&
+             isOptionalList(data, 'categoryOrder', 200) &&
+             isOptionalMap(data, 'pageOrders', 200) &&
+             isOptionalMap(data, 'subpageOrders', 200) &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidSettingsDoc(data) {
+      return data.keys().size() <= 40 &&
+             isOptionalDateValue(data, 'updatedAt') &&
+             isOptionalDateValue(data, 'createdAt');
+    }
+
+    function isValidDriveUpload(data) {
+      return hasOnlyAllowedFields(data, [
+               'fileName', 'mimeType', 'size', 'fileId', 'folderId',
+               'folderName', 'subFolder', 'url', 'webViewLink',
+               'ownerEmail', 'createdAt'
+             ]) &&
+             isOptionalString(data, 'fileName', 300) &&
+             isOptionalString(data, 'mimeType', 150) &&
+             isOptionalNonNegativeNumber(data, 'size') &&
+             isOptionalString(data, 'fileId', 200) &&
+             isOptionalString(data, 'folderId', 200) &&
+             isOptionalString(data, 'folderName', 200) &&
+             isOptionalString(data, 'subFolder', 200) &&
+             isOptionalSafeUrl(data, 'url', 2048) &&
+             isOptionalSafeUrl(data, 'webViewLink', 2048) &&
+             isOptionalString(data, 'ownerEmail', 254) &&
+             isOptionalDateValue(data, 'createdAt');
+    }
+
+    function isValidPushNotification(data) {
+      return data.keys().size() <= 30 &&
+             isOptionalString(data, 'title', 200) &&
+             isOptionalString(data, 'body', 1000) &&
+             isOptionalString(data, 'message', 1000) &&
+             isOptionalString(data, 'type', 64) &&
+             isOptionalString(data, 'target', 120) &&
+             isOptionalSafeUrl(data, 'url', 2048) &&
+             isOptionalSafeUrl(data, 'icon', 2048) &&
+             isOptionalSafeMediaUrl(data, 'image', 50000) &&
+             isOptionalNonNegativeNumber(data, 'sentAtMs') &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'sentAt');
+    }
+
+    function isValidNotificationDevice(data) {
+      return hasOnlyAllowedFields(data, [
+               'deviceId', 'deviceLabel', 'isPwa', 'permission',
+               'uid', 'userId', 'email', 'userAgent', 'fcmToken',
+               'lastSeenAt', 'updatedAt', 'createdAt'
+             ]) &&
+             isOptionalString(data, 'deviceId', 128) &&
+             isOptionalString(data, 'deviceLabel', 100) &&
+             isOptionalBool(data, 'isPwa') &&
+             isOptionalString(data, 'permission', 32) &&
+             isOptionalString(data, 'uid', 128) &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalString(data, 'email', 254) &&
+             isOptionalString(data, 'userAgent', 300) &&
+             isOptionalString(data, 'fcmToken', 512) &&
+             isOptionalNonNegativeNumber(data, 'lastSeenAt') &&
+             isOptionalDateValue(data, 'updatedAt') &&
+             isOptionalDateValue(data, 'createdAt');
+    }
+
+    function isValidActivityDoc(data) {
+      return data.keys().size() <= 80 &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalString(data, 'uid', 128) &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidGospelDiary(data) {
+      return data.keys().size() <= 20 &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalString(data, 'uid', 128) &&
+             isOptionalList(data, 'entries', 2000) &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidAdminNotice(data) {
+      return data.keys().size() <= 35 &&
+             isOptionalString(data, 'id', 150) &&
+             isOptionalString(data, '_id', 150) &&
+             isOptionalString(data, 'title', 400) &&
+             isOptionalString(data, 'message', 20000) &&
+             isOptionalString(data, 'content', 20000) &&
+             isOptionalString(data, 'date', 64) &&
+             isOptionalString(data, 'priority', 32) &&
+             isOptionalString(data, 'author', 150) &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalDateValue(data, 'timestamp') &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidWorkspaceItem(data) {
+      return data.keys().size() <= 45 &&
+             isOptionalString(data, 'id', 150) &&
+             isOptionalString(data, '_id', 150) &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalString(data, 'uid', 128) &&
+             isOptionalString(data, 'title', 400) &&
+             isOptionalString(data, 'desc', 50000) &&
+             isOptionalString(data, 'description', 50000) &&
+             isOptionalString(data, 'content', 50000) &&
+             isOptionalString(data, 'message', 10000) &&
+             isOptionalString(data, 'text', 10000) &&
+             isOptionalString(data, 'category', 120) &&
+             isOptionalString(data, 'fileName', 300) &&
+             isOptionalString(data, 'mimeType', 150) &&
+             isOptionalSafeMediaUrl(data, 'fileUrl', 900000) &&
+             isOptionalSafeMediaUrl(data, 'originalUrl', 900000) &&
+             isOptionalSafeMediaUrl(data, 'imageUrl', 900000) &&
+             isOptionalSafeMediaUrl(data, 'url', 900000) &&
+             isOptionalList(data, 'mediaItems', 50) &&
+             isOptionalBool(data, 'isChunked') &&
+             isOptionalNonNegativeNumber(data, 'totalChunks') &&
+             isOptionalNonNegativeNumber(data, 'totalMediaCount') &&
+             isOptionalNonNegativeNumber(data, 'dataLength') &&
+             isOptionalDateValue(data, 'timestamp') &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidMediaChunk(data) {
+      return hasOnlyAllowedFields(data, ['fileId', 'postId', 'chunkIndex', 'data', 'userId', 'uid', 'createdAt', 'updatedAt']) &&
+             data.data is string &&
+             data.data.size() <= 700000 &&
+             isOptionalString(data, 'fileId', 150) &&
+             isOptionalString(data, 'postId', 150) &&
+             isOptionalNonNegativeNumber(data, 'chunkIndex') &&
+             isOptionalString(data, 'userId', 128) &&
+             isOptionalString(data, 'uid', 128) &&
+             isOptionalDateValue(data, 'createdAt') &&
+             isOptionalDateValue(data, 'updatedAt');
+    }
+
+    function isValidPresence(userId, data) {
+      return hasOnlyAllowedFields(data, ['userId', 'lastActiveMs', 'lastActiveAt']) &&
+             data.userId is string &&
+             data.userId == userId &&
+             data.lastActiveMs is int &&
+             data.lastActiveMs >= 0 &&
+             isOptionalDateValue(data, 'lastActiveAt');
+    }
+
+    // =========================================================================
+    // 1. Users & Registration Collections (Strict PII & RBAC Isolation)
+    // =========================================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAdmin() || (isOwner(userId) && isValidUserSelfCreate(userId, request.resource.data));
+      allow update: if isAdmin() || (isOwner(userId) && isValidUserSelfUpdate(request.resource.data));
+      allow delete: if isAdmin();
+    }
+
+    match /pending_registrations/{regId} {
+      allow read: if isOwner(regId) || isAdmin();
+      allow create: if isAdmin() || (
+        isOwner(regId) &&
+        isValidPendingRegistration(request.resource.data) &&
+        (!('status' in request.resource.data) || request.resource.data.status == 'pending') &&
+        (!('role' in request.resource.data) || request.resource.data.role in ['MEM', 'member']) &&
+        (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false)
+      );
+      allow update: if isAdmin() && isValidPendingRegistration(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /approved_registrations/{regId} {
+      allow read: if isOwner(regId) || isAdmin();
+      allow create, update: if isAdmin() && isValidApprovedRegistration(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /roles/{roleId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidRoleDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /manager_roles/{roleId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidManagerRoleDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 2. Public Gallery & Portal Content Collections
+    // =========================================================================
+
+    // Explicitly public for Visual Gallery & OG share preview rendering
+    match /site_photos/{photoId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidSitePhoto(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /page_contents/{contentId} {
+      allow read: if isApprovedMember();
+      allow create, update: if isAdmin() && isValidContentDoc(request.resource.data);
+      allow delete: if isAdmin();
+
+      match /comments/{commentId} {
+        allow read: if isApprovedMember();
+        allow create: if isApprovedMember() &&
+          exists(/databases/$(database)/documents/page_contents/$(contentId)) &&
+          isValidComment(request.resource.data) &&
+          isOwnerFieldsMatchSelf(request.resource.data) &&
+          isRequestOwnerSelf();
+        allow update: if (isAdmin() || (isSignedIn() && isResourceOwner())) &&
+          isValidComment(request.resource.data) &&
+          (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'contentId', 'createdAt']));
+        allow delete: if isAdmin() || (isSignedIn() && isResourceOwner());
+      }
+    }
+
+    match /announcements/{annId} {
+      allow read: if isApprovedMember();
+      allow create, update: if isAdmin() && isValidContentDoc(request.resource.data);
+      allow delete: if isAdmin();
+
+      match /comments/{commentId} {
+        allow read: if isApprovedMember();
+        allow create: if isApprovedMember() &&
+          exists(/databases/$(database)/documents/announcements/$(annId)) &&
+          isValidComment(request.resource.data) &&
+          isOwnerFieldsMatchSelf(request.resource.data) &&
+          isRequestOwnerSelf();
+        allow update: if (isAdmin() || (isSignedIn() && isResourceOwner())) &&
+          isValidComment(request.resource.data) &&
+          (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'contentId', 'createdAt']));
+        allow delete: if isAdmin() || (isSignedIn() && isResourceOwner());
+      }
+    }
+
+    match /portal_pages/{pageId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidPortalPage(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /portal_order/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidPortalOrder(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 3. Site Configuration, Drive Audit & Push Notifications
+    // =========================================================================
+
+    // Single match block avoids Firestore's OR-combination bypass on google_drive
+    match /site_settings/{docId} {
+      allow read: if (docId == 'google_drive' && isAdmin()) ||
+                     (docId != 'google_drive' && isSignedIn());
+      allow create, update: if isAdmin() && isValidSettingsDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /system_settings/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidSettingsDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /system/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidSettingsDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /app_config/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidSettingsDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /drive_uploads/{uploadId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && isValidDriveUpload(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /push_notifications/{notifId} {
+      allow read: if isSignedIn();
+      allow create, update: if isAdmin() && isValidPushNotification(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /notification_devices/{deviceId} {
+      allow read: if isAdmin() || isResourceOwner();
+      allow create: if isSignedIn() &&
+        isValidNotificationDevice(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data) &&
+        isRequestOwnerSelf();
+      allow update: if (isAdmin() || isResourceOwner()) &&
+        isValidNotificationDevice(request.resource.data) &&
+        (isAdmin() || (
+          isOwnerFieldsMatchSelf(request.resource.data) &&
+          areImmutableFieldsUnchanged(['uid', 'userId', 'createdAt'])
+        ));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    // =========================================================================
+    // 4. Star Galaxy & Approved Member Workspace Collections
+    // =========================================================================
+
+    match /activities/{docId} {
+      allow read: if isAdmin() || isOwner(docId) || isResourceOwner();
+      allow create: if isAdmin() || (
+        isSignedIn() &&
+        isValidActivityDoc(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data) &&
+        (docId == request.auth.uid || isRequestOwnerSelf())
+      );
+      allow update: if (isAdmin() || (isSignedIn() && (docId == request.auth.uid || isResourceOwner()))) &&
+        isValidActivityDoc(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'createdAt']));
+      allow delete: if isAdmin() || isOwner(docId) || isResourceOwner();
+    }
+
+    match /gospel_diary/{docId} {
+      allow read: if isAdmin() || isOwner(docId) || isResourceOwner();
+      allow create: if isAdmin() || (
+        isSignedIn() &&
+        isValidGospelDiary(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data) &&
+        (docId == request.auth.uid || isRequestOwnerSelf())
+      );
+      allow update: if (isAdmin() || (isSignedIn() && (docId == request.auth.uid || isResourceOwner()))) &&
+        isValidGospelDiary(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'createdAt']));
+      allow delete: if isAdmin() || isOwner(docId) || isResourceOwner();
+    }
+
+    match /admin_notices/{docId} {
+      allow read: if isApprovedMember();
+      allow create, update: if isAdmin() && isValidAdminNotice(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /news_posts/{docId} {
+      allow read: if isApprovedMember();
+      allow create: if isApprovedMember() &&
+        isValidWorkspaceItem(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data);
+      allow update: if (isAdmin() || (isApprovedMember() && isExistingOwnerOrUnowned())) &&
+        isValidWorkspaceItem(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'createdAt']));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    match /gallery_media/{docId} {
+      allow read: if isApprovedMember();
+      allow create: if isApprovedMember() &&
+        isValidWorkspaceItem(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data);
+      allow update: if (isAdmin() || (isApprovedMember() && isExistingOwnerOrUnowned())) &&
+        isValidWorkspaceItem(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'createdAt']));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    match /children_media/{docId} {
+      allow read: if isApprovedMember();
+      allow create: if isApprovedMember() &&
+        isValidWorkspaceItem(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data);
+      allow update: if (isAdmin() || (isApprovedMember() && isExistingOwnerOrUnowned())) &&
+        isValidWorkspaceItem(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'createdAt']));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    match /encouragement_messages/{docId} {
+      allow read: if isApprovedMember();
+      allow create: if isApprovedMember() &&
+        isValidWorkspaceItem(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data);
+      allow update: if (isAdmin() || (isApprovedMember() && isExistingOwnerOrUnowned())) &&
+        isValidWorkspaceItem(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'createdAt']));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    match /member_docs/{docId} {
+      allow read: if isApprovedMember();
+      allow create: if isApprovedMember() &&
+        isValidWorkspaceItem(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data);
+      allow update: if (isAdmin() || (isApprovedMember() && isExistingOwnerOrUnowned())) &&
+        isValidWorkspaceItem(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'createdAt']));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    match /shared_files/{docId} {
+      allow read: if isApprovedMember();
+      allow create: if isApprovedMember() &&
+        isValidWorkspaceItem(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data);
+      allow update: if (isAdmin() || (isApprovedMember() && isExistingOwnerOrUnowned())) &&
+        isValidWorkspaceItem(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'createdAt']));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    match /file_chunks/{docId} {
+      allow read: if isApprovedMember();
+      allow create: if isApprovedMember() &&
+        isValidMediaChunk(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data);
+      allow update: if (isAdmin() || (isApprovedMember() && isExistingOwnerOrUnowned())) &&
+        isValidMediaChunk(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'fileId', 'postId', 'chunkIndex', 'createdAt']));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    match /post_media_chunks/{docId} {
+      allow read: if isApprovedMember();
+      allow create: if isApprovedMember() &&
+        isValidMediaChunk(request.resource.data) &&
+        isOwnerFieldsMatchSelf(request.resource.data);
+      allow update: if (isAdmin() || (isApprovedMember() && isExistingOwnerOrUnowned())) &&
+        isValidMediaChunk(request.resource.data) &&
+        (isAdmin() || areImmutableFieldsUnchanged(['userId', 'uid', 'fileId', 'postId', 'chunkIndex', 'createdAt']));
+      allow delete: if isAdmin() || isResourceOwner();
+    }
+
+    match /presence/{userId} {
+      allow read: if isApprovedMember();
+      allow create, update: if (isOwner(userId) || isAdmin()) &&
+        isValidPresence(userId, request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // =========================================================================
+    // 5. Default Deny Catch-All
+    // =========================================================================
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }

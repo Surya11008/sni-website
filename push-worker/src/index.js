@@ -24,6 +24,9 @@ const DEFAULT_GALLERY_IMG = `${SITE_ORIGIN}/Images/gallery-preview.png?v=1`;
 const ROYAL_SITE_NAME = 'SNI • Official Royal Portal';
 const ROYAL_GALLERY_NAME = 'SNI • Official Visual Gallery';
 
+const ADMIN_EMAILS = new Set(['admin11008@gmail.com']);
+const ADMIN_UIDS = new Set(['2hJsRQTi2CRcUF9krYGj4dcWocs1']);
+
 const ALLOWED_ORIGINS = new Set([
   'https://sni.org.in',
   'https://www.sni.org.in',
@@ -31,13 +34,81 @@ const ALLOWED_ORIGINS = new Set([
   'http://localhost:4173',
 ]);
 
-function corsHeaders(origin) {
-  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://sni.org.in';
+// Lightweight per-isolate sliding-window rate limiter
+const rlBuckets = new Map();
+function checkRateLimit(key, maxHits, windowMs) {
+  const now = Date.now();
+  const prev = (rlBuckets.get(key) || []).filter((ts) => now - ts < windowMs);
+  if (prev.length >= maxHits) {
+    rlBuckets.set(key, prev);
+    return false;
+  }
+  prev.push(now);
+  rlBuckets.set(key, prev);
+  if (rlBuckets.size > 5000) rlBuckets.clear();
+  return true;
+}
+
+function securityHeaders() {
   return {
-    'Access-Control-Allow-Origin': allowOrigin,
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  };
+}
+
+function corsHeaders(origin) {
+  const allowed = ALLOWED_ORIGINS.has(origin) ? origin : '';
+  return {
+    ...(allowed ? { 'Access-Control-Allow-Origin': allowed, Vary: 'Origin' } : {}),
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    ...securityHeaders(),
   };
+}
+
+async function verifyAdminBearerToken(request, env) {
+  const authHeader = request.headers.get('Authorization') || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return { ok: false, status: 401, error: 'Missing Authorization bearer token.' };
+  }
+  const idToken = authHeader.slice(7).trim();
+  if (idToken.length < 40) {
+    return { ok: false, status: 401, error: 'Invalid authentication token.' };
+  }
+  const webApiKey = env.FIREBASE_WEB_API_KEY || '';
+  if (!webApiKey) {
+    return { ok: false, status: 500, error: 'Server auth verification not configured.' };
+  }
+  try {
+    const res = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(webApiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      }
+    );
+    if (!res.ok) {
+      return { ok: false, status: 401, error: 'Invalid or expired ID token.' };
+    }
+    const data = await res.json();
+    const user = data?.users?.[0];
+    if (!user) {
+      return { ok: false, status: 401, error: 'User not found.' };
+    }
+    const uid = String(user.localId || '');
+    const email = String(user.email || '').trim().toLowerCase();
+    const isAdmin =
+      ADMIN_UIDS.has(uid) ||
+      (user.emailVerified === true && ADMIN_EMAILS.has(email));
+    if (!isAdmin) {
+      return { ok: false, status: 403, error: 'Forbidden: admin privileges required.' };
+    }
+    return { ok: true, uid, email };
+  } catch {
+    return { ok: false, status: 401, error: 'Token verification failed.' };
+  }
 }
 
 function escapeHtml(str = '') {
@@ -487,9 +558,14 @@ export default {
       return new Response(null, { status: 204, headers });
     }
 
+    const clientIp = request.headers.get('CF-Connecting-IP') || 'unknown';
+
     if (request.method === 'GET') {
       const url = new URL(request.url);
       if (url.pathname.startsWith('/share/') || url.pathname.startsWith('/og/')) {
+        if (!checkRateLimit(`share:${clientIp}`, 120, 60_000)) {
+          return new Response('Too many requests', { status: 429, headers: securityHeaders() });
+        }
         const embedResponse = await handleDynamicShareRoute(url, env);
         if (embedResponse) return embedResponse;
       }
@@ -507,17 +583,33 @@ export default {
       });
     }
 
+    if (!checkRateLimit(`push:${clientIp}`, 20, 60_000)) {
+      return new Response(JSON.stringify({ ok: false, error: 'Rate limit exceeded. Try again shortly.' }), {
+        status: 429,
+        headers,
+      });
+    }
+
+    // Strictly verify Firebase Auth ID token & admin role before dispatching ANY push notification
+    const authCheck = await verifyAdminBearerToken(request, env);
+    if (!authCheck.ok) {
+      return new Response(JSON.stringify({ ok: false, error: authCheck.error }), {
+        status: authCheck.status,
+        headers,
+      });
+    }
+
     try {
       if (!env.FIREBASE_PROJECT_ID || !env.FIREBASE_CLIENT_EMAIL || !env.FIREBASE_PRIVATE_KEY) {
         return new Response(
-          JSON.stringify({ ok: false, error: 'Missing Firebase service account secrets on Worker.' }),
+          JSON.stringify({ ok: false, error: 'Push service not configured.' }),
           { status: 500, headers }
         );
       }
 
       const body = await request.json();
       const tokens = Array.isArray(body.tokens)
-        ? Array.from(new Set(body.tokens.filter((t) => typeof t === 'string' && t.length > 20)))
+        ? Array.from(new Set(body.tokens.filter((t) => typeof t === 'string' && t.length > 20))).slice(0, 500)
         : [];
 
       if (tokens.length === 0) {
@@ -546,9 +638,9 @@ export default {
         JSON.stringify({ ok: true, sent, failed, total: results.length }),
         { status: 200, headers }
       );
-    } catch (err) {
+    } catch {
       return new Response(
-        JSON.stringify({ ok: false, error: err?.message || 'Push dispatch failed' }),
+        JSON.stringify({ ok: false, error: 'Push dispatch failed.' }),
         { status: 500, headers }
       );
     }

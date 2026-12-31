@@ -16,6 +16,7 @@
     "@blocknote/react": "^0.57.0",
     "@blocknote/xl-multi-column": "^0.57.0",
     "canvas-confetti": "^1.9.4",
+    "dompurify": "^3.5.2",
     "firebase": "^13.4.0",
     "lucide-react": "^1.77.0",
     "qrcode": "^1.5.4",

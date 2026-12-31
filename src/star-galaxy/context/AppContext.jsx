@@ -1479,7 +1479,7 @@ export function AppProvider({ children }) {
   };
 
   const sendOfficialVerificationEmail = async (email, password, userId, otp = '') => {
-    const FIREBASE_API_KEY = "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI";
+    const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || "";
     try {
       let idToken = null;
       const signUpRes = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_API_KEY}`, {
@@ -1725,7 +1725,7 @@ export function AppProvider({ children }) {
 
     // Verify with Firebase Auth that the email is actually verified (fallback if token is oobCode)
     let isFirebaseEmailVerified = false;
-    const FIREBASE_API_KEY = "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI";
+    const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || "";
     if (token && !isOtpMatch) {
       try {
         await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:update?key=${FIREBASE_API_KEY}`, {
@@ -1800,7 +1800,7 @@ export function AppProvider({ children }) {
       if (updatedFields.status === 'pending') {
         await savePendingRegistrationToFirestore(fullUser);
         try {
-          const FIREBASE_API_KEY = "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI";
+          const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || "";
           const phoneVal = user.phone || user.contact || fullUser.phone || '';
           const nameVal = user.name || user.fullName || fullUser.name || cleanId;
           const passVal = user.password || user.plainPassword || fullUser.password || '';
@@ -2197,7 +2197,7 @@ export function AppProvider({ children }) {
     await markRegistrationApprovedInFirestore(userId);
     await removePendingRegistrationFromFirestore(userId);
     try {
-      const FIREBASE_API_KEY = "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI";
+      const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || "";
       await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/pending_registrations/${encodeURIComponent(userId)}?key=${FIREBASE_API_KEY}`, {
         method: 'DELETE'
       });
@@ -2323,7 +2323,7 @@ export function AppProvider({ children }) {
     await deleteUserFromRTDB(userId, extraIds);
     await removePendingRegistrationFromFirestore(userId);
     try {
-      const FIREBASE_API_KEY = "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI";
+      const FIREBASE_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || "";
       await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/pending_registrations/${encodeURIComponent(userId)}?key=${FIREBASE_API_KEY}`, {
         method: 'DELETE'
       });

@@ -88,6 +88,7 @@ const OFFICIAL_ROLES = [
   { id: 'ADMIN', name: 'Administrator (ADMIN)', nameEn: 'Administrator (ADMIN)' },
 ];
 
+const FIREBASE_WEB_API_KEY = import.meta.env.VITE_FIREBASE_API_KEY || '';
 const DEFAULT_ROLES = OFFICIAL_ROLES;
 const RTDB_BASE = 'https://sni-org-in-default-rtdb.firebaseio.com';
 
@@ -467,7 +468,7 @@ export default function AdminPanel() {
 
       // 1c. Fetch from Firestore pending_registrations collection (REST API fallback)
       try {
-        const pRes = await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/pending_registrations?key=AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI`);
+        const pRes = await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/pending_registrations?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`);
         if (pRes.ok) {
           const pData = await pRes.json();
           if (pData.documents && Array.isArray(pData.documents)) {
@@ -734,7 +735,7 @@ export default function AdminPanel() {
         } catch (sdkErr) {
           console.warn('Firestore SDK update error, attempting REST fallback:', sdkErr);
           try {
-            await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/users/${encodeURIComponent(id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=role&updateMask.fieldPaths=isVerified&updateMask.fieldPaths=contactVerified&updateMask.fieldPaths=approvedAt&updateMask.fieldPaths=approvedBy&key=AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI`, {
+            await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/users/${encodeURIComponent(id)}?updateMask.fieldPaths=status&updateMask.fieldPaths=role&updateMask.fieldPaths=isVerified&updateMask.fieldPaths=contactVerified&updateMask.fieldPaths=approvedAt&updateMask.fieldPaths=approvedBy&key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -780,7 +781,7 @@ export default function AdminPanel() {
       // 3. Remove from pending registrations in Firestore if present
       for (const id of cleanIds) {
         try {
-          await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/pending_registrations/${encodeURIComponent(id)}?key=AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI`, {
+          await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/pending_registrations/${encodeURIComponent(id)}?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`, {
             method: 'DELETE'
           });
         } catch (e) {}
@@ -837,7 +838,7 @@ export default function AdminPanel() {
           );
         } catch (sdkErr) {
           try {
-            await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/users/${encodeURIComponent(id)}?updateMask.fieldPaths=contactVerified&updateMask.fieldPaths=isVerified&updateMask.fieldPaths=status&updateMask.fieldPaths=verifiedAt&key=AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI`, {
+            await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/users/${encodeURIComponent(id)}?updateMask.fieldPaths=contactVerified&updateMask.fieldPaths=isVerified&updateMask.fieldPaths=status&updateMask.fieldPaths=verifiedAt&key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -1075,7 +1076,7 @@ export default function AdminPanel() {
           await deleteDoc(doc(db, 'users', id));
         } catch (e) {
           try {
-            await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/users/${encodeURIComponent(id)}?key=AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI`, {
+            await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/users/${encodeURIComponent(id)}?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`, {
               method: 'DELETE'
             });
           } catch (err2) {}
@@ -1083,7 +1084,7 @@ export default function AdminPanel() {
 
         // Delete from pending registrations in Firestore
         try {
-          await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/pending_registrations/${encodeURIComponent(id)}?key=AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI`, {
+          await fetch(`https://firestore.googleapis.com/v1/projects/sni-org-in/databases/(default)/documents/pending_registrations/${encodeURIComponent(id)}?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`, {
             method: 'DELETE'
           });
         } catch (e) {}

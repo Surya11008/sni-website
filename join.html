@@ -1522,11 +1522,20 @@
             }
         }
 
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function showAlert(msg, type = 'error') {
             const el = document.getElementById('authAlert');
             if (!el) return;
-            el.className = 'auth-msg ' + type;
-            el.innerHTML = msg;
+            el.className = 'auth-msg ' + (type === 'success' ? 'success' : 'error');
+            el.textContent = String(msg ?? '');
             el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
@@ -1534,7 +1543,7 @@
             const el = document.getElementById('authAlert');
             if (el) {
                 el.className = 'auth-msg';
-                el.innerHTML = '';
+                el.textContent = '';
             }
         }
 
@@ -1610,7 +1619,7 @@
             joinForm.classList.remove('active');
             successStepView.classList.add('active');
             const label = name ? `${name} (${email})` : email;
-            document.getElementById('successMessageText').innerHTML = `Your registration for <strong>${label}</strong> has been submitted for Administrator approval.`;
+            document.getElementById('successMessageText').innerHTML = `Your registration for <strong>${escapeHtml(label)}</strong> has been submitted for Administrator approval.`;
         }
 
         tabSignInBtn.addEventListener('click', () => switchMode('signin'));
@@ -1704,8 +1713,13 @@
 
             const avatarEl = document.getElementById('profileAvatarLetter');
             const name = record.displayName || record.fullName || record.email || 'S';
-            if (record.photoURL) {
-                avatarEl.innerHTML = `<img src="${record.photoURL}" alt="${name}" referrerpolicy="no-referrer">`;
+            if (record.photoURL && /^https?:\/\//i.test(String(record.photoURL))) {
+                const img = document.createElement('img');
+                img.src = record.photoURL;
+                img.alt = name;
+                img.referrerPolicy = 'no-referrer';
+                avatarEl.textContent = '';
+                avatarEl.appendChild(img);
             } else {
                 avatarEl.textContent = name.charAt(0).toUpperCase();
             }

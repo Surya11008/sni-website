@@ -1,4 +1,11 @@
 import { uploadToSniDriveOrFallback } from './googleDriveUpload';
+import { validateUploadFile, createRateLimiter } from './security';
+
+const editorUploadLimiter = createRateLimiter({
+  key: 'sni_editor_upload_rl',
+  maxAttempts: 20,
+  windowMs: 60_000,
+});
 
 /**
  * Format bytes into a readable string (e.g. "2.4 MB", "145 KB").
@@ -117,10 +124,20 @@ function readFileAsDataUrl(file) {
  */
 export async function uploadEditorFile(file, { subFolder = 'Articles' } = {}) {
   if (!file) throw new Error('No file selected.');
+  const rate = editorUploadLimiter.check('editor');
+  if (!rate.allowed) {
+    throw new Error(`Too many uploads. Please wait ${rate.retryAfterSec}s before uploading again.`);
+  }
+
   const info = classifyFile(file);
-  const fileName = file.name || `sni_file_${Date.now()}`;
-  const mimeType = file.type || 'application/octet-stream';
+  const rawFileName = file.name || `sni_file_${Date.now()}`;
+  const rawMimeType = file.type || 'application/octet-stream';
   const size = file.size || 0;
+
+  // Strictly validate extension, MIME type, and file size (blocks executables, SVG, HTML, JS, PHP, SH)
+  const validated = validateUploadFile(rawFileName, rawMimeType, size);
+  const fileName = validated.safeName;
+  const mimeType = validated.mimeType;
 
   if (size > 35 * 1024 * 1024) {
     throw new Error(

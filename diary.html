@@ -472,11 +472,11 @@
                     day: 'numeric'
                 }) : entry.date;
 
-                const escapedText = (entry.writing || '')
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/\n/g, '<br/>');
+                const escapeHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                const escapedText = escapeHtml(entry.writing || '').replace(/\n/g, '<br/>');
+                const safeAuthor = escapeHtml(entry.authorName || 'Me');
+                const safeTitle = escapeHtml(entry.title || '');
+                const safeId = encodeURIComponent(String(entry.id || ''));
 
                 return `
                     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm hover:shadow-md transition">
@@ -486,15 +486,15 @@
                                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 dark:bg-violet-950/80 text-violet-700 dark:text-violet-300 border border-violet-300/40">
                                         📅 ${formattedDate}
                                     </span>
-                                    <span class="text-xs text-slate-400 font-medium">by ${entry.authorName || 'Me'}</span>
+                                    <span class="text-xs text-slate-400 font-medium">by ${safeAuthor}</span>
                                 </div>
-                                <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">${entry.title}</h3>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">${safeTitle}</h3>
                             </div>
                             <div class="flex items-center gap-1.5 self-end sm:self-auto">
-                                <button type="button" onclick="editEntry('${entry.id}')" class="p-2 rounded-xl text-slate-500 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/50 transition text-xs font-bold" title="Edit">
+                                <button type="button" onclick="editEntry(decodeURIComponent('${safeId}'))" class="p-2 rounded-xl text-slate-500 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-950/50 transition text-xs font-bold" title="Edit">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
-                                <button type="button" onclick="deleteEntry('${entry.id}')" class="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition text-xs font-bold" title="Delete">
+                                <button type="button" onclick="deleteEntry(decodeURIComponent('${safeId}'))" class="p-2 rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition text-xs font-bold" title="Delete">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </div>

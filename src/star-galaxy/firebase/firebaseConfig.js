@@ -6,13 +6,13 @@ import { getAnalytics, isSupported } from 'firebase/analytics';
 const FIREBASE_STORAGE_KEY = 'star_galaxy_firebase_config';
 
 const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyB0ZL4r72-G6XCapKvjA-cbOWJbjC9dNuI",
-  authDomain: "sni-org-in.firebaseapp.com",
-  projectId: "sni-org-in",
-  storageBucket: "sni-org-in.firebasestorage.app",
-  messagingSenderId: "717850324141",
-  appId: "1:717850324141:web:17280789950030ea386a24",
-  measurementId: "G-L3XR047S9Q",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "sni-org-in.firebaseapp.com",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "sni-org-in",
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "sni-org-in.firebasestorage.app",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "717850324141",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "",
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || "",
 };
 
 // Load stored config or environment variables, or fallback to default production config
