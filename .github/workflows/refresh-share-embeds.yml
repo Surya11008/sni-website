@@ -2,7 +2,8 @@ name: Refresh Royal Share Embeds
 
 on:
   schedule:
-    # Automatically rebuild static Open Graph preview pages & thumbnails every 6 hours
+    # Automatically refresh static Open Graph preview pages & thumbnails every 6 hours
+    # Uses refreshShareEmbedsOnly.mjs so it NEVER rebuilds JS bundles or touches assets/!
     - cron: '15 */6 * * *'
   workflow_dispatch:
 
@@ -20,20 +21,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build site and regenerate all royal OG share pages
-        run: npm run build
+      - name: Regenerate royal OG share pages only (keep live assets/ untouched)
+        run: node scripts/refreshShareEmbedsOnly.mjs
 
       - name: Commit & push updated share embeds if changed
         run: |
-          if [ -n "$(git status --porcelain Home content gallery g category page app dashboard og-images share-manifest.json public/share-manifest.json public/gallery/manifest.json assets index.html 404.html admin.html version.json public/version.json)" ]; then
+          TARGET_PATHS="Home content gallery g category page app dashboard og-images share-manifest.json public/share-manifest.json public/gallery/manifest.json"
+          if [ -n "$(git status --porcelain $TARGET_PATHS)" ]; then
             git config user.name "sni-embed-bot"
             git config user.email "bot@sni.org.in"
-            git add -A
+            git add $TARGET_PATHS
             git commit -m "chore: auto-refresh royal share embeds & OG thumbnails"
             git push origin main
           else
