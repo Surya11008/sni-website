@@ -579,23 +579,28 @@ export function openPrintView({
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Sree+Krushnadevaraya&display=swap" rel="stylesheet">
   <style>
+    @page { size: A4 portrait; margin: 12mm; }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 28px; background: #fff; color: #1F140A; font-family: 'Inter', 'Sree Krushnadevaraya', system-ui, sans-serif; }
-    .doc-card { max-width: 820px; margin: 0 auto; border-top: 4px solid #5A3516; padding-top: 16px; }
+    body { margin: 0; padding: 20px; background: #f3f0ea; color: #1F140A; font-family: 'Inter', 'Sree Krushnadevaraya', system-ui, sans-serif; }
+    .doc-card { width: 100%; max-width: 210mm; min-height: 273mm; margin: 0 auto; background: #fff; border-top: 4px solid #5A3516; padding: 14mm 12mm; box-shadow: 0 8px 28px rgba(31,20,10,0.08); }
     .doc-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid #E5D5BA; }
     .doc-brand { font-size: 18px; font-weight: 800; color: #3D2411; }
     .doc-sub { font-size: 11px; color: #7C654E; margin-top: 2px; }
     .doc-date { font-size: 12px; font-weight: 600; color: #5C4938; }
-    .doc-image-wrap { margin: 0 0 18px; border-radius: 10px; overflow: hidden; }
-    .doc-image-wrap img { width: 100%; height: auto; display: block; }
-    .doc-title { margin: 0 0 12px; font-size: 22px; font-weight: 800; line-height: 1.35; color: #1F140A; }
-    .doc-content { font-size: 15px; line-height: 1.7; color: #2B1F14; word-break: break-word; }
-    .doc-content img { max-width: 100%; height: auto; border-radius: 8px; }
-    .doc-file-box { margin-top: 16px; padding: 12px 14px; border: 1px solid #DFC8A2; border-radius: 10px; background: #FAF5EC; }
+    .doc-image-wrap { margin: 0 0 18px; border-radius: 10px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+    .doc-image-wrap img { width: 100%; height: auto; max-height: 120mm; object-fit: contain; display: block; }
+    .doc-title { margin: 0 0 12px; font-size: 20px; font-weight: 800; line-height: 1.35; color: #1F140A; break-after: avoid; page-break-after: avoid; }
+    .doc-content { font-size: 12pt; line-height: 1.65; color: #2B1F14; word-break: break-word; }
+    .doc-content h1, .doc-content h2, .doc-content h3 { break-after: avoid; page-break-after: avoid; }
+    .doc-content img { max-width: 100%; height: auto; border-radius: 8px; break-inside: avoid; page-break-inside: avoid; }
+    .doc-file-box { margin-top: 16px; padding: 12px 14px; border: 1px solid #DFC8A2; border-radius: 10px; background: #FAF5EC; break-inside: avoid; page-break-inside: avoid; }
     .doc-file-name { font-weight: 700; color: #3D2411; }
     .doc-file-sub { font-size: 11px; color: #7C654E; }
     .doc-file-btn { display: none; }
-    @media print { body { padding: 0; } }
+    @media print {
+      html, body { width: 210mm; margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .doc-card { width: 100%; max-width: none; min-height: auto; margin: 0; padding: 4mm 0 0; box-shadow: none; }
+    }
   </style>
 </head>
 <body>

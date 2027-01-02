@@ -333,9 +333,14 @@ export default function PrintDownloadModal({
 
           {/* LIVE PRINT PREVIEW */}
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6B4423]">
-              <Eye className="w-3.5 h-3.5" />
-              <span>Live Print Preview</span>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-[#6B4423]">
+              <span className="inline-flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5" />
+                <span>Live Print Preview</span>
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-[#FAF1E1] border border-[#C9A875] text-[10px] font-bold text-[#6B4423]">
+                A4 Portrait (210×297 mm)
+              </span>
             </div>
             <div className="rounded-2xl border-2 border-[#C9A875] border-t-[4px] border-t-[#6B3E16] bg-white max-h-[260px] overflow-y-auto p-4 sm:p-5 space-y-3 shadow-inner">
               {(sections.title || sections.dateTime) && (
