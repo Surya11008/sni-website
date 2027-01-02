@@ -20,6 +20,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { usePortal } from '../context/PortalContext';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
+import { openPrintDownloadModal } from '../components/GlobalPrintDownloadModal';
 import {
   loadShareManifest,
   buildSmartPostShareUrl,
@@ -1378,6 +1379,25 @@ export default function ContentDetailPage() {
             </div>
 
             <button
+              type="button"
+              onClick={() =>
+                openPrintDownloadModal({
+                  title: articleTitle || 'SNI Post',
+                  categoryLabel: categoryTitle || subPageTitle || 'SNI',
+                  date: article?.date || article?.createdAt || article?.updatedAt,
+                  imageUrl: article?.imageUrl || article?.coverImage || '',
+                  contentHtml: articleDesc || article?.content || '',
+                  fileUrl: article?.downloadUrl || article?.fileUrl || '',
+                  fileName: articleTitle || 'SNI_File',
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FAF1E1] hover:bg-[#F2E2C4] border border-[#C9A875] text-[#522E0F] font-bold text-xs transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Print &amp; Download</span>
+            </button>
+
+            <button
               onClick={() => {
                 if (navigator.share) {
                   navigator
@@ -1487,32 +1507,40 @@ export default function ContentDetailPage() {
           );
         })()}
 
-        {/* File Attachment / Direct Download */}
+        {/* File Attachment / Protected Print & Download */}
         {(article.fileUrl || article.downloadUrl) && (
-          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-4 my-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-[#0F294A] text-white flex items-center justify-center shrink-0">
+          <div className="p-4 rounded-2xl bg-[#FAF1E1] border border-[#C9A875] flex flex-wrap items-center justify-between gap-4 my-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#6B3E16] text-white flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
-              <div>
-                <h4 className="text-xs sm:text-sm font-bold text-[#0F294A]">
+              <div className="min-w-0">
+                <h4 className="text-xs sm:text-sm font-bold text-[#1F140A]">
                   Official Study Document / Attachment
                 </h4>
-                <p className="text-[10px] text-slate-500 truncate max-w-xs">
-                  {article.fileUrl || article.downloadUrl}
+                <p className="text-[11px] text-[#7C654E] truncate max-w-xs">
+                  Protected Print &amp; 24h Lock File
                 </p>
               </div>
             </div>
-            <a
-              href={article.downloadUrl || article.fileUrl}
-              download
-              target="_blank"
-              rel="noreferrer"
-              className="px-4 py-2 rounded-xl bg-[#0F294A] text-white text-xs font-bold hover:bg-[#173B6B] transition shrink-0 inline-flex items-center gap-1.5 shadow-xs"
+            <button
+              type="button"
+              onClick={() =>
+                openPrintDownloadModal({
+                  title: articleTitle || 'SNI Attachment',
+                  categoryLabel: categoryTitle || subPageTitle || 'SNI',
+                  date: article?.date || article?.createdAt || article?.updatedAt,
+                  imageUrl: article?.imageUrl || article?.coverImage || '',
+                  contentHtml: articleDesc || article?.content || '',
+                  fileUrl: article.downloadUrl || article.fileUrl || '',
+                  fileName: articleTitle || 'SNI_Attachment',
+                })
+              }
+              className="px-4 py-2 rounded-xl bg-[#6B3E16] hover:bg-[#522E0F] text-white text-xs font-bold transition shrink-0 inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Download</span>
-            </a>
+              <span>Print &amp; Download</span>
+            </button>
           </div>
         )}
 

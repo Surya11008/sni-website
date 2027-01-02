@@ -19,6 +19,7 @@ import { formatSlugToTitle } from '../config/portalStructure';
 import PortalIcon from '../components/PortalIcon';
 import RichTextEditor from '../components/RichTextEditor';
 import RichContentRenderer from '../components/RichContentRenderer';
+import { openPrintDownloadModal } from '../components/GlobalPrintDownloadModal';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import GalleryAlbumsRoom from '../components/GalleryAlbumsRoom';
 import { NotionCover, NotionToolbar, NotionEmpty, NotionLinkPreview, NotionEmbed, NotionEmbedDrawer } from '../components/notion';
@@ -1221,16 +1222,24 @@ export default function DynamicPage() {
                     </p>
                   </div>
                 </div>
-                <a
-                  href={activeArticle.downloadUrl}
-                  download
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-6 py-3 rounded-xl bg-[#071B3B] hover:bg-[#0F294A] text-[#F4B942] text-xs font-bold uppercase tracking-wider transition shrink-0 inline-flex items-center gap-2 shadow-md hover:scale-102 cursor-pointer"
+                <button
+                  type="button"
+                  onClick={() =>
+                    openPrintDownloadModal({
+                      title: getText(activeArticle, 'title') || pageTitle || 'SNI Document',
+                      categoryLabel: pageTitle || 'SNI',
+                      date: activeArticle?.date || activeArticle?.createdAt || activeArticle?.updatedAt,
+                      imageUrl: activeArticle?.imageUrl || activeArticle?.coverImage || '',
+                      contentHtml: getDesc(activeArticle) || activeArticle?.content || '',
+                      fileUrl: activeArticle?.downloadUrl || activeArticle?.fileUrl || '',
+                      fileName: getText(activeArticle, 'title') || 'SNI_File',
+                    })
+                  }
+                  className="px-6 py-3 rounded-xl bg-[#6B3E16] hover:bg-[#522E0F] text-white text-xs font-bold uppercase tracking-wider transition shrink-0 inline-flex items-center gap-2 shadow-md cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Download Now</span>
-                </a>
+                  <span>Print &amp; Download</span>
+                </button>
               </div>
             )}
 
@@ -1253,8 +1262,28 @@ export default function DynamicPage() {
                 <span>{isTelugu ? '← జాబితాకు తిరిగి వెళ్ళండి' : `← Back to ${pageTitle}`}</span>
               </button>
 
-              <button
-                onClick={async () => {
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openPrintDownloadModal({
+                      title: getText(activeArticle, 'title') || pageTitle || 'SNI Post',
+                      categoryLabel: pageTitle || 'SNI',
+                      date: activeArticle?.date || activeArticle?.createdAt || activeArticle?.updatedAt,
+                      imageUrl: activeArticle?.imageUrl || activeArticle?.coverImage || '',
+                      contentHtml: getDesc(activeArticle) || activeArticle?.content || '',
+                      fileUrl: activeArticle?.downloadUrl || activeArticle?.fileUrl || '',
+                      fileName: getText(activeArticle, 'title') || 'SNI_File',
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FAF1E1] hover:bg-[#F2E2C4] border border-[#C9A875] text-[#522E0F] text-xs font-bold transition cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Print &amp; Download</span>
+                </button>
+
+                <button
+                  onClick={async () => {
                   const manifest = await loadShareManifest();
                   const articleTitle = getText(activeArticle, 'title') || pageTitle;
                   const shareUrl = buildSmartPostShareUrl({
@@ -1280,6 +1309,7 @@ export default function DynamicPage() {
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Share</span>
               </button>
+              </div>
             </div>
           </article>
         ) : (pageSlug || '').toLowerCase() === 'gallery' ? (

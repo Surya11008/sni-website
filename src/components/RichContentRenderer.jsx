@@ -5,6 +5,7 @@ import { cleanObjectReplacementChars, loadGoogleFont } from '../utils/fontManage
 import { TELUGU_FONTS_CATALOG, loadTeluguGoogleFont } from '../utils/teluguFonts';
 import { classifyFile } from '../utils/editorFileUpload';
 import { sanitizeHtml } from '../utils/security';
+import { openPrintDownloadModal } from './GlobalPrintDownloadModal';
 
 /**
  * RichContentRenderer
@@ -596,6 +597,22 @@ export default function RichContentRenderer({
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openPrintDownloadModal({
+                            title: seg.name || 'Attached File',
+                            categoryLabel: seg.typeLabel || fInfo.label || 'SNI File',
+                            contentHtml: `<p>Protected SNI file attachment: <strong>${seg.name || 'File'}</strong>${seg.sizeLabel ? ` (${seg.sizeLabel})` : ''}</p>`,
+                            fileUrl: seg.downloadUrl || seg.url,
+                            fileName: seg.name || 'file',
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6B3E16] hover:bg-[#522E0F] text-white text-xs font-bold transition cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Print &amp; Download</span>
+                      </button>
                       <a
                         href={seg.url}
                         target="_blank"
@@ -604,16 +621,6 @@ export default function RichContentRenderer({
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>Open</span>
-                      </a>
-                      <a
-                        href={seg.downloadUrl || seg.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={seg.name || 'file'}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F294A] hover:bg-[#173B6B] text-white text-xs font-bold no-underline transition"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Download</span>
                       </a>
                     </div>
                   </div>

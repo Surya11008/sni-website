@@ -6,6 +6,7 @@ import { DEFAULT_PORTAL_STRUCTURE, mergePortalStructure } from '../config/portal
 import { ECOSYSTEM_APPS } from '../config/ecosystemApps';
 import { usePortal, applyOrdering } from '../context/PortalContext';
 import PortalIcon from '../components/PortalIcon';
+import AdminDownloadPolicyCard from '../components/AdminDownloadPolicyCard';
 import RichTextEditor from '../components/RichTextEditor';
 import PhotoGalleryManager from '../components/PhotoGalleryManager';
 import PendingApprovalsModal from '../components/PendingApprovalsModal';
@@ -3533,6 +3534,7 @@ export default function AdminPanel() {
         {/* ======================================================== */}
         {activeTab === 'users' && (
           <div className="space-y-6">
+            <AdminDownloadPolicyCard />
             {/* Top Toolbar: Filters & Search */}
             <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2">
