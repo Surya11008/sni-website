@@ -105,6 +105,10 @@ function DynamicSubTierBar({
               key={sp.pageSlug}
               {...getItemProps(idx)}
               onMouseEnter={(e) => {
+                const hasFineHover =
+                  typeof window !== 'undefined' &&
+                  window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches;
+                if (!hasFineHover) return;
                 if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
                 if (hasChildren) {
                   const rect = e.currentTarget.getBoundingClientRect();

@@ -76,7 +76,10 @@ function HierarchicalDropdownItem({
     <div
       className="flex flex-col"
       onMouseEnter={() => {
-        if (hasChildren) setIsExpanded(true);
+        const hasFineHover =
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches;
+        if (hasFineHover && hasChildren) setIsExpanded(true);
       }}
       onMouseLeave={() => {
         setIsExpanded(false);
@@ -344,11 +347,11 @@ export default function Navbar() {
         setActiveDropdown(null);
       }
     }
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('click', handleClickOutside);
     window.addEventListener('resize', handleResize);
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('click', handleClickOutside);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -1040,7 +1043,12 @@ export default function Navbar() {
                     isDraggingThis ? 'opacity-60 scale-95 ring-2 ring-amber-400/80 rounded-md cursor-grabbing' : 'cursor-pointer'
                   }`}
                   onMouseEnter={() => {
-                    if (draggingCatIdx === null) setActiveDropdown(cat.categorySlug);
+                    const hasFineHover =
+                      typeof window !== 'undefined' &&
+                      window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches;
+                    if (hasFineHover && draggingCatIdx === null) {
+                      setActiveDropdown(cat.categorySlug);
+                    }
                   }}
                 >
                   <Link
@@ -1051,7 +1059,7 @@ export default function Navbar() {
                         cat.categorySlug === 'home' ? '/' : `/category/${cat.categorySlug}`
                       )
                     }
-                    className={`inline-flex items-center gap-1 px-3.5 h-full text-[13px] font-semibold whitespace-nowrap transition-colors border-b-2 ${
+                    className={`inline-flex items-center gap-1 px-3.5 h-full text-[13px] font-semibold whitespace-nowrap transition-colors border-b-2 touch-manipulation ${
                       isOpen || isCategoryActive
                         ? 'text-white border-white bg-white/8'
                         : 'text-slate-300 border-transparent hover:text-white hover:bg-white/5'
@@ -1102,7 +1110,7 @@ export default function Navbar() {
                               allPages={catAllowedPages}
                               categorySlug={cat.categorySlug}
                               isTelugu={isTelugu}
-                              onNavigate={() => setTimeout(() => setActiveDropdown(null), 0)}
+                              onNavigate={() => setActiveDropdown(null)}
                             />
                           ))}
                         </div>

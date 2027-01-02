@@ -543,14 +543,10 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
             {visibleOfficialApps.map((app) => {
               const IconComp = app.icon;
-              return (
-                <a
-                  key={app.title}
-                  href={app.url}
-                  target={app.url.startsWith('http') ? '_blank' : '_self'}
-                  rel={app.url.startsWith('http') ? 'noreferrer' : undefined}
-                  className="group flex flex-col rounded-xl bg-white border border-slate-200/80 hover:border-[#0F294A]/40 hover:shadow-md transition overflow-hidden"
-                >
+              const isExternal = app.url.startsWith('http');
+              const cardClass = 'group flex flex-col rounded-xl bg-white border border-slate-200/80 hover:border-[#0F294A]/40 hover:shadow-md transition overflow-hidden touch-manipulation cursor-pointer';
+              const cardInner = (
+                <>
                   {/* Site Preview Photo Banner */}
                   <div className={`relative aspect-[1200/630] w-full overflow-hidden bg-gradient-to-br ${app.fallbackBg || 'from-[#071B3B] to-[#173B6B]'} flex items-center justify-center`}>
                     <IconComp
@@ -593,7 +589,26 @@ export default function HomeCategoryCards({ recentUpdates = [], totalPublishedCo
                       <ExternalLink className="w-3 h-3" />
                     </div>
                   </div>
+                </>
+              );
+              return isExternal ? (
+                <a
+                  key={app.title}
+                  href={app.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cardClass}
+                >
+                  {cardInner}
                 </a>
+              ) : (
+                <Link
+                  key={app.title}
+                  to={app.url}
+                  className={cardClass}
+                >
+                  {cardInner}
+                </Link>
               );
             })}
           </div>

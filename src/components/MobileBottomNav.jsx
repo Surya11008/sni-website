@@ -114,13 +114,18 @@ export default function MobileBottomNav() {
     const slug = (cat.categorySlug || '').toLowerCase();
     const targetUrl = slug === 'home' ? '/' : `/category/${cat.categorySlug}`;
 
-    // If this tab's pages list sheet is already open, tapping it again navigates to the tab's main page!
+    // Single tap on Home always navigates directly home when coming from another page
+    if (slug === 'home' && activeCatSlug !== 'home') {
+      navigateTo('/');
+      return;
+    }
+
+    // If this tab's pages list sheet is already open, tapping it again navigates to the tab's main page
     if (openCategorySlug === cat.categorySlug) {
       navigateTo(targetUrl);
       return;
     }
 
-    // First tap on ANY tab (including Home) always opens its pages list sheet
     setOpenCategorySlug(cat.categorySlug);
   };
 
